@@ -4,16 +4,16 @@ A modular NestJS application for Omega. This first slice of [MVP-B1](https://git
 
 ## Run locally
 
-Use Node.js 22.14 or later with Corepack and Yarn Classic 1.22.22. Run these commands from the backend repository.
+Use the Node.js LTS release pinned in `.nvmrc` and Yarn Classic 1.22.22. From the backend repository, run `nvm install` and `nvm use` to select that runtime. If Yarn is missing for this Node installation, run `npm install --global yarn@1.22.22` once.
 
 ```sh
-corepack yarn install --frozen-lockfile
+yarn install --frozen-lockfile
 cp .env.example .env
-corepack yarn build
-corepack yarn start
+yarn build
+yarn start
 ```
 
-The server reads `PORT` from the environment or the local `.env` file and defaults to 3000. In another terminal, run `curl -i http://localhost:3000/api/health`. Run `corepack yarn test` to compile in strict mode and exercise the API over loopback HTTP.
+The server reads `PORT` from the environment or the local `.env` file and defaults to 3000. In another terminal, run `curl -i http://localhost:3000/api/health`. Run `yarn test` to compile in strict mode and exercise the API over loopback HTTP.
 
 ## Local HTTP contract
 
