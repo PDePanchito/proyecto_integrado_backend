@@ -1,16 +1,9 @@
 import {
-  ArgumentsHost, BadRequestException, Catch, ExceptionFilter, HttpException,
+  ArgumentsHost, Catch, ExceptionFilter, HttpException,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { isHttpError } from 'http-errors';
-
-type ValidationDetail = { field: string; code: 'UNEXPECTED_PARAMETER' };
-
-export class RequestValidationError extends BadRequestException {
-  constructor(readonly details: ValidationDetail[]) {
-    super();
-  }
-}
+import { RequestValidationError } from './request-validation.error';
 
 const codes: Record<number, string> = {
   400: 'BAD_REQUEST',

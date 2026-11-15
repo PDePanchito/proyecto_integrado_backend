@@ -1,5 +1,5 @@
 import { Controller, Get, Header, Query } from '@nestjs/common';
-import { RequestValidationError } from '../http/api-error.filter';
+import { RequestValidationError } from '../http/request-validation.error';
 
 @Controller('health')
 export class HealthController {
