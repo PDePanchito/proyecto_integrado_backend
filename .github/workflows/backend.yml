@@ -1,0 +1,45 @@
+name: Backend checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Backend PR checks
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: omega_ci
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: omega_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U omega_ci -d omega_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://omega_ci:ci_only@127.0.0.1:5432/omega_ci
+      TEST_DATABASE_URL: postgresql://omega_ci:ci_only@127.0.0.1:5432/omega_ci
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned Yarn
+        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - run: yarn install --frozen-lockfile
+      - run: yarn lint
+      - name: Build and run HTTP tests
+        run: yarn test
+      - name: Apply TypeORM migrations
+        run: yarn db:migrate
+      - name: Verify warehouse persistence
+        run: yarn test:postgres

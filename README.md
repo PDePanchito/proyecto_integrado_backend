@@ -15,6 +15,10 @@ yarn start
 
 The server reads `PORT` from the environment or the local `.env` file and defaults to 3000. In another terminal, run `curl -i http://localhost:3000/api/health`. Run `yarn test` to compile in strict mode and exercise the API over loopback HTTP.
 
+## Pull request checks
+
+Run `yarn lint` to check the backend source and tests with zero warnings. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP tests. It then applies the TypeORM migrations to a disposable PostgreSQL 18 database and runs the warehouse persistence test against that same database.
+
 ## PostgreSQL
 
 Set `DATABASE_URL` in the environment or the local `.env` to a PostgreSQL connection string. For Neon, use the direct connection URL for the intended branch and database, including its TLS settings. The migration role needs permission to create tables in the public schema.
