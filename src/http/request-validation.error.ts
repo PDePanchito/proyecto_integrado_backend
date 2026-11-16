@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-type ValidationDetail = { field: string; code: 'UNEXPECTED_PARAMETER' };
+export type ValidationDetail = { field: string; code: 'UNEXPECTED_PARAMETER' | 'REQUIRED' | 'INVALID_TYPE' };
 
 export class RequestValidationError extends BadRequestException {
   constructor(readonly details: ValidationDetail[]) {

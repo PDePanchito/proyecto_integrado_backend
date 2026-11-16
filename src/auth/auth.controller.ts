@@ -1,0 +1,43 @@
+import { Controller, Get, HttpCode, Post, Req, Res, UnsupportedMediaTypeException } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { AuthService } from './auth.service';
+import { loginInput } from './login-input';
+import { readSession, sessionCookie } from './session-token';
+
+const cookieOptions = { secure: true, httpOnly: true, sameSite: 'lax', path: '/' } as const;
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Post('login')
+  @HttpCode(200)
+  async login(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    if (req.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+      throw new UnsupportedMediaTypeException();
+    }
+    const { username, password } = loginInput(req.body);
+    const previous = await readSession(req.headers.cookie);
+    const { token, view } = await this.auth.login(username, password, previous);
+    res.cookie(sessionCookie, token, { ...cookieOptions, expires: view.expiresAt });
+    return view;
+  }
+
+  @Get('session')
+  async session(@Req() req: Request) {
+    return this.auth.session(await readSession(req.headers.cookie), false);
+  }
+
+  @Post('session/activity')
+  @HttpCode(200)
+  async activity(@Req() req: Request) {
+    return this.auth.session(await readSession(req.headers.cookie), true);
+  }
+
+  @Post('logout')
+  @HttpCode(204)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.auth.logout(await readSession(req.headers.cookie));
+    res.cookie(sessionCookie, '', { ...cookieOptions, maxAge: 0 });
+  }
+}

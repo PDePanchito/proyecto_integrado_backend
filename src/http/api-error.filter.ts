@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { isHttpError } from 'http-errors';
+import { AuthError } from '../auth/auth.error';
 import { RequestValidationError } from './request-validation.error';
 
 const codes: Record<number, string> = {
@@ -10,6 +11,12 @@ const codes: Record<number, string> = {
   404: 'NOT_FOUND',
   413: 'PAYLOAD_TOO_LARGE',
   415: 'UNSUPPORTED_MEDIA_TYPE',
+};
+
+const safeMessages: Record<string, string> = {
+  BAD_REQUEST: 'The request is malformed.', NOT_FOUND: 'The resource was not found.',
+  PAYLOAD_TOO_LARGE: 'The request is too large.', UNSUPPORTED_MEDIA_TYPE: 'Unsupported media type.',
+  INTERNAL_ERROR: 'The server could not complete the request.',
 };
 
 @Catch()
@@ -21,8 +28,17 @@ export class ApiErrorFilter implements ExceptionFilter {
       return;
     }
 
+    if (error instanceof AuthError) {
+      response.status(error.getStatus()).json(error.getResponse());
+      return;
+    }
+    const auth = response.locals.authRoute === true;
     if (error instanceof RequestValidationError) {
-      response.status(400).json({ code: 'VALIDATION_FAILED', details: error.details });
+      response.status(400).json({
+        code: 'VALIDATION_FAILED',
+        ...(auth && { message: 'Check the submitted fields.' }),
+        details: error.details,
+      });
       return;
     }
 
@@ -31,6 +47,6 @@ export class ApiErrorFilter implements ExceptionFilter {
     else if (isHttpError(error)) status = error.statusCode;
 
     const code = codes[status] ?? (status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_FAILED');
-    response.status(status).json({ code });
+    response.status(status).json(auth ? { code, message: safeMessages[code] ?? 'The request could not be completed.' } : { code });
   }
 }

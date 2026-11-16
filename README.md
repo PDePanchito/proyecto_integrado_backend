@@ -33,9 +33,17 @@ The first migration maps the inventory model's `Bodega` to `warehouses`, with a 
 
 The MVP-B3 migration adds `accounts` and `auth_sessions`. PostgreSQL generates a unique, trimmed, lowercase username key. The account stores an Argon2id hash, its assigned role, activation state, failed attempts and a temporary lock deadline. TypeORM omits the hash from default reads.
 
-Each browser login can store its own UUID, account ID, role at login, start time, last explicit activity time and revocation time. The approved idle deadline is 30 minutes after the last activity, capped at 8 hours after login. The schema stores the two source timestamps. Login, cookie issuance and request-time enforcement are subsequent MVP-B3 slices.
+Each browser login can store its own UUID, account ID, role at login, start time, last explicit activity time and revocation time. The approved idle deadline is 30 minutes after the last activity, capped at 8 hours after login. The schema stores the two source timestamps. The session endpoints enforce both deadlines on the server.
 
 Run `yarn test:postgres` against a dedicated database. The persistence suite creates temporary synthetic accounts covering all six roles and two technicians. It verifies username uniqueness, session history and independent revocation across reconnection, then removes its fixtures. Reverting this migration drops both authentication tables and their data.
+
+### Login and session routes
+
+Use the [approved session contract](docs/login-session-contract.md) for login, lookup, activity and logout. Set `DATABASE_URL` and run `yarn db:migrate`. Set `FRONTEND_ORIGIN` to the browser origin (including the development port), and store a 32-byte random base64url `SESSION_SIGNING_KEY` in backend secrets. Generate a key once with `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`. All instances use the same key. Rotating it requires users to sign in again.
+
+Serve the UI and API through the same HTTPS origin. The proxy must preserve Origin, Cookie and Set-Cookie. Mutations require `X-Omega-Request: 1`. The API limits login to 30 attempts per source IP per minute, per process. Behind a proxy the observed IP is the peer address unless trusted proxy handling is configured for that deployment.
+
+PostgreSQL records login outcomes, lock transitions and logout with a timestamp and optional internal account ID in `auth_events`. The lock event is written once in the transaction that starts the lock. MongoDB delivery, the Gerencia notification view and unattended expiry auditing are subsequent B3 work. Run `yarn test:postgres` on a disposable database to exercise the four routes with real Argon2id credentials and PostgreSQL sessions.
 
 ## MongoDB audit events
 
