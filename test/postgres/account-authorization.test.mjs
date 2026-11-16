@@ -150,12 +150,11 @@ test('a live session is required before operation and record decisions', async (
 });
 
 async function waitsFor(pid) {
-  let blocked = false;
-  for (let i = 0; i < 100 && !blocked; i++) {
-    [{ blocked }] = await db.query('SELECT EXISTS (SELECT FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))) AS blocked', [pid]);
-    if (!blocked) await setTimeout(20);
+  for (let i = 0; i < 100; i++) {
+    const [waiting] = await db.query('SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid]);
+    if (waiting) return waiting.pid;
+    await setTimeout(20);
   }
-  return blocked;
 }
 
 test('caller role is fixed at login and target role is checked at the write', async () => {
@@ -214,6 +213,37 @@ test('revocation or idle expiry while waiting for the target prevents the write'
       await runner.release();
     }
   }
+});
+
+test('logout completes while account deactivation waits on the same session', async () => {
+  const actor = await fixture('finance');
+  const target = await fixture('technician');
+  const cookie = await login(actor);
+  let logout, deactivation;
+  try {
+    await db.transaction(async manager => {
+      // Pause logout at its audit insert, after it has locked the session row.
+      await manager.query('LOCK TABLE public.auth_events IN SHARE MODE');
+      const [{ pid }] = await manager.query('SELECT pg_backend_pid() AS pid');
+      logout = post('/logout', cookie);
+      const logoutPid = await waitsFor(pid);
+      assert.ok(logoutPid, 'logout must reach its audit insert');
+      deactivation = deactivate(target.id, cookie);
+      assert.ok(await waitsFor(logoutPid), 'deactivation must be waiting on logout');
+      // Committing releases the audit insert while both requests hold their row locks.
+    });
+  } finally {
+    await Promise.allSettled([logout, deactivation]);
+  }
+  assert.equal((await logout).status, 204);
+  const response = await deactivation;
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).code, 'SESSION_REQUIRED');
+  assert.equal(await statusOf(cookie), 401);
+  assert.equal(await isActive(target.id), true);
+  assert.deepEqual(await history(actor.id, 'deactivated'), []);
+  const events = await db.query("SELECT kind FROM public.auth_events WHERE kind='logout' AND account_id=$1", [actor.id]);
+  assert.equal(events.length, 1);
 });
 
 test('concurrent retries revoke every device and record one transition; opposing requests serialize', async () => {

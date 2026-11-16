@@ -25,7 +25,8 @@ export async function deactivateAccount(manager: EntityManager, identity: Sessio
   // Lock possible survivors with the actor and target in one consistent order.
   // A manager counted here cannot be demoted or disabled before this transaction commits.
   if (scope && snapshot?.roleAtLogin === 'management') where.push({ role: 'management', isActive: true });
-  const rows = await manager.find(Account, { where, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' } });
+  // Serialize account changes while allowing logout to check its audit foreign key.
+  const rows = await manager.find(Account, { where, order: { id: 'ASC' }, lock: { mode: 'for_no_key_update' } });
   const actor = rows.find(row => row.id === identity.accountId);
   const { user } = await activeSession(manager, identity, actor, false);
   const target = rows.find(row => row.id === targetId);
