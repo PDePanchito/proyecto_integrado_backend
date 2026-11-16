@@ -11,7 +11,7 @@
     "test": "yarn build && node --test test/*.test.cjs",
     "db:migrate": "yarn build && node --env-file-if-exists=.env node_modules/typeorm/cli.js migration:run -d dist/database/cli-data-source.js",
     "db:revert": "yarn build && node --env-file-if-exists=.env node_modules/typeorm/cli.js migration:revert -d dist/database/cli-data-source.js",
-    "test:postgres": "yarn build && node --env-file-if-exists=.env --test test/postgres/*.test.mjs",
+    "test:postgres": "yarn build && node --env-file-if-exists=.env --test --test-concurrency=1 test/postgres/*.test.mjs",
     "test:mongo": "yarn build && node --env-file-if-exists=.env --test test/mongo/*.test.mjs"
   },
   "dependencies": {

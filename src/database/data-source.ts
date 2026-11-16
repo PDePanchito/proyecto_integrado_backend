@@ -1,7 +1,10 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
+import { Account } from '../auth/account.entity';
+import { AuthSession } from '../auth/session.entity';
 import { Warehouse } from '../warehouses/warehouse.entity';
 import { CreateWarehouses1794614400000 } from './migrations/1794614400000-create-warehouses';
+import { CreateAccountsAndSessions1794787200000 } from './migrations/1794787200000-create-accounts-and-sessions';
 
 export function createPostgresDataSource(url: string): DataSource {
   if (!url.trim()) {
@@ -12,8 +15,8 @@ export function createPostgresDataSource(url: string): DataSource {
     type: 'postgres',
     url,
     schema: 'public',
-    entities: [Warehouse],
-    migrations: [CreateWarehouses1794614400000],
+    entities: [Warehouse, Account, AuthSession],
+    migrations: [CreateWarehouses1794614400000, CreateAccountsAndSessions1794787200000],
     synchronize: false,
     migrationsRun: false,
   });

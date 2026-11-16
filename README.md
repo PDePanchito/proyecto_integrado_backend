@@ -29,6 +29,14 @@ Run `yarn db:revert` to undo the latest migration on the selected database. Reve
 
 The first migration maps the inventory model's `Bodega` to `warehouses`, with a generated integer primary key and a required nonblank name. To reproduce the persistence check, create an empty test database, set `TEST_DATABASE_URL` to its connection string and run `yarn test:postgres`. The test uses the TypeORM warehouse repository to save a fictitious warehouse and read it back after reconnecting and rerunning migrations. It checks invalid names and removes the test row. The schema and migration history remain available for inspection.
 
+### Account and session storage
+
+The MVP-B3 migration adds `accounts` and `auth_sessions`. PostgreSQL generates a unique, trimmed, lowercase username key. The account stores an Argon2id hash, its assigned role, activation state, failed attempts and a temporary lock deadline. TypeORM omits the hash from default reads.
+
+Each browser login can store its own UUID, account ID, role at login, start time, last explicit activity time and revocation time. The approved idle deadline is 30 minutes after the last activity, capped at 8 hours after login. The schema stores the two source timestamps. Login, cookie issuance and request-time enforcement are subsequent MVP-B3 slices.
+
+Run `yarn test:postgres` against a dedicated database. The persistence suite creates temporary synthetic accounts covering all six roles and two technicians. It verifies username uniqueness, session history and independent revocation across reconnection, then removes its fixtures. Reverting this migration drops both authentication tables and their data.
+
 ## MongoDB audit events
 
 Set `MONGODB_URI` to the audit database URI in the backend environment. For Atlas, allow the backend host's IP, create a database user with scoped privileges, and use the Node.js driver URI with the database name before the query string. Keep credentials in the ignored `.env` or deployment secrets. The writer connects on first use and writes to `audit_events`.
