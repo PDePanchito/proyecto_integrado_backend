@@ -1,6 +1,6 @@
 # Omega FYAG backend
 
-A modular NestJS application for Omega. This implementation of [MVP-B1](https://github.com/PDePanchito/ev3_frontend/issues/1) includes process liveness, an HTTP error format and a PostgreSQL migration for warehouses.
+A modular NestJS application for Omega. This implementation of [MVP-B1](https://github.com/PDePanchito/ev3_frontend/issues/1) includes process liveness, an HTTP error format a PostgreSQL migration for warehouses and a MongoDB audit writer.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ The server reads `PORT` from the environment or the local `.env` file and defaul
 
 ## Pull request checks
 
-Run `yarn lint` to check the backend source and tests with zero warnings. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP tests. It then applies the TypeORM migrations to a disposable PostgreSQL 18 database and runs the warehouse persistence test against that same database.
+Run `yarn lint` to check the backend source and tests with zero warnings. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP and audit validation tests. It then applies the TypeORM migrations to a disposable PostgreSQL 18 database and runs the warehouse persistence test against that same database. It runs the audit integration test against disposable MongoDB 8.
 
 ## PostgreSQL
 
@@ -28,6 +28,26 @@ Run `yarn db:migrate` to compile the backend and apply pending TypeORM migration
 Run `yarn db:revert` to undo the latest migration on the selected database. Reverting the warehouse migration drops the table and its rows. Run `yarn db:migrate` to apply it again.
 
 The first migration maps the inventory model's `Bodega` to `warehouses`, with a generated integer primary key and a required nonblank name. To reproduce the persistence check, create an empty test database, set `TEST_DATABASE_URL` to its connection string and run `yarn test:postgres`. The test uses the TypeORM warehouse repository to save a fictitious warehouse and read it back after reconnecting and rerunning migrations. It checks invalid names and removes the test row. The schema and migration history remain available for inspection.
+
+## MongoDB audit events
+
+Set `MONGODB_URI` to the audit database URI in the backend environment. For Atlas, allow the backend host's IP, create a database user with scoped privileges, and use the Node.js driver URI with the database name before the query string. Keep credentials in the ignored `.env` or deployment secrets. The writer connects on first use and writes to `audit_events`.
+
+Import `AuditModule` and inject `AuditService` in a backend module. For a warehouse creation, call `append(event)` with trusted actor information and a UUID and timestamp generated once for that operation. Keep the same event for each retry. MongoDB enforces uniqueness on the UUID in `_id`. An identical retry resolves successfully. Reusing the UUID with a different payload raises `AUDIT_ID_CONFLICT`. Retry an unavailable audit write separately from the completed PostgreSQL operation.
+
+```ts
+const event: AuditEvent = {
+  eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'system' },
+  module: 'inventory', action: 'warehouse.create', entity: 'warehouse',
+  outcome: 'success', recordId: 41, details: {},
+};
+await audit.append(event);
+const stored = await audit.findById(event.eventId);
+```
+
+A user actor carries a positive integer `userId`. A successful creation requires a record ID and empty details. A failed attempt can use a null record ID and must give a reason of `validation_failed` or `permission_denied`. Extend the strict event schema when a new operation needs other fields. Unknown fields, raw payloads and free-form detail values fail validation before insertion. Lookup returns null for an unknown UUID. The service is internal to Nest.
+
+Set `TEST_MONGODB_URI` to a separate database whose name ends in `_test` and run `yarn test:mongo`. The suite writes synthetic events, closes and reopens the connection, exercises concurrent retries and conflicts, and removes its own test IDs. The test role needs read, insert and delete access.
 
 ## Local HTTP contract
 
@@ -54,7 +74,3 @@ The client can switch on the top-level `code`, then on each validation detail's 
 | 500 | INTERNAL_ERROR | Unexpected server exception | No pudimos completar la solicitud. Inténtalo más tarde. |
 
 Clients should allow for additional codes and use a Spanish fallback when a code is unknown. The API omits exception messages, stack traces, submitted values and request URLs from these errors.
-
-## Remaining B1 work
-
-Verify the migration and warehouse read/write round trip on the designated Neon development branch. Implement the reusable Atlas audit writer with an allowlist for event details and verify event retrieval using fictitious data. Add the corresponding environment configuration, operation-specific validation and setup instructions with those slices.

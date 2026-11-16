@@ -10,6 +10,15 @@ jobs:
     name: Backend PR checks
     runs-on: ubuntu-latest
     services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
       postgres:
         image: postgres:18
         env:
@@ -25,6 +34,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://omega_ci:ci_only@127.0.0.1:5432/omega_ci
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/omega_audit_test
       TEST_DATABASE_URL: postgresql://omega_ci:ci_only@127.0.0.1:5432/omega_ci
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -43,3 +53,5 @@ jobs:
         run: yarn db:migrate
       - name: Verify warehouse persistence
         run: yarn test:postgres
+      - name: Verify audit event persistence and retries
+        run: yarn test:mongo
