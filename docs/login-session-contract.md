@@ -1,6 +1,6 @@
 # MVP-B3 login and session contract
 
-**Approved November 15, 2026.** Francisco owns the backend and Kesia owns the frontend integration. Both teams can implement the routes and behavior below. [MVP-B3 story](https://github.com/PDePanchito/ev3_frontend/issues/3)
+**Approved November 15, 2026.** Francisco owns the backend API and Kesia owns the frontend integration. [Backend implementation #7](https://github.com/PDePanchito/proyecto_integrado_backend/issues/7) · [Frontend integration #13](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/13)
 
 ## What FYAG already specified
 
