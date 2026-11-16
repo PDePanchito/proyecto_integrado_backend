@@ -85,7 +85,7 @@ Use the role identifiers already consumed by frontend navigation. The API owns t
 
 | Role | Authorized scope or operation | Boundary to exercise |
 | --- | --- | --- |
-| `management` | Manage access, authorize inventory corrections and close jobs | An authenticated role is required for each privileged operation. |
+| `management` | Manage access, authorize inventory corrections and close jobs | Self-deactivation requires another currently active management account. Deactivation must preserve the last active management account, including during concurrent requests. A rejected transition returns 409 `LAST_ACTIVE_MANAGER`. |
 | `finance` | Commercial and financial operations, limited access administration | Deny self-deactivation and deactivation of management. Prevent escalation to management. |
 | `warehouse` | Inventory and material movements, request corrections | Deny financial views and correction approval. |
 | `supervisor` | Assigned team and jobs | Deny financial data and out-of-team records. |

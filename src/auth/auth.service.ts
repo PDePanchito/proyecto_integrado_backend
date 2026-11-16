@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { type DataSource, type EntityManager, IsNull } from 'typeorm';
 import { createPostgresDataSource } from '../database/data-source';
 import { Account } from './account.entity';
+import { activeSession, databaseTime } from './active-session';
+import { deactivateAccount } from './deactivate-account';
 import { AuthError } from './auth.error';
 import { AuthSession } from './session.entity';
 import { type SessionIdentity, signSession } from './session-token';
@@ -11,11 +13,6 @@ import { sessionView } from './session-view';
 
 // A valid PHC record with the same cost as the synthetic account fixtures.
 const dummyHash = '$argon2id$v=19$m=19456,t=2,p=1$c3ludGhldGljc2FsdDEyMw$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-
-async function databaseTime(manager: EntityManager): Promise<Date> {
-  const [row] = await manager.query('SELECT clock_timestamp() AS now');
-  return row.now;
-}
 
 async function record(manager: EntityManager, kind: string, accountId: number | null) {
   await manager.query('INSERT INTO public.auth_events (kind, account_id) VALUES ($1, $2)', [kind, accountId]);
@@ -85,20 +82,15 @@ export class AuthService implements OnModuleDestroy {
       const account = await manager.findOne(Account, {
         where: { id: identity.accountId, isActive: true }, lock: { mode: 'pessimistic_read' },
       });
-      if (!account) throw new AuthError('SESSION_REQUIRED');
-      const session = await manager.findOne(AuthSession, {
-        where: { ...identity, revokedAt: IsNull() }, lock: { mode: activity ? 'pessimistic_write' : 'pessimistic_read' },
-      });
-      if (!session) throw new AuthError('SESSION_REQUIRED');
-      const now = await databaseTime(manager);
-      const view = sessionView(account, session);
-      if (now >= view.idleExpiresAt) throw new AuthError('SESSION_REQUIRED');
-      if (activity && now > session.lastActivityAt) {
-        await manager.update(AuthSession, session.id, { lastActivityAt: now });
-        session.lastActivityAt = now;
-      }
-      return sessionView(account, session);
+      return activeSession(manager, identity, account, activity);
     });
+  }
+
+  async deactivateAccount(identity: SessionIdentity | null, targetId: string) {
+    if (!identity) throw new AuthError('SESSION_REQUIRED');
+    const db = await this.database();
+    const failure = await db.transaction(manager => deactivateAccount(manager, identity, targetId));
+    if (failure) throw new AuthError(failure);
   }
 
   async logout(identity: SessionIdentity | null) {
