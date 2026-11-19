@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Post, Req, Res, UnsupportedMediaTypeException } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, Post, Req, Res, UnsupportedMediaTypeException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { loginInput } from './login-input';
@@ -32,6 +32,12 @@ export class AuthController {
   @HttpCode(200)
   async activity(@Req() req: Request) {
     return this.auth.session(await readSession(req.headers.cookie), true);
+  }
+
+  @Post('accounts/:id/deactivate')
+  @HttpCode(204)
+  async deactivate(@Param('id') id: string, @Req() req: Request) {
+    await this.auth.deactivateAccount(await readSession(req.headers.cookie), id);
   }
 
   @Post('logout')

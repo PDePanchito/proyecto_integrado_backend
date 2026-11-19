@@ -45,6 +45,20 @@ Serve the UI and API through the same HTTPS origin. The proxy must preserve Orig
 
 PostgreSQL records login outcomes, lock transitions and logout with a timestamp and optional internal account ID in `auth_events`. The lock event is written once in the transaction that starts the lock. MongoDB delivery, the Gerencia notification view and unattended expiry auditing are subsequent B3 work. Run `yarn test:postgres` on a disposable database to exercise the four routes with real Argon2id credentials and PostgreSQL sessions.
 
+### Deactivate an account
+
+`POST /api/auth/accounts/:id/deactivate` uses the session cookie, exact frontend Origin and `X-Omega-Request: 1`. Send a positive decimal PostgreSQL account ID and an empty body. The API checks the caller's role at login and the target's current role in the transaction that disables the account. An authorized request returns 204, including a retry on an already inactive target. The database revokes every session for that account and keeps its history.
+
+| Caller | Own account | Other management | Other finance, warehouse, supervisor, technician or reader |
+| --- | --- | --- | --- |
+| Management | 204 if another active manager remains | 204 if another active manager remains | 204 |
+| Finance | 404 | 404 | 204 |
+| Warehouse, supervisor, technician, reader | 403 | 403 | 403 |
+
+A management session attempting self-deactivation or deactivation of an active manager receives `409 LAST_ACTIVE_MANAGER` if there is no other active management account. The survivor check uses current account roles and activation state, including when the caller has changed roles since login. Concurrent deactivations lock the affected accounts and possible survivors before checking.
+
+A missing or invalid session returns 401. Allowed operators receive the same 404 for a malformed, nonexistent or out-of-scope ID. A forbidden operation returns 403 regardless of the ID. PostgreSQL records the actor and outcome for authenticated denials and records the affected account once per successful transition in `account_deactivation_events`. Reverting this migration drops that event table and its history.
+
 ## MongoDB audit events
 
 Set `MONGODB_URI` to the audit database URI in the backend environment. For Atlas, allow the backend host's IP, create a database user with scoped privileges, and use the Node.js driver URI with the database name before the query string. Keep credentials in the ignored `.env` or deployment secrets. The writer connects on first use and writes to `audit_events`.
