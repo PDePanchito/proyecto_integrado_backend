@@ -1,0 +1,21 @@
+# Secrets are set in the Render dashboard.
+services:
+  - name: fyag-omega-backend
+    type: web
+    runtime: node
+    plan: free
+    region: ohio
+    branch: master
+    autoDeploy: true
+    buildCommand: yarn install --frozen-lockfile && yarn db:migrate
+    startCommand: yarn start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: SESSION_SIGNING_KEY
+        sync: false
