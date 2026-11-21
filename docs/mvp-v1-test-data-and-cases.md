@@ -136,19 +136,13 @@ FAC-DEMO-2001 corresponde al ingreso M03 (50 m × 1.600 = 80.000). FAC-DEMO-1001
 
 ## Formato de carga propuesto
 
-**Pendiente de confirmación de Francisco.** No se debe construir un cargador hasta que lo apruebe.
+Este formato es una propuesta. El cargador se construye cuando Francisco lo apruebe.
 
-- El JSON usa claves naturales (`username`, RUT, código de artículo, código de obra) y referencias legibles (`TER-01`, `CLI-01`, `PRV-01`). La base genera sus propios id.
+- El JSON usa claves naturales (`username`, RUT, código de artículo, código de obra) y referencias legibles (`TER-01`, `CLI-01`, `PRV-01`). La base genera sus propios id. Los nombres de campos se ajustan a los DTO de cada módulo cuando existan.
 - Hoy existen en `master` las tablas `accounts` y `warehouses`. El resto se carga cuando exista su módulo: terceros, clientes y proveedores (B4/D1), artículos (D2), obras (D3), órdenes de compra (D9), cobros y pagos (D10/D11).
 - Cuentas: el cargador pide la frase de prueba (por ejemplo, por una variable de entorno local), la guarda solo como hash Argon2id y no la imprime. Carga `isActive` tal como está en el JSON.
 - Stock: no se escribe directamente. Se forma ejecutando M01 a M03 con la operación de ingreso de D4, porque el formulario de artículo no modifica existencias (D2).
 - La carga debe poder repetirse sin duplicar registros y debe negarse a correr contra producción.
-
-Preguntas para Francisco:
-
-1. ¿Prefieres un comando del backend (por ejemplo `yarn db:seed:demo`) o cargar los datos llamando a la API?
-2. ¿Los nombres de campos del JSON sirven, o los ajusto a los DTO de cada módulo cuando existan?
-3. ¿Dónde se comparte la frase de prueba con el equipo?
 
 ## Reglas pendientes
 
