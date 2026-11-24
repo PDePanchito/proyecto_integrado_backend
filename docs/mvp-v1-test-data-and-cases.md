@@ -146,7 +146,7 @@ Este formato es una propuesta. El cargador se construye cuando Francisco lo apru
 
 ## Reglas pendientes
 
-Estas reglas no están definidas en las tareas. Por eso no hay casos con un resultado inventado para ellas.
+Estas reglas no están definidas en las tareas. Ningún caso inventa un resultado para ellas. Si un caso necesita suponer algo, lo dice en su precondición.
 
 - Abonos o pagos mayores al saldo pendiente (D10, punto 3).
 - Método de costo que conserva cada movimiento (D4, punto 5). Los datos están diseñados para no depender de él.
@@ -155,7 +155,7 @@ Estas reglas no están definidas en las tareas. Por eso no hay casos con un resu
 - Si las alertas usan "menor que" o "menor o igual que" el umbral (D2 y D7). Los datos evitan ese límite exacto.
 - Texto que contiene el código QR (D7, punto 1).
 - Alerta a Gerencia por bloqueo de cuenta (pendiente en B3).
-- Roles que pueden consultar la auditoría y los datos bancarios (D15 y D1).
+- Roles que pueden consultar la auditoría y los datos bancarios (D15 y D1). Las tareas sí exigen que un rol sin permiso no los obtenga, así que CP-13 supone que Bodega no ve datos bancarios y CP-59 que Técnico no consulta la auditoría. Si D1 o D15 deciden otra cosa, el caso se repite con una cuenta sin permiso.
 - Cantidades con decimales por unidad de medida.
 
 ## Cómo llamar la API directamente
@@ -430,7 +430,7 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
 
 - **Tarea:** D1, D2
 - **Disponibilidad:** Bloqueado: faltan D1 y D2.
-- **Precondición:** Datos cargados. Sesión de `bodega.demo`.
+- **Precondición:** Datos cargados. Sesión de `bodega.demo`. Supone que D1 no autoriza a Bodega a ver datos bancarios.
 - **Pasos:**
   1. Abrir el detalle de ART-001 y revisar la respuesta de la API en la pestaña de red.
   2. Abrir el detalle de PRV-01 y revisar la respuesta de la API.
@@ -1056,7 +1056,7 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
 
 - **Tarea:** D15 · HU-40
 - **Disponibilidad:** Bloqueado: falta D15.
-- **Precondición:** Sesión de `tecnico.demo`.
+- **Precondición:** Sesión de `tecnico.demo`. Supone que D15 no autoriza a Técnico a consultar la auditoría.
 - **Pasos:**
   1. Llamar directamente la consulta de auditoría.
 - **Resultado esperado:** Responde 403 `FORBIDDEN` sin eventos.
