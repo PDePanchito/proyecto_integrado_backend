@@ -32,3 +32,106 @@ test('requires an explicit database in the audit URI', async () => {
     await audit.onModuleDestroy();
   }
 });
+
+test('client events accept only safe transition metadata and changed, bounded, allowlisted leaves', async () => {
+  const { auditEventSchema } = require('../dist/audit/audit-event');
+  const client = { ...event, actor: { kind: 'user', userId: 12 }, module: 'clients', entity: 'client' };
+  const transition = { partyId: 7, versionBefore: 1, versionAfter: 2 };
+  const changed = { field: 'contact.email', before: 'old@demo.example', after: 'new@demo.example' };
+  const update = { ...client, action: 'client.contact.update', details: { ...transition, changes: [changed] } };
+  for (const value of [
+    { ...client, action: 'client.create', details: { partyId: 7, version: 1 } }, update,
+    { ...client, action: 'client.update', details: { ...transition, changes: [{ field: 'representative.name', before: null, after: 'Demo' }] } },
+    { ...client, action: 'client.delete', details: { ...transition, deletedAt: new Date().toISOString() } },
+  ]) assert.equal(auditEventSchema.safeParse(value).success, true);
+
+  for (const change of [
+    { actor: { kind: 'system' } }, { outcome: 'failure' }, { recordId: null },
+    { body: { private: 'value' } }, { cookies: 'private' },
+    { details: { ...update.details, token: 'private' } },
+    { details: { ...update.details, versionAfter: 3 } },
+    ...[
+      [], [changed, changed], [{ ...changed, after: changed.before }],
+      [{ ...changed, field: 'token' }], [{ ...changed, field: 'contact' }],
+      [{ ...changed, after: { email: 'private' } }], [{ ...changed, after: 'x'.repeat(255) }],
+      [{ field: 'legalName', before: 'Old', after: 'New' }],
+    ].map(changes => ({ details: { ...update.details, changes } })),
+  ]) {
+    await assert.rejects(new AuditService().append({ ...update, ...change }), { code: 'AUDIT_INVALID_EVENT' });
+  }
+
+  const generalUpdate = { ...update, action: 'client.update' };
+  for (const field of ['password', 'token', 'contact', 'contact.document', 'address', 'representative', 'partyId', 'deletedAt']) {
+    await assert.rejects(new AuditService().append({ ...generalUpdate,
+      details: { ...generalUpdate.details, changes: [{ ...changed, field }] },
+    }), { code: 'AUDIT_INVALID_EVENT' });
+  }
+  // Creation/deletion carry transition metadata only, never identity/contact snapshots.
+  for (const value of [
+    { ...client, action: 'client.create', details: { partyId: 7, version: 1 } },
+    { ...client, action: 'client.delete', details: { ...transition, deletedAt: new Date().toISOString() } },
+  ]) {
+    for (const extra of [
+      { rut: '77777777-7' }, { legalName: 'Agrícola Los Aromos Demo SpA' },
+      { contact: { name: 'Contacto Demo', email: 'contacto@aromos.example' } },
+      { changes: [changed] },
+    ]) {
+      await assert.rejects(new AuditService().append({ ...value, details: { ...value.details, ...extra } }),
+        { code: 'AUDIT_INVALID_EVENT' });
+    }
+  }
+});
+
+test('inventory successes allow only ids, bounded line counts and action-specific enums', async () => {
+  const { auditEventSchema } = require('../dist/audit/audit-event');
+  const base = { ...event, actor: { kind: 'user', userId: 12 } };
+  const movement = { warehouseId: 7, jobId: null, reversesId: null, countId: null, lineCount: 1 };
+  const values = [
+    ...['ingreso_compra', 'egreso_obra', 'devolucion_obra', 'merma', 'reversa', 'ajuste_conteo'].map(type => ({
+      ...base, action: 'movement.create', entity: 'movement', details: { ...movement, type },
+    })),
+    { ...base, action: 'reversal.request', entity: 'reversal_request', details: { movementId: 8, status: 'pending' } },
+    { ...base, action: 'reversal.authorize', entity: 'reversal_request',
+      details: { movementId: 8, status: 'authorized', reversalMovementId: 9 } },
+    { ...base, action: 'reversal.reject', entity: 'reversal_request', details: { movementId: 8, status: 'rejected' } },
+    ...['pending', 'closed'].map(status => ({ ...base, action: 'count.create', entity: 'count',
+      details: { warehouseId: 7, itemId: 8, status } })),
+    { ...base, action: 'count.authorize', entity: 'count',
+      details: { warehouseId: 7, itemId: 8, status: 'authorized', adjustmentMovementId: 9 } },
+    { ...base, action: 'count.reject', entity: 'count', details: { warehouseId: 7, itemId: 8, status: 'rejected' } },
+  ];
+  for (const value of values) {
+    assert.equal(auditEventSchema.safeParse(value).success, true, value.action);
+    for (const field of ['cost', 'unitCost', 'currentListPrice', 'lineAmount', 'documentNumber', 'purchaseOrderReference',
+      'reason', 'decisionReason', 'quantity', 'expectedQuantity', 'countedQuantity', 'difference', 'token', 'password', 'lines']) {
+      await assert.rejects(new AuditService().append({ ...value, details: { ...value.details, [field]: 'private' } }),
+        { code: 'AUDIT_INVALID_EVENT' });
+    }
+    for (const change of [
+      { actor: { kind: 'system' } }, { actor: { ...value.actor, token: 'private' } },
+      { outcome: 'failure' }, { entity: 'warehouse' }, { recordId: 0 }, { body: 'private' },
+      { details: {} }, { details: { ...value.details, warehouseId: { quantity: '1' } } },
+    ]) assert.equal(auditEventSchema.safeParse({ ...value, ...change }).success, false);
+    for (const [field, leaf] of Object.entries(value.details)) {
+      if (typeof leaf === 'number') {
+        for (const invalid of [-1, 0, 1.5, '1', { reason: 'private' }]) {
+          assert.equal(auditEventSchema.safeParse({ ...value, details: { ...value.details, [field]: invalid } }).success, false);
+        }
+      }
+    }
+    if ('status' in value.details) {
+      const allowed = value.action === 'count.create' ? ['pending', 'closed'] : [value.details.status];
+      for (const status of ['pending', 'closed', 'authorized', 'rejected', 'other'].filter(status => !allowed.includes(status))) {
+        assert.equal(auditEventSchema.safeParse({ ...value, details: { ...value.details, status } }).success, false);
+      }
+    }
+  }
+  for (const details of [{ ...values[0].details, type: 'other' }, { ...values[0].details, lineCount: 101 }]) {
+    assert.equal(auditEventSchema.safeParse({ ...values[0], details }).success, false);
+  }
+  for (const value of values.filter(value => value.action.endsWith('.reject'))) {
+    for (const field of ['reversalMovementId', 'adjustmentMovementId']) {
+      assert.equal(auditEventSchema.safeParse({ ...value, details: { ...value.details, [field]: 9 } }).success, false);
+    }
+  }
+});

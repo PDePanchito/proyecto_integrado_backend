@@ -7,6 +7,7 @@ async function main() {
     throw new Error('PORT must be an integer between 1 and 65535.');
   }
   const app = await createApp();
+  app.enableShutdownHooks();
   await app.listen(port);
 }
 

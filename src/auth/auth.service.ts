@@ -1,8 +1,8 @@
-import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { verify } from 'argon2';
 import { randomUUID } from 'node:crypto';
-import { type DataSource, type EntityManager, IsNull } from 'typeorm';
-import { createPostgresDataSource } from '../database/data-source';
+import { type EntityManager, IsNull } from 'typeorm';
+import { DatabaseService } from '../database/database.service';
 import { Account } from './account.entity';
 import { activeSession, databaseTime } from './active-session';
 import { deactivateAccount } from './deactivate-account';
@@ -26,17 +26,9 @@ async function revoke(manager: EntityManager, identity: SessionIdentity | null) 
 }
 
 @Injectable()
-export class AuthService implements OnModuleDestroy {
-  private connection?: Promise<DataSource>;
-  private database() {
-    this.connection ??= createPostgresDataSource(process.env.DATABASE_URL ?? '').initialize().catch(error => {
-      this.connection = undefined;
-      throw error;
-    });
-    return this.connection;
-  }
-
-  async onModuleDestroy() { await (await this.connection)?.destroy(); }
+export class AuthService {
+  constructor(private readonly connection: DatabaseService) {}
+  private database() { return this.connection.get(); }
 
   async login(username: string, password: string, previous: SessionIdentity | null) {
     const db = await this.database();
