@@ -1,6 +1,6 @@
 # Omega FYAG backend
 
-A modular NestJS application for Omega with process liveness, stable HTTP errors, PostgreSQL warehouses and sessions, and the MVP-B4 clients API with transactional audit delivery to MongoDB.
+A modular NestJS application for Omega with process liveness, stable HTTP errors, PostgreSQL warehouses and sessions, and the MVP-B4 clients and MVP-D4/D5 inventory APIs with transactional audit delivery to MongoDB.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ The server reads `PORT` from the environment or the local `.env` file and defaul
 
 ## Pull request checks
 
-Run `yarn lint` to check the backend source and tests with zero warnings, and `yarn build` for strict TypeScript compilation. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP, audit validation and worker lifecycle tests. It then applies the TypeORM migrations to disposable PostgreSQL 18 and runs the persistence, authentication, authorization, clients and outbox suites. Audit integration runs against disposable MongoDB 8. See [disposable local databases](#disposable-local-databases) below to reproduce all suites.
+Run `yarn lint` to check the backend source and tests with zero warnings, and `yarn build` for strict TypeScript compilation. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP, audit validation and worker lifecycle tests. It then applies the TypeORM migrations to disposable PostgreSQL 18 and runs the persistence, authentication, authorization, clients, inventory and outbox suites. Audit integration runs against disposable MongoDB 8. See [disposable local databases](#disposable-local-databases) below to reproduce all suites.
 
 ## PostgreSQL
 
@@ -27,7 +27,7 @@ Run `yarn db:migrate` to compile the backend and apply pending TypeORM migration
 
 Run `yarn db:revert` to undo the latest migration on the selected database. Reverts drop the affected tables and their data; use a disposable database to exercise them. Run `yarn db:migrate` to apply it again. The registered SQL migrations are in [src/database/migrations](src/database/migrations), in timestamp order. The single [B4 migration](src/database/migrations/1795651200000-create-parties-and-clients.ts) creates `parties`, `clients` and `audit_outbox`; reverting it drops all three, including pending audit deliveries. It does not revert older auth/warehouse migrations.
 
-The first migration maps the inventory model's `Bodega` to `warehouses`, with a generated integer primary key and a required nonblank name. Set `TEST_DATABASE_URL` to an empty disposable local database and run `yarn test:postgres`. The suites apply pending migrations themselves, verify constraints and reconnection, and exercise client migration down/up in rolled-back DDL transactions. Migration history and schema remain after the run; discard the database after testing.
+The first migration maps the inventory model's `Bodega` to `warehouses`, with a generated integer primary key and a required nonblank name. The D4/D5 migrations add item/job/supplier catalogs and the inventory ledger, balances, reversals, counts, evidence links and idempotency storage, reusing B4 parties and outbox. Set `TEST_DATABASE_URL` to an empty disposable local database and run `yarn test:postgres`. The suites apply pending migrations themselves, verify constraints and reconnection, and exercise client and inventory migration down/up in rolled-back DDL transactions. They also cover inventory HTTP contracts, concurrency and transactional outbox delivery. Migration history and schema remain after the run; discard the database after testing.
 
 ### Account and session storage
 
@@ -85,6 +85,35 @@ Shutdown awaits in-flight delivery before closing connections. If either URI is 
 stays idle; health-only startup requires neither database. See the contract for event fields and
 the PII allowlist.
 
+## Inventory API
+
+The [MVP-D4/D5 inventory API contract](docs/inventory-api-contract.md) covers movements,
+reversals, physical counts, lookups and balances, pagination, idempotency, Spanish error copy
+and extension rules. Bodega records movements/counts and requests reversals; Gerencia reads
+costs and authorizes or rejects requests/counts. Other roles receive 403. Bodega supplies purchase
+unit costs but never receives costs or amounts, including on replay.
+
+Purchases update the current list price; outputs, returns, losses and count adjustments snapshot
+the locked price. Reversals copy original costs and opposite deltas without editing the original.
+Counts compute expected quantity on the server; a stale authorization leaves the count pending
+for explicit rejection and a new count. D12 sums signed delivery costs including reversals.
+Inventory reuses B4’s transactional outbox and shared worker: ledger, balances, prices, decisions,
+events and idempotency commit together; MongoDB outages do not fail committed HTTP saves.
+Apply the inventory migrations and configure the same database/session/origin variables as clients.
+
+Run `yarn lint` and `yarn test`, then `yarn test:postgres` with the disposable local database
+settings below. It includes `inventory-persistence.test.mjs`, `inventory-http.test.mjs` and
+`inventory-audit-outbox.test.mjs`: migration invariants, all roles, V1 M01–M15 (stocks 23/1/48,
+OBR-001 cost 117.500 CLP), ledger reconciliation, races, rollback and audit delivery.
+For a focused run after `yarn build`, use:
+
+```sh
+node --env-file-if-exists=.env --test --test-concurrency=1 test/postgres/inventory-*.test.mjs
+```
+
+Run `yarn test:mongo` to verify real audit storage and event-ID replay for inventory and existing
+modules. D7 owns alert UI, B5 owns evidence uploads, and D6 service sheets must not deduct stock.
+
 ### Environment variables
 
 Keep values in the process environment or backend secrets. No secret values are needed in the
@@ -93,7 +122,7 @@ repository or documentation. The names are also listed in [.env.example](.env.ex
 | Variable | Required for / behavior |
 | --- | --- |
 | `PORT` | Optional HTTP port; defaults to 3000. |
-| `DATABASE_URL` | Application PostgreSQL connection and CLI migration target. Required for auth/client operations and outbox storage. |
+| `DATABASE_URL` | Application PostgreSQL connection and CLI migration target. Required for auth/client/inventory operations and outbox storage. |
 | `FRONTEND_ORIGIN` | Exact public HTTP(S) frontend origin, including development port, without path/trailing slash. Required for mutations. |
 | `SESSION_SIGNING_KEY` | 32 random bytes encoded as unpadded base64url, shared by API instances. Required for signed sessions; keep secret. |
 | `MONGODB_URI` | Audit database URI with a database name. Required for audit delivery; paired with `DATABASE_URL` to start the worker. |
@@ -145,10 +174,11 @@ their outbox rows; the Mongo suite configures its writer from `TEST_MONGODB_URI`
 ```
 
 `yarn test` exercises loopback HTTP, strict audit validation and worker lifecycle without database
-access. `test:postgres` runs serially and includes real migrations, HTTP permissions/validation,
-concurrency, session locks, incoming FK discovery and outbox rollback/retry/replay using a stubbed
-Mongo writer. `test:mongo` verifies real storage/reconnection and identical/conflicting retries
-for warehouse and all client actions. All fixtures are fictitious. These suites are for disposable
+access. `test:postgres` runs serially and includes client/inventory migrations, HTTP permissions
+and validation, V1 inventory balances/costs, concurrency, ledger reconciliation, session locks,
+incoming FK discovery and outbox rollback/retry/replay using a stubbed Mongo writer.
+`test:mongo` verifies real storage/reconnection and identical/conflicting retries for warehouse,
+client and inventory actions. All fixtures are fictitious. These suites are for disposable
 databases: they can create/drop tables and leave schema or queued synthetic events behind.
 
 Remove both containers and their data after testing:
