@@ -59,6 +59,14 @@ A management session attempting self-deactivation or deactivation of an active m
 
 A missing or invalid session returns 401. Allowed operators receive the same 404 for a malformed, nonexistent or out-of-scope ID. A forbidden operation returns 403 regardless of the ID. PostgreSQL records the actor and outcome for authenticated denials and records the affected account once per successful transition in `account_deactivation_events`. Reverting this migration drops that event table and its history.
 
+## Clients API
+
+The [clients contract](docs/clients-api-contract.md) describes the MVP-B4 milestone 2 routes,
+validation, role permissions and optimistic versions. Finance manages clients; management reads
+and edits contacts. Clients share the lazy PostgreSQL connection with authentication. Run
+`yarn test:postgres` against a disposable local database for the HTTP contract, concurrency,
+session and incoming-FK checks. Client audit events and outbox delivery are deferred to milestone 3.
+
 ## MongoDB audit events
 
 Set `MONGODB_URI` to the audit database URI in the backend environment. For Atlas, allow the backend host's IP, create a database user with scoped privileges, and use the Node.js driver URI with the database name before the query string. Keep credentials in the ignored `.env` or deployment secrets. The writer connects on first use and writes to `audit_events`.
