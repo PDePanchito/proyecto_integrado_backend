@@ -38,7 +38,7 @@ test('the clients migration enforces persistence invariants and supports down/up
       await runner.query('SAVEPOINT expected_violation');
       try {
         await assert.rejects(operation, (error) =>
-          error.driverError?.code === code && (!constraint || error.driverError?.constraint === constraint));
+          [code].flat().includes(error.driverError?.code) && (!constraint || error.driverError?.constraint === constraint));
       } finally {
         await runner.query('ROLLBACK TO SAVEPOINT expected_violation');
         await runner.query('RELEASE SAVEPOINT expected_violation');
@@ -92,13 +92,14 @@ test('the clients migration enforces persistence invariants and supports down/up
       await rejectsConstraint(() => clients.insert(clientFixture(party.id)), '23505', 'clients_party_id_unique');
       await rejectsConstraint(() => clients.update(client.id, { partyId: null }), '23502');
       await rejectsConstraint(() => clients.update(client.id, { partyId: 2147483647 }), '23503', 'clients_party_id_fkey');
-      await rejectsConstraint(() => parties.delete(party.id), '23503', 'clients_party_id_fkey');
+      // PostgreSQL 18 reports RESTRICT violations as 23001; earlier versions use 23503.
+      await rejectsConstraint(() => parties.delete(party.id), ['23503', '23001'], 'clients_party_id_fkey');
       await runner.query(`
         UPDATE public.clients SET deleted_at=statement_timestamp(), updated_at=statement_timestamp() WHERE id=$1
       `, [client.id]);
       await rejectsConstraint(() => clients.insert(clientFixture(party.id)), '23505', 'clients_party_id_unique');
       await rejectsConstraint(() => parties.insert(partyFixture('12345678-K')), '23505', 'parties_rut_key_unique');
-      await rejectsConstraint(() => parties.delete(party.id), '23503', 'clients_party_id_fkey');
+      await rejectsConstraint(() => parties.delete(party.id), ['23503', '23001'], 'clients_party_id_fkey');
       await clients.update(client.id, { deletedAt: null });
     });
 
