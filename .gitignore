@@ -5,3 +5,7 @@ dist/
 !.env.example
 *.log
 .DS_Store
+# Manual backups stay outside Git (docs/manual-backups.md).
+*.dump
+*.archive.gz
+*backup.env
