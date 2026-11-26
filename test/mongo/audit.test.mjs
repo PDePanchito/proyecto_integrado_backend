@@ -11,6 +11,8 @@ test('stores allowlisted audit events once and reads them back across connection
   assert.ok(uri, 'Set TEST_MONGODB_URI to the dedicated audit test database.');
   assert.match(new URL(uri).pathname, /^\/[^/]+_test$/, 'Use a database ending in _test.');
   process.env.MONGODB_URI = uri;
+  // Without PostgreSQL the outbox worker stays off and cannot move another database's queued events here.
+  delete process.env.DATABASE_URL;
   const inspect = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
   const events = inspect.db().collection('audit_events');
   const created = {

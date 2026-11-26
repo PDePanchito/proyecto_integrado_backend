@@ -331,6 +331,8 @@ storage/reconnection, identical/conflicting retries for warehouse, client, inven
 actions, and the management history over real events. All fixtures are fictitious. These suites
 are for disposable databases: they can create/drop tables and leave schema or queued synthetic
 events behind.
+Suites that start the app never write to the development audit database from `.env`: PostgreSQL
+suites unset `MONGODB_URI`, and MongoDB suites write only to `TEST_MONGODB_URI`.
 
 Remove both containers and their data after testing:
 

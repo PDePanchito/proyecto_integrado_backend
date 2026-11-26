@@ -21,6 +21,8 @@ before(async () => {
   const url = process.env.TEST_DATABASE_URL;
   assert.ok(url, 'Set TEST_DATABASE_URL to a dedicated PostgreSQL test database.');
   process.env.DATABASE_URL = url;
+  // PostgreSQL-only suite: never start the audit worker against the MongoDB configured in .env.
+  delete process.env.MONGODB_URI;
   process.env.SESSION_SIGNING_KEY = key.toString('base64url');
   process.env.FRONTEND_ORIGIN = origin;
   db = await createPostgresDataSource(url).initialize();
