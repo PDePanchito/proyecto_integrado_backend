@@ -7,7 +7,7 @@ import { EntityManager } from 'typeorm';
 import { createApp } from '../../dist/app.js';
 import { AuditError } from '../../dist/audit/audit.error.js';
 import { auditEventSchema } from '../../dist/audit/audit-event.js';
-import { AuditOutboxWorker } from '../../dist/audit/audit-outbox.worker.js';
+import { enqueue, worker } from './helpers/audit-outbox.mjs';
 import { AuditService } from '../../dist/audit/audit.service.js';
 import { Account } from '../../dist/auth/account.entity.js';
 import { AuthService } from '../../dist/auth/auth.service.js';
@@ -55,22 +55,12 @@ async function clearQueue() {
   await db.query(`DELETE FROM public.audit_outbox WHERE payload #>> '{actor,userId}' = ANY($1::text[])`,
     [accountIds.map(String)]);
 }
-function worker(t, append, options = {}) {
-  const instance = new AuditOutboxWorker({ get: async () => db }, { append }, { enabled: true, ...options });
-  t.after(() => instance.onModuleDestroy());
-  return instance;
-}
 function event(overrides = {}) {
   return {
     eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user', userId: financeId },
     module: 'clients', entity: 'client', recordId: 123, outcome: 'success', action: 'client.create',
     details: { partyId: 456, version: 1 }, ...overrides,
   };
-}
-async function enqueue(value) {
-  // Make worker fixtures due explicitly: PostgreSQL's default has finer precision than the JS clock.
-  await db.query('INSERT INTO public.audit_outbox (event_id, payload, next_attempt_at) VALUES ($1, $2, $3)',
-    [value.eventId, JSON.stringify(value), new Date(0)]);
 }
 
 before(async () => {
@@ -228,7 +218,7 @@ test('Mongo unavailable leaves HTTP successful and retries unchanged payloads wi
   assert.equal(append.mock.callCount(), 0, 'The HTTP transaction never calls Mongo');
   const [original] = await rows(view.id);
   let now = new Date(Date.now() + 1000);
-  const delivery = worker(t, app.get(AuditService).append, { now: () => now });
+  const delivery = worker(t, db, app.get(AuditService).append, { now: () => now });
   for (const [index, delay] of [5000, 10000, 20000, 40000, 80000, 160000, 300000, 300000].entries()) {
     await delivery.drain();
     const [retained] = await rows(view.id);
@@ -250,15 +240,15 @@ test('Mongo unavailable leaves HTTP successful and retries unchanged payloads wi
 
 test('two concurrent workers skip claimed rows and deliver every event once', async t => {
   const first = event(), second = event({ recordId: 124 });
-  await enqueue(first);
-  await enqueue(second);
+  await enqueue(db, first);
+  await enqueue(db, second);
   let release, entered;
   const gate = new Promise(resolve => { release = resolve; });
   const started = new Promise(resolve => { entered = resolve; });
   t.after(() => release());
   const delivered = [];
-  const one = worker(t, async value => { delivered.push(value.eventId); entered(); await gate; });
-  const two = worker(t, async value => { delivered.push(value.eventId); });
+  const one = worker(t, db, async value => { delivered.push(value.eventId); entered(); await gate; });
+  const two = worker(t, db, async value => { delivered.push(value.eventId); });
   const draining = one.drain();
   try {
     await started;
@@ -273,7 +263,7 @@ test('two concurrent workers skip claimed rows and deliver every event once', as
 
 test('crash after append rolls back acknowledgement and replays exactly the same event', async t => {
   const value = event();
-  await enqueue(value);
+  await enqueue(db, value);
   const stored = new Map(), calls = [];
   const append = async input => {
     assert.ok(input.occurredAt instanceof Date);
@@ -291,7 +281,7 @@ test('crash after append rolls back acknowledgement and replays exactly the same
     }
     return query.call(this, sql, ...args);
   });
-  const first = worker(t, append);
+  const first = worker(t, db, append);
   await first.drain();
   await first.onModuleDestroy();
   const [retained] = await rows(value.recordId);
@@ -299,7 +289,7 @@ test('crash after append rolls back acknowledgement and replays exactly the same
   assert.equal(retained.attempts, 0);
   assert.equal(retained.last_error_code, null);
   acknowledgement.mock.restore();
-  await worker(t, append).drain();
+  await worker(t, db, append).drain();
   assert.deepEqual(calls, [value, value]);
   assert.equal(stored.size, 1);
   assert.deepEqual(await rows(value.recordId), []);
@@ -309,9 +299,9 @@ test('crash after append rolls back acknowledgement and replays exactly the same
 test('invalid events and permanent audit errors remain queued with safe diagnostics', async t => {
   const diagnostics = t.mock.method(Logger.prototype, 'warn', () => {});
   const invalid = event({ details: { partyId: 456, version: 1, token: 'synthetic-private' } });
-  await enqueue(invalid);
+  await enqueue(db, invalid);
   const append = t.mock.fn();
-  await worker(t, append).drain();
+  await worker(t, db, append).drain();
   assert.equal(append.mock.callCount(), 0);
   let [retained] = await rows(invalid.recordId);
   assert.deepEqual(retained.payload, JSON.parse(JSON.stringify(invalid)));
@@ -322,9 +312,9 @@ test('invalid events and permanent audit errors remain queued with safe diagnost
   await clearQueue();
   for (const code of ['AUDIT_NOT_CONFIGURED', 'AUDIT_ID_CONFLICT', 'AUDIT_INVALID_ID', 'INTERNAL_ERROR']) {
     const value = event();
-    await enqueue(value);
+    await enqueue(db, value);
     const fail = code === 'INTERNAL_ERROR' ? new Error('synthetic-private') : new AuditError(code);
-    await worker(t, async () => { throw fail; }).drain();
+    await worker(t, db, async () => { throw fail; }).drain();
     [retained] = await rows(value.recordId);
     assert.deepEqual(retained.payload, JSON.parse(JSON.stringify(value)));
     assert.equal(retained.attempts, 1);

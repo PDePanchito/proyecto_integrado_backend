@@ -81,3 +81,57 @@ test('client events accept only safe transition metadata and changed, bounded, a
     }
   }
 });
+
+test('inventory successes allow only ids, bounded line counts and action-specific enums', async () => {
+  const { auditEventSchema } = require('../dist/audit/audit-event');
+  const base = { ...event, actor: { kind: 'user', userId: 12 } };
+  const movement = { warehouseId: 7, jobId: null, reversesId: null, countId: null, lineCount: 1 };
+  const values = [
+    ...['ingreso_compra', 'egreso_obra', 'devolucion_obra', 'merma', 'reversa', 'ajuste_conteo'].map(type => ({
+      ...base, action: 'movement.create', entity: 'movement', details: { ...movement, type },
+    })),
+    { ...base, action: 'reversal.request', entity: 'reversal_request', details: { movementId: 8, status: 'pending' } },
+    { ...base, action: 'reversal.authorize', entity: 'reversal_request',
+      details: { movementId: 8, status: 'authorized', reversalMovementId: 9 } },
+    { ...base, action: 'reversal.reject', entity: 'reversal_request', details: { movementId: 8, status: 'rejected' } },
+    ...['pending', 'closed'].map(status => ({ ...base, action: 'count.create', entity: 'count',
+      details: { warehouseId: 7, itemId: 8, status } })),
+    { ...base, action: 'count.authorize', entity: 'count',
+      details: { warehouseId: 7, itemId: 8, status: 'authorized', adjustmentMovementId: 9 } },
+    { ...base, action: 'count.reject', entity: 'count', details: { warehouseId: 7, itemId: 8, status: 'rejected' } },
+  ];
+  for (const value of values) {
+    assert.equal(auditEventSchema.safeParse(value).success, true, value.action);
+    for (const field of ['cost', 'unitCost', 'currentListPrice', 'lineAmount', 'documentNumber', 'purchaseOrderReference',
+      'reason', 'decisionReason', 'quantity', 'expectedQuantity', 'countedQuantity', 'difference', 'token', 'password', 'lines']) {
+      await assert.rejects(new AuditService().append({ ...value, details: { ...value.details, [field]: 'private' } }),
+        { code: 'AUDIT_INVALID_EVENT' });
+    }
+    for (const change of [
+      { actor: { kind: 'system' } }, { actor: { ...value.actor, token: 'private' } },
+      { outcome: 'failure' }, { entity: 'warehouse' }, { recordId: 0 }, { body: 'private' },
+      { details: {} }, { details: { ...value.details, warehouseId: { quantity: '1' } } },
+    ]) assert.equal(auditEventSchema.safeParse({ ...value, ...change }).success, false);
+    for (const [field, leaf] of Object.entries(value.details)) {
+      if (typeof leaf === 'number') {
+        for (const invalid of [-1, 0, 1.5, '1', { reason: 'private' }]) {
+          assert.equal(auditEventSchema.safeParse({ ...value, details: { ...value.details, [field]: invalid } }).success, false);
+        }
+      }
+    }
+    if ('status' in value.details) {
+      const allowed = value.action === 'count.create' ? ['pending', 'closed'] : [value.details.status];
+      for (const status of ['pending', 'closed', 'authorized', 'rejected', 'other'].filter(status => !allowed.includes(status))) {
+        assert.equal(auditEventSchema.safeParse({ ...value, details: { ...value.details, status } }).success, false);
+      }
+    }
+  }
+  for (const details of [{ ...values[0].details, type: 'other' }, { ...values[0].details, lineCount: 101 }]) {
+    assert.equal(auditEventSchema.safeParse({ ...values[0], details }).success, false);
+  }
+  for (const value of values.filter(value => value.action.endsWith('.reject'))) {
+    for (const field of ['reversalMovementId', 'adjustmentMovementId']) {
+      assert.equal(auditEventSchema.safeParse({ ...value, details: { ...value.details, [field]: 9 } }).success, false);
+    }
+  }
+});

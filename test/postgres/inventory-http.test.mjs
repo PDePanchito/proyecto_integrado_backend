@@ -119,6 +119,7 @@ after(async () => {
     // The production ledger deliberately forbids deletion. Suspend only the named immutability
     // triggers under table locks in one cleanup transaction, deleting exclusively this suite's fixtures.
     await db.transaction(async manager => {
+      await manager.query(`DELETE FROM public.audit_outbox WHERE payload #>> '{actor,userId}' = ANY($1::text[])`, [accountIds.map(String)]);
       for (const [table, trigger] of [['inventory_movements', 'inventory_movements_immutable'],
         ['inventory_movement_lines', 'inventory_movement_lines_immutable'],
         ['inventory_reversal_requests', 'inventory_reversal_requests_decision_only'], ['inventory_counts', 'inventory_counts_decision_only']]) {

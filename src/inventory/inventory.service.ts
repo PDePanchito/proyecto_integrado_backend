@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { type EntityManager, type EntityTarget, type ObjectLiteral } from 'typeorm';
+import { AuditOutboxService } from '../audit/audit-outbox.service';
 import { Account } from '../auth/account.entity';
 import { activeSession } from '../auth/active-session';
 import { AuthError } from '../auth/auth.error';
@@ -44,7 +46,13 @@ function integerQuantity(unit: string, quantity: string, field: string) {
 
 @Injectable()
 export class InventoryService {
-  constructor(private readonly database: DatabaseService, private readonly auth: AuthService) {}
+  constructor(private readonly database: DatabaseService, private readonly auth: AuthService,
+    private readonly outbox: AuditOutboxService) {}
+
+  private auditEvent(actorId: number) {
+    return { eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user' as const, userId: actorId },
+      module: 'inventory' as const, outcome: 'success' as const };
+  }
 
   private async authorize(identity: SessionIdentity | null, operation: Operation) {
     const { user } = await this.auth.session(identity, false);
@@ -120,7 +128,7 @@ export class InventoryService {
         await this.revalidate(manager, identity, operation);
         return replay;
       }
-      // Every business method receives this manager; future events can be appended here before commit.
+      // Business writes, audit events, and the idempotent response share this transaction.
       let result: MutationResult;
       if (kind === 'movement') result = await this.createMovement(manager, user.id, input.movementInput(body));
       else if (kind === 'reversal') result = await this.requestReversal(manager, user.id, id!, input.reversalInput(body).reason);
@@ -221,6 +229,9 @@ export class InventoryService {
     await manager.insert(InventoryMovement, row);
     for (const [index, line] of lines.entries()) await manager.insert(InventoryMovementLine,
       { ...line, movementId: row.id, lineNumber: index + 1 });
+    await this.outbox.insert(manager, { ...this.auditEvent(row.authorId), action: 'movement.create', entity: 'movement',
+      recordId: row.id, details: { type: row.type, warehouseId: row.warehouseId, jobId: row.jobId ?? null,
+        reversesId: row.reversesId ?? null, countId: row.countId ?? null, lineCount: row.lineCount } });
     return row.id;
   }
   private async createMovement(manager: EntityManager, actorId: number, value: input.MovementInput): Promise<MutationResult> {
@@ -260,6 +271,8 @@ export class InventoryService {
     if (await manager.existsBy(InventoryReversalRequest, { movementId: id, status: 'pending' })) throw new InventoryError('REVERSAL_PENDING');
     const row = manager.create(InventoryReversalRequest, { movementId: id, reason, requestedBy: actorId });
     await manager.insert(InventoryReversalRequest, row);
+    await this.outbox.insert(manager, { ...this.auditEvent(actorId), action: 'reversal.request', entity: 'reversal_request',
+      recordId: row.id, details: { movementId: id, status: 'pending' } });
     return { status: 201, location: null, body: await reversalView(manager, row.id), reversalRequestId: row.id };
   }
   private async decideReversal(manager: EntityManager, actorId: number, id: number, value: input.DecisionInput): Promise<MutationResult> {
@@ -286,6 +299,10 @@ export class InventoryService {
     }
     await manager.update(InventoryReversalRequest, id, { status: value.action === 'authorize' ? 'authorized' : 'rejected',
       decidedBy: actorId, decidedAt: () => 'clock_timestamp()', decisionReason: value.reason, reversalMovementId });
+    const event = { ...this.auditEvent(actorId), entity: 'reversal_request' as const, recordId: id };
+    await this.outbox.insert(manager, reversalMovementId !== null
+      ? { ...event, action: 'reversal.authorize', details: { movementId: movement.id, status: 'authorized', reversalMovementId } }
+      : { ...event, action: 'reversal.reject', details: { movementId: movement.id, status: 'rejected' } });
     return { status: 200, location: null, body: await reversalView(manager, id), reversalRequestId: id };
   }
 
@@ -303,11 +320,14 @@ export class InventoryService {
       expectedQuantity: balance.quantity, countedQuantity: value.countedQuantity, expectedVersion: balance.version,
       recordedBy: actorId, status: balance.equal ? 'closed' : 'pending' });
     await manager.insert(InventoryCount, row);
+    await this.outbox.insert(manager, { ...this.auditEvent(actorId), action: 'count.create', entity: 'count', recordId: row.id,
+      details: { warehouseId: row.warehouseId, itemId: row.itemId, status: balance.equal ? 'closed' : 'pending' } });
     return { status: 201, location: `/api/inventory/counts/${row.id}`, body: await countView(manager, row.id), countId: row.id };
   }
   private async decideCount(manager: EntityManager, actorId: number, id: number, value: input.DecisionInput): Promise<MutationResult> {
     const count = await requireRow(manager, InventoryCount, id, true);
     if (count.status !== 'pending') throw new InventoryError('ALREADY_DECIDED');
+    let adjustmentMovementId: number | null = null;
     if (value.action === 'authorize') {
       const items = await this.lockItems(manager, [count.itemId]);
       await this.lockBalances(manager, count.warehouseId, [count.itemId]);
@@ -317,11 +337,16 @@ export class InventoryService {
       const lines: Line[] = [{ itemId: count.itemId, unit: count.unit, quantity: diff.quantity, stockSign: diff.sign,
         deliveredSign: 0, unitCost: items.get(count.itemId)!.currentListPrice }];
       await this.applyBalances(manager, count.warehouseId, null, lines);
-      await this.insertMovement(manager, { type: 'ajuste_conteo', warehouseId: count.warehouseId, authorId: actorId,
+      adjustmentMovementId = await this.insertMovement(manager, { type: 'ajuste_conteo', warehouseId: count.warehouseId, authorId: actorId,
         occurredAt: new Date(), countId: count.id, reason: value.reason }, lines);
     }
     await manager.update(InventoryCount, id, { status: value.action === 'authorize' ? 'authorized' : 'rejected',
       decidedBy: actorId, decidedAt: () => 'clock_timestamp()', decisionReason: value.reason });
+    const event = { ...this.auditEvent(actorId), entity: 'count' as const, recordId: id };
+    const details = { warehouseId: count.warehouseId, itemId: count.itemId };
+    await this.outbox.insert(manager, adjustmentMovementId !== null
+      ? { ...event, action: 'count.authorize', details: { ...details, status: 'authorized', adjustmentMovementId } }
+      : { ...event, action: 'count.reject', details: { ...details, status: 'rejected' } });
     return { status: 200, location: null, body: await countView(manager, id), countId: id };
   }
 }
