@@ -3,13 +3,26 @@ import { DataSource } from 'typeorm';
 import { Account } from '../auth/account.entity';
 import { AuthSession } from '../auth/session.entity';
 import { Client } from '../clients/client.entity';
+import { InventoryBalance } from '../inventory/inventory-balance.entity';
+import { InventoryCount } from '../inventory/inventory-count.entity';
+import { InventoryEvidenceLink } from '../inventory/inventory-evidence-link.entity';
+import { InventoryIdempotency } from '../inventory/inventory-idempotency.entity';
+import { InventoryJobBalance } from '../inventory/inventory-job-balance.entity';
+import { InventoryMovementLine } from '../inventory/inventory-movement-line.entity';
+import { InventoryMovement } from '../inventory/inventory-movement.entity';
+import { InventoryReversalRequest } from '../inventory/inventory-reversal-request.entity';
+import { Item } from '../items/item.entity';
+import { Job } from '../jobs/job.entity';
 import { Party } from '../parties/party.entity';
+import { Supplier } from '../suppliers/supplier.entity';
 import { Warehouse } from '../warehouses/warehouse.entity';
 import { CreateWarehouses1794614400000 } from './migrations/1794614400000-create-warehouses';
 import { CreateAccountsAndSessions1794787200000 } from './migrations/1794787200000-create-accounts-and-sessions';
 import { AuthTransitions1794873600000 } from './migrations/1794873600000-auth-transitions';
 import { AccountDeactivationEvents1794960000000 } from './migrations/1794960000000-account-deactivation-events';
 import { CreatePartiesAndClients1795651200000 } from './migrations/1795651200000-create-parties-and-clients';
+import { CreateInventoryCatalogs1795737600000 } from './migrations/1795737600000-create-inventory-catalogs';
+import { CreateInventory1795824000000 } from './migrations/1795824000000-create-inventory';
 
 export function createPostgresDataSource(url: string): DataSource {
   if (!url.trim()) {
@@ -20,11 +33,16 @@ export function createPostgresDataSource(url: string): DataSource {
     type: 'postgres',
     url,
     schema: 'public',
-    entities: [Warehouse, Account, AuthSession, Party, Client],
+    entities: [
+      Warehouse, Account, AuthSession, Party, Client, Item, Job, Supplier,
+      InventoryBalance, InventoryJobBalance, InventoryCount, InventoryMovement,
+      InventoryMovementLine, InventoryReversalRequest, InventoryIdempotency, InventoryEvidenceLink,
+    ],
     migrations: [
       CreateWarehouses1794614400000, CreateAccountsAndSessions1794787200000,
       AuthTransitions1794873600000, AccountDeactivationEvents1794960000000,
       CreatePartiesAndClients1795651200000,
+      CreateInventoryCatalogs1795737600000, CreateInventory1795824000000,
     ],
     synchronize: false,
     migrationsRun: false,

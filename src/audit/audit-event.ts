@@ -53,8 +53,45 @@ const clientEvent = z.strictObject({
   module: z.literal('clients'), entity: z.literal('client'), recordId, outcome: z.literal('success'),
 });
 
+const inventoryEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(),
+  actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+  module: z.literal('inventory'), recordId, outcome: z.literal('success'),
+});
+const reversalEvent = inventoryEvent.extend({ entity: z.literal('reversal_request') });
+const countEvent = inventoryEvent.extend({ entity: z.literal('count') });
+const countDetails = z.strictObject({ warehouseId: recordId, itemId: recordId });
+
 export const auditEventSchema = z.discriminatedUnion('action', [
   warehouseCreateEvent,
+  inventoryEvent.extend({
+    action: z.literal('movement.create'), entity: z.literal('movement'),
+    details: z.strictObject({
+      type: z.enum(['ingreso_compra', 'egreso_obra', 'devolucion_obra', 'merma', 'reversa', 'ajuste_conteo']),
+      warehouseId: recordId, jobId: recordId.nullable(), reversesId: recordId.nullable(), countId: recordId.nullable(),
+      lineCount: z.int().min(1).max(100),
+    }),
+  }),
+  reversalEvent.extend({
+    action: z.literal('reversal.request'), details: z.strictObject({ movementId: recordId, status: z.literal('pending') }),
+  }),
+  reversalEvent.extend({
+    action: z.literal('reversal.authorize'),
+    details: z.strictObject({ movementId: recordId, status: z.literal('authorized'), reversalMovementId: recordId }),
+  }),
+  reversalEvent.extend({
+    action: z.literal('reversal.reject'), details: z.strictObject({ movementId: recordId, status: z.literal('rejected') }),
+  }),
+  countEvent.extend({
+    action: z.literal('count.create'), details: countDetails.extend({ status: z.enum(['pending', 'closed']) }),
+  }),
+  countEvent.extend({
+    action: z.literal('count.authorize'),
+    details: countDetails.extend({ status: z.literal('authorized'), adjustmentMovementId: recordId }),
+  }),
+  countEvent.extend({
+    action: z.literal('count.reject'), details: countDetails.extend({ status: z.literal('rejected') }),
+  }),
   clientEvent.extend({
     action: z.literal('client.create'), details: z.strictObject({ partyId: recordId, version: recordId }),
   }),

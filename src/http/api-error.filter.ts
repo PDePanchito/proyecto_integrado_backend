@@ -5,6 +5,7 @@ import type { Response } from 'express';
 import { isHttpError } from 'http-errors';
 import { AuthError } from '../auth/auth.error';
 import { ClientsError } from '../clients/clients.error';
+import { InventoryError } from '../inventory/inventory.error';
 import { RequestValidationError } from './request-validation.error';
 
 const codes: Record<number, string> = {
@@ -30,7 +31,7 @@ export class ApiErrorFilter implements ExceptionFilter {
     }
 
     const auth = response.locals.authRoute === true;
-    if (error instanceof AuthError || error instanceof ClientsError) {
+    if (error instanceof AuthError || error instanceof ClientsError || error instanceof InventoryError) {
       response.status(error.getStatus()).json(auth ? error.getResponse() : { code: error.code });
       return;
     }
