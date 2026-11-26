@@ -3,6 +3,7 @@ import { configureJobsHttp } from './jobs/jobs-http';
 import { NestFactory } from '@nestjs/core';
 import { configureCostingHttp } from './costing/costing-http';
 import type { CostingProviders } from './costing/costing.module';
+import { configureAuditHttp } from './audit/audit-http';
 import { configureAuthHttp } from './auth/auth-http';
 import { configureFilesHttp } from './files/files-http';
 import type { FilesProviders } from './files/files.module';
@@ -19,6 +20,7 @@ export async function createApp(files: FilesProviders = {}, costing: CostingProv
   configureFilesHttp(app);
   configureCostingHttp(app);
   configureJobsHttp(app);
+  configureAuditHttp(app);
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new ApiErrorFilter());
   return app;
