@@ -40,6 +40,11 @@ async function requireRow<T extends ObjectLiteral>(manager: EntityManager, entit
   if (!row) throw new AuthError('NOT_FOUND');
   return row;
 }
+async function requireExists<T extends ObjectLiteral>(manager: EntityManager, entity: EntityTarget<T>, id: number) {
+  if (!await manager.getRepository(entity).createQueryBuilder('r').where('r.id = :id', { id }).getExists()) {
+    throw new AuthError('NOT_FOUND');
+  }
+}
 function integerQuantity(unit: string, quantity: string, field: string) {
   if (unit === 'UN' && /[1-9]/.test(quantity.split('.')[1] ?? '')) input.invalid(field, 'OUT_OF_RANGE');
 }
@@ -166,9 +171,9 @@ export class InventoryService {
   }
 
   private async balances(manager: EntityManager, q: ReturnType<typeof input.balancesQuery>, costs: boolean) {
-    await requireRow(manager, Warehouse, q.warehouseId);
-    if (q.jobId) await requireRow(manager, Job, q.jobId);
-    if (q.itemId) await requireRow(manager, Item, q.itemId);
+    await requireExists(manager, Warehouse, q.warehouseId);
+    if (q.jobId) await requireExists(manager, Job, q.jobId);
+    if (q.itemId) await requireExists(manager, Item, q.itemId);
     if (q.itemCode && !await manager.existsBy(Item, { itemCode: q.itemCode })) throw new AuthError('NOT_FOUND');
     const builder = manager.createQueryBuilder(Item, 'i')
       .leftJoin(InventoryBalance, 'b', 'b.item_id=i.id AND b.warehouse_id=:warehouseId', q);

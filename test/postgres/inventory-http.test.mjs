@@ -744,6 +744,50 @@ async function waitForBlocked(pid, minimum = 1) {
   return false;
 }
 
+test('balances keep a repeatable-read snapshot when a concurrent purchase updates the item price', async t => {
+  const entry = await item(), work = await job();
+  const runner = db.createQueryRunner();
+  await runner.connect();
+  const snapshot = Promise.withResolvers(), resume = Promise.withResolvers();
+  const prototype = Object.getPrototypeOf(runner), query = prototype.query;
+  let pendingPurchase, pendingRead, mock, paused = false;
+  try {
+    await runner.startTransaction();
+    await runner.query('SELECT id FROM public.items WHERE id=$1 FOR UPDATE', [entry.id]);
+    const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+    pendingPurchase = request('POST', '/movements', purchase([{ itemId: entry.id, quantity: '2', unitCost: '999.00' }]));
+    assert.ok(await waitForBlocked(pid), 'The purchase must be waiting on the item row');
+    // Pause after the warehouse query has established the GET snapshot, before its item check.
+    mock = t.mock.method(prototype, 'query', async function (sql, ...args) {
+      const result = await query.call(this, sql, ...args);
+      if (!paused && sql.includes('FROM "public"."warehouses" "r"')) {
+        paused = true;
+        snapshot.resolve(true);
+        await resume.promise;
+      }
+      return result;
+    });
+    pendingRead = request('GET', `/balances?warehouseId=${warehouse.id}&itemId=${entry.id}&jobId=${work.id}`,
+      undefined, { role: 'management' });
+    assert.ok(await Promise.race([snapshot.promise, setTimeout(2000, false)]), 'The GET must establish its warehouse snapshot');
+    await runner.commitTransaction();
+    await success(await pendingPurchase);
+    resume.resolve();
+    const result = await success(await pendingRead, 200);
+    assert.equal(result.total, 1);
+    assert.deepEqual([result.items[0].quantity, result.items[0].version, result.items[0].currentListPrice,
+      result.items[0].netDelivered], ['0.000', '0', '125.50', '0.000']);
+  } finally {
+    resume.resolve();
+    if (runner.isTransactionActive) await runner.rollbackTransaction();
+    await runner.release();
+    await Promise.allSettled([pendingPurchase, pendingRead]);
+    mock?.mock.restore();
+  }
+  assert.equal((await balance(entry)).quantity, '2.000');
+  assert.equal((await db.getRepository(Item).findOneByOrFail({ id: entry.id })).currentListPrice, '999.00');
+});
+
 test('concurrent purchases serialize prices; a racing loss and later movements copy a consistent locked price', async () => {
   const a = await item(), b = await item('M'), work = await job();
   const secondSupplier = (await supplierFixture()).supplier;
