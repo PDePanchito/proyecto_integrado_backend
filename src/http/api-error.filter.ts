@@ -4,6 +4,7 @@ import {
 import type { Response } from 'express';
 import { isHttpError } from 'http-errors';
 import { AuthError } from '../auth/auth.error';
+import { ClientsError } from '../clients/clients.error';
 import { RequestValidationError } from './request-validation.error';
 
 const codes: Record<number, string> = {
@@ -28,11 +29,11 @@ export class ApiErrorFilter implements ExceptionFilter {
       return;
     }
 
-    if (error instanceof AuthError) {
-      response.status(error.getStatus()).json(error.getResponse());
+    const auth = response.locals.authRoute === true;
+    if (error instanceof AuthError || error instanceof ClientsError) {
+      response.status(error.getStatus()).json(auth ? error.getResponse() : { code: error.code });
       return;
     }
-    const auth = response.locals.authRoute === true;
     if (error instanceof RequestValidationError) {
       response.status(400).json({
         code: 'VALIDATION_FAILED',

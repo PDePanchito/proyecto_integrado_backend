@@ -23,7 +23,18 @@ test('stores allowlisted audit events once and reads them back across connection
     outcome: 'failure', recordId: null, details: { reason: 'validation_failed' },
   };
   const invalidId = randomUUID();
-  const ids = [created.eventId, failed.eventId, invalidId];
+  const client = { ...created, module: 'clients', entity: 'client' };
+  const transition = { partyId: 15, versionBefore: 1, versionAfter: 2 };
+  const clients = [
+    { ...client, eventId: randomUUID(), action: 'client.create', details: { partyId: 15, version: 1 } },
+    { ...client, eventId: randomUUID(), action: 'client.update', details: { ...transition,
+      changes: [{ field: 'address.line', before: 'Camino Demo 1', after: 'Camino Demo 2' },
+        { field: 'representative.name', before: null, after: 'Representante Demo' }] } },
+    { ...client, eventId: randomUUID(), action: 'client.contact.update', details: { ...transition,
+      changes: [{ field: 'contact.email', before: 'old@demo.example', after: 'new@demo.example' }] } },
+    { ...client, eventId: randomUUID(), action: 'client.delete', details: { ...transition, deletedAt: new Date().toISOString() } },
+  ];
+  const ids = [created.eventId, failed.eventId, invalidId, ...clients.map(event => event.eventId)];
   t.after(async () => {
     try {
       await events.deleteMany({ _id: { $in: ids } });
@@ -37,6 +48,9 @@ test('stores allowlisted audit events once and reads them back across connection
     const writer = app.get(AuditService);
     await Promise.all(Array.from({ length: 8 }, () => writer.append(created)));
     await writer.append(failed);
+    for (const event of clients) {
+      await Promise.all(Array.from({ length: 4 }, () => writer.append(event)));
+    }
     await assert.rejects(writer.append({
       ...created, eventId: invalidId, details: { password: 'synthetic' },
     }), { code: 'AUDIT_INVALID_EVENT' });
@@ -52,7 +66,17 @@ test('stores allowlisted audit events once and reads them back across connection
       { code: 'AUDIT_ID_CONFLICT' });
     assert.deepEqual(await reader.findById(failed.eventId), failed);
     assert.equal(await reader.findById(invalidId), null);
-    assert.equal(await events.countDocuments({ _id: { $in: ids } }), 2);
+    for (const event of clients) {
+      assert.deepEqual(await reader.findById(event.eventId), event);
+      await reader.append(event);
+      await assert.rejects(reader.append({ ...event, actor: { kind: 'user', userId: 99 } }), { code: 'AUDIT_ID_CONFLICT' });
+      const details = event.action === 'client.create' ? { ...event.details, version: 2 }
+        : event.action === 'client.delete' ? { ...event.details, deletedAt: new Date(0).toISOString() }
+          : { ...event.details, changes: event.details.changes.map((change, index) => index ? change : { ...change, after: 'Changed Demo' }) };
+      await assert.rejects(reader.append({ ...event, details }), { code: 'AUDIT_ID_CONFLICT' });
+      assert.deepEqual(await reader.findById(event.eventId), event);
+    }
+    assert.equal(await events.countDocuments({ _id: { $in: ids } }), 2 + clients.length);
   } finally {
     await reader.onModuleDestroy();
   }
