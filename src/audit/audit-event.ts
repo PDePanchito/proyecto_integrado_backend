@@ -15,7 +15,7 @@ const warehouseCreate = z.strictObject({
   entity: z.literal('warehouse'),
 });
 
-export const auditEventSchema = z.discriminatedUnion('outcome', [
+const warehouseCreateEvent = z.discriminatedUnion('outcome', [
   warehouseCreate.extend({
     outcome: z.literal('success'),
     recordId,
@@ -25,6 +25,46 @@ export const auditEventSchema = z.discriminatedUnion('outcome', [
     outcome: z.literal('failure'),
     recordId: recordId.nullable(),
     details: z.strictObject({ reason: z.enum(['validation_failed', 'permission_denied']) }),
+  }),
+]);
+
+// Only mutable leaves can appear in a diff; no objects or full resource snapshots.
+export const clientAuditFieldLimits = {
+  rut: 32, legalName: 200, businessLine: 200,
+  'address.line': 250, 'address.commune': 100, 'address.region': 100, 'address.postalCode': 20,
+  'contact.name': 150, 'contact.email': 254, 'contact.phone': 16,
+  'representative.name': 150, 'representative.rut': 32, paymentTerms: 500,
+} as const;
+export type ClientAuditField = keyof typeof clientAuditFieldLimits;
+
+const change = z.strictObject({
+  field: z.enum(Object.keys(clientAuditFieldLimits) as [ClientAuditField, ...ClientAuditField[]]),
+  before: z.string().max(500).nullable(),
+  after: z.string().max(500).nullable(),
+}).refine(value => value.before !== value.after)
+  .refine(value => [value.before, value.after].every(item => item === null || item.length <= clientAuditFieldLimits[value.field]));
+const changes = z.array(change).min(1).max(Object.keys(clientAuditFieldLimits).length)
+  .refine(value => new Set(value.map(item => item.field)).size === value.length);
+const transition = z.strictObject({ partyId: recordId, versionBefore: recordId, versionAfter: recordId })
+  .refine(value => value.versionAfter === value.versionBefore + 1);
+const clientEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(),
+  actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+  module: z.literal('clients'), entity: z.literal('client'), recordId, outcome: z.literal('success'),
+});
+
+export const auditEventSchema = z.discriminatedUnion('action', [
+  warehouseCreateEvent,
+  clientEvent.extend({
+    action: z.literal('client.create'), details: z.strictObject({ partyId: recordId, version: recordId }),
+  }),
+  clientEvent.extend({ action: z.literal('client.update'), details: transition.safeExtend({ changes }) }),
+  clientEvent.extend({
+    action: z.literal('client.contact.update'),
+    details: transition.safeExtend({ changes: changes.refine(value => value.every(item => item.field.startsWith('contact.'))) }),
+  }),
+  clientEvent.extend({
+    action: z.literal('client.delete'), details: transition.safeExtend({ deletedAt: z.iso.datetime() }),
   }),
 ]);
 

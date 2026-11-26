@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { type EntityManager, IsNull, QueryFailedError } from 'typeorm';
+import { clientAuditFieldLimits, type ClientAuditField } from '../audit/audit-event';
+import { AuditOutboxService } from '../audit/audit-outbox.service';
 import { Account } from '../auth/account.entity';
 import { activeSession } from '../auth/active-session';
 import { AuthError } from '../auth/auth.error';
@@ -50,7 +53,8 @@ function mapUnique(error: unknown): never {
 
 @Injectable()
 export class ClientsService {
-  constructor(private readonly database: DatabaseService, private readonly auth: AuthService) {}
+  constructor(private readonly database: DatabaseService, private readonly auth: AuthService,
+    private readonly outbox: AuditOutboxService) {}
 
   private async authorize(identity: SessionIdentity | null, operation: Operation, body?: unknown) {
     const { user } = await this.auth.session(identity, false);
@@ -110,7 +114,7 @@ export class ClientsService {
             paymentTerms: input.paymentTerms ?? null }),
         }));
         const view = clientView(row, party);
-        await this.insertMilestone3OutboxRows(manager, actor.accountId, null, view);
+        await this.insertOutboxEvent(manager, actor.accountId, null, view);
         return view;
       });
     } catch (error) { mapUnique(error); }
@@ -152,7 +156,7 @@ export class ClientsService {
         }
         await manager.update(Client, row.id, { ...fichaFields(next), version: row.version + 1, updatedAt: () => 'clock_timestamp()' });
         const after = clientView(await manager.findOneOrFail(Client, { where: { id }, relations: { party: true } }));
-        await this.insertMilestone3OutboxRows(manager, actor.accountId, before, after);
+        await this.insertOutboxEvent(manager, actor.accountId, before, after);
         return after;
       });
     } catch (error) { mapUnique(error); }
@@ -170,16 +174,38 @@ export class ClientsService {
       const { row, party } = locked;
       if (version !== row.version) throw new ClientsError('VERSION_CONFLICT');
       await ClientRelations.assertUnused(manager, id);
-      const [deleted] = await manager.query(`UPDATE public.clients SET version = version + 1,
+      // TypeORM returns [rows, affectedCount] for raw UPDATE queries, including RETURNING.
+      const [[deleted]] = await manager.query<[{ deleted_at: Date }[], number]>(`UPDATE public.clients SET version = version + 1,
         deleted_at = statement_timestamp(), updated_at = statement_timestamp() WHERE id = $1 RETURNING deleted_at`, [id]);
-      await this.insertMilestone3OutboxRows(manager, actor.accountId, clientView(row, party), null, deleted.deleted_at);
+      await this.insertOutboxEvent(manager, actor.accountId, clientView(row, party), null, deleted.deleted_at);
     });
   }
 
-  // Milestone 3: insert validated outbox rows here using this transaction's manager.
-  // Called exactly once per effective mutation, while business and authorization locks are held.
-  private async insertMilestone3OutboxRows(manager: EntityManager, actorId: number,
+  private async insertOutboxEvent(manager: EntityManager, actorId: number,
     before: View | null, after: View | null, deletedAt?: Date): Promise<void> {
-    void manager; void actorId; void before; void after; void deletedAt;
+    const view = after ?? before!;
+    const event = {
+      eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user' as const, userId: actorId },
+      module: 'clients' as const, entity: 'client' as const, recordId: view.id, outcome: 'success' as const,
+    };
+    if (!before) {
+      await this.outbox.insert(manager, { ...event, action: 'client.create', details: { partyId: view.partyId, version: view.version } });
+    } else if (!after) {
+      await this.outbox.insert(manager, { ...event, action: 'client.delete', details: {
+        partyId: view.partyId, versionBefore: view.version, versionAfter: view.version + 1, deletedAt: deletedAt!.toISOString(),
+      } });
+    } else {
+      const leaf = (value: View, field: ClientAuditField): string | null => {
+        const [parent, child] = field.split('.');
+        return child ? Reflect.get(Reflect.get(value, parent) ?? {}, child) ?? null : Reflect.get(value, parent);
+      };
+      const changes = (Object.keys(clientAuditFieldLimits) as ClientAuditField[])
+        .map(field => ({ field, before: leaf(before, field), after: leaf(after, field) }))
+        .filter(change => change.before !== change.after);
+      await this.outbox.insert(manager, {
+        ...event, action: changes.every(change => change.field.startsWith('contact.')) ? 'client.contact.update' : 'client.update',
+        details: { partyId: view.partyId, versionBefore: before.version, versionAfter: after.version, changes },
+      });
+    }
   }
 }

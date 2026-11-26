@@ -45,6 +45,12 @@ test('the clients migration enforces persistence invariants and supports down/up
       }
     }
 
+    t.beforeEach(() => runner.query('SAVEPOINT persistence_subtest'));
+    t.afterEach(async () => {
+      await runner.query('ROLLBACK TO SAVEPOINT persistence_subtest');
+      await runner.query('RELEASE SAVEPOINT persistence_subtest');
+    });
+
     await t.test('RUT keys are generated, canonical and unique across equivalent formats', async () => {
       assert.equal((await parties.findOneByOrFail({ id: party.id })).rutKey, '12345678-K');
       for (const rut of ['12345678-K', '12 345 678-k', '12.\t345.\n678-K']) {
@@ -88,7 +94,7 @@ test('the clients migration enforces persistence invariants and supports down/up
       await rejectsConstraint(() => clients.update(client.id, { partyId: 2147483647 }), '23503', 'clients_party_id_fkey');
       await rejectsConstraint(() => parties.delete(party.id), '23503', 'clients_party_id_fkey');
       await runner.query(`
-        UPDATE public.clients SET deleted_at=clock_timestamp(), updated_at=clock_timestamp() WHERE id=$1
+        UPDATE public.clients SET deleted_at=statement_timestamp(), updated_at=statement_timestamp() WHERE id=$1
       `, [client.id]);
       await rejectsConstraint(() => clients.insert(clientFixture(party.id)), '23505', 'clients_party_id_unique');
       await rejectsConstraint(() => parties.insert(partyFixture('12345678-K')), '23505', 'parties_rut_key_unique');
@@ -194,6 +200,9 @@ test('the clients migration enforces persistence invariants and supports down/up
     });
 
     await t.test('down removes all three populated tables and up can run again', async () => {
+      const eventId = randomUUID();
+      await runner.query('INSERT INTO public.audit_outbox (event_id, payload) VALUES ($1, $2)',
+        [eventId, JSON.stringify({ eventId })]);
       await migration.down(runner);
       const [tables] = await runner.query(`
         SELECT to_regclass('public.parties') AS parties, to_regclass('public.clients') AS clients,
