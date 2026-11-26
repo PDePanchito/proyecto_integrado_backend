@@ -184,6 +184,12 @@ test('each effective action inserts one minimal event with normalized before/aft
   assert.equal(events[5].payload.action, 'client.delete');
   assert.deepEqual(events[5].payload.details, { partyId: view.partyId, versionBefore: 5, versionAfter: 6,
     deletedAt: stored.deleted_at.toISOString() });
+  for (const version of [5, 6]) {
+    const retry = await request('DELETE', view.id, { version });
+    assert.equal(retry.status, 404);
+    assert.deepEqual(await retry.json(), { code: 'NOT_FOUND' });
+  }
+  assert.deepEqual(await rows(view.id), events, 'Delete retries must not change or add audit events');
   for (const { payload } of events) {
     assert.deepEqual(Object.keys(payload).sort(), ['action', 'actor', 'details', 'entity', 'eventId', 'module', 'occurredAt', 'outcome', 'recordId']);
   }

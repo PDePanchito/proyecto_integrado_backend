@@ -80,6 +80,8 @@ const duplicate = response => error(response, 400, 'VALIDATION_FAILED', { field:
 before(async () => {
   assert.ok(process.env.TEST_DATABASE_URL, 'Use a disposable local TEST_DATABASE_URL.');
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+  // Keep outbox assertions deterministic in this PostgreSQL-only suite.
+  delete process.env.MONGODB_URI;
   process.env.FRONTEND_ORIGIN = origin;
   process.env.SESSION_SIGNING_KEY = randomBytes(32).toString('base64url');
   db = await createPostgresDataSource(process.env.TEST_DATABASE_URL).initialize();
@@ -222,7 +224,15 @@ test('same-RUT concurrent creates produce one party and ficha; reuse preserves t
   await duplicate(pair.find(response => response.status === 400));
   assert.equal(await db.getRepository(Party).countBy({ rutKey: input.rut }), 1);
   assert.equal(await db.getRepository(Client).countBy({ partyId: created.partyId }), 1);
-  const party = await db.getRepository(Party).save({ rut: rut(), legalName: namespace + ' Existing Supplier', businessLine: 'Existing identity' });
+  const events = await db.query(`SELECT payload FROM public.audit_outbox
+    WHERE payload ->> 'recordId' = $1 AND payload #>> '{actor,userId}' = $2`,
+  [String(created.id), String(accounts.finance.id)]);
+  assert.equal(events.length, 1, 'The losing concurrent create must not emit an event');
+  assert.equal(events[0].payload.action, 'client.create');
+  assert.deepEqual(events[0].payload.details, { partyId: created.partyId, version: 1 });
+  // V1 TER-05 can acquire a client ficha without replacing its shared party identity.
+  const party = await db.getRepository(Party).save({ rut: '99.999.999-9',
+    legalName: 'Servicios Térmicos Demo SpA', businessLine: 'Servicios de climatización (ficticio)' });
   partyIds.push(party.id);
   const before = await db.getRepository(Party).findOneByOrFail({ id: party.id });
   const reused = await create(fixture({ rut: party.rut, legalName: namespace + ' Ignored identity', businessLine: 'Ignored' }));

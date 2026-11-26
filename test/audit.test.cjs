@@ -59,4 +59,25 @@ test('client events accept only safe transition metadata and changed, bounded, a
   ]) {
     await assert.rejects(new AuditService().append({ ...update, ...change }), { code: 'AUDIT_INVALID_EVENT' });
   }
+
+  const generalUpdate = { ...update, action: 'client.update' };
+  for (const field of ['password', 'token', 'contact', 'contact.document', 'address', 'representative', 'partyId', 'deletedAt']) {
+    await assert.rejects(new AuditService().append({ ...generalUpdate,
+      details: { ...generalUpdate.details, changes: [{ ...changed, field }] },
+    }), { code: 'AUDIT_INVALID_EVENT' });
+  }
+  // Creation/deletion carry transition metadata only, never identity/contact snapshots.
+  for (const value of [
+    { ...client, action: 'client.create', details: { partyId: 7, version: 1 } },
+    { ...client, action: 'client.delete', details: { ...transition, deletedAt: new Date().toISOString() } },
+  ]) {
+    for (const extra of [
+      { rut: '77777777-7' }, { legalName: 'Agrícola Los Aromos Demo SpA' },
+      { contact: { name: 'Contacto Demo', email: 'contacto@aromos.example' } },
+      { changes: [changed] },
+    ]) {
+      await assert.rejects(new AuditService().append({ ...value, details: { ...value.details, ...extra } }),
+        { code: 'AUDIT_INVALID_EVENT' });
+    }
+  }
 });

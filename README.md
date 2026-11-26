@@ -1,6 +1,6 @@
 # Omega FYAG backend
 
-A modular NestJS application for Omega. This implementation of [MVP-B1](https://github.com/PDePanchito/ev3_frontend/issues/1) includes process liveness, an HTTP error format a PostgreSQL migration for warehouses and a MongoDB audit writer.
+A modular NestJS application for Omega with process liveness, stable HTTP errors, PostgreSQL warehouses and sessions, and the MVP-B4 clients API with transactional audit delivery to MongoDB.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ The server reads `PORT` from the environment or the local `.env` file and defaul
 
 ## Pull request checks
 
-Run `yarn lint` to check the backend source and tests with zero warnings. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP and audit validation tests. It then applies the TypeORM migrations to a disposable PostgreSQL 18 database and runs the warehouse persistence test against that same database. It runs the audit integration test against disposable MongoDB 8.
+Run `yarn lint` to check the backend source and tests with zero warnings, and `yarn build` for strict TypeScript compilation. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP, audit validation and worker lifecycle tests. It then applies the TypeORM migrations to disposable PostgreSQL 18 and runs the persistence, authentication, authorization, clients and outbox suites. Audit integration runs against disposable MongoDB 8. See [disposable local databases](#disposable-local-databases) below to reproduce all suites.
 
 ## PostgreSQL
 
@@ -25,9 +25,9 @@ Set `DATABASE_URL` in the environment or the local `.env` to a PostgreSQL connec
 
 Run `yarn db:migrate` to compile the backend and apply pending TypeORM migrations. TypeORM records applied migrations in `public.migrations`. Register new migration classes in `src/database/data-source.ts`. Both schema synchronization and automatic migrations are disabled.
 
-Run `yarn db:revert` to undo the latest migration on the selected database. Reverting the warehouse migration drops the table and its rows. Run `yarn db:migrate` to apply it again.
+Run `yarn db:revert` to undo the latest migration on the selected database. Reverts drop the affected tables and their data; use a disposable database to exercise them. Run `yarn db:migrate` to apply it again. The registered SQL migrations are in [src/database/migrations](src/database/migrations), in timestamp order. The single [B4 migration](src/database/migrations/1795651200000-create-parties-and-clients.ts) creates `parties`, `clients` and `audit_outbox`; reverting it drops all three, including pending audit deliveries. It does not revert older auth/warehouse migrations.
 
-The first migration maps the inventory model's `Bodega` to `warehouses`, with a generated integer primary key and a required nonblank name. To reproduce the persistence check, create an empty test database, set `TEST_DATABASE_URL` to its connection string and run `yarn test:postgres`. The test uses the TypeORM warehouse repository to save a fictitious warehouse and read it back after reconnecting and rerunning migrations. It checks invalid names and removes the test row. The schema and migration history remain available for inspection.
+The first migration maps the inventory model's `Bodega` to `warehouses`, with a generated integer primary key and a required nonblank name. Set `TEST_DATABASE_URL` to an empty disposable local database and run `yarn test:postgres`. The suites apply pending migrations themselves, verify constraints and reconnection, and exercise client migration down/up in rolled-back DDL transactions. Migration history and schema remain after the run; discard the database after testing.
 
 ### Account and session storage
 
@@ -61,11 +61,101 @@ A missing or invalid session returns 401. Allowed operators receive the same 404
 
 ## Clients API
 
-The [clients contract](docs/clients-api-contract.md) describes the MVP-B4 milestone 2 routes,
-validation, role permissions and optimistic versions. Finance manages clients; management reads
-and edits contacts. Clients share the lazy PostgreSQL connection with authentication. Run
-`yarn test:postgres` against a disposable local database for the HTTP contract, concurrency,
-session and incoming-FK checks. Client audit events and outbox delivery are deferred to milestone 3.
+The [clients API contract](docs/clients-api-contract.md) is the reference for Kesia’s frontend #16
+and the D1/D2 example module: endpoints and JSON, pagination, PATCH merging, versions, soft deletion,
+all six roles, Spanish error copy, audit delivery and future relation rules. Finance manages clients;
+management reads the full ficha and edits contacts. Shared parties retain unique normalized RUTs,
+including after client deletion. D1 supplier fichas reuse these parties; D3 reference writes must
+use `requireActiveClient` in their transaction so they cannot reference deleted clients.
+
+Clients share the lazy PostgreSQL connection with authentication. Apply the B4 migration before
+using the routes. Set `DATABASE_URL`, `FRONTEND_ORIGIN` and `SESSION_SIGNING_KEY`; set `MONGODB_URI`
+to enable background audit delivery. Client success and one outbox event commit atomically;
+MongoDB outages do not fail a committed HTTP save. Reads, normalized no-ops and rejected writes
+produce no client success event.
+
+The Nest outbox worker enables itself when both database URIs are nonblank. It drains persisted
+events at startup and every five seconds, claiming due rows with `FOR UPDATE SKIP LOCKED` for
+multiple instances. Successful Mongo append removes the row. Failures retain the same event ID
+and payload, increment attempts, store a safe error code and back off from five seconds to five
+minutes without an attempt limit. Configuration/schema/conflict failures remain queued for repair;
+there is no silent discard. A restart resumes delivery without a new HTTP request. A crash between
+Mongo append and PostgreSQL acknowledgement replays the event safely through Mongo idempotency.
+Shutdown awaits in-flight delivery before closing connections. If either URI is absent, the worker
+stays idle; health-only startup requires neither database. See the contract for event fields and
+the PII allowlist.
+
+### Environment variables
+
+Keep values in the process environment or backend secrets. No secret values are needed in the
+repository or documentation. The names are also listed in [.env.example](.env.example).
+
+| Variable | Required for / behavior |
+| --- | --- |
+| `PORT` | Optional HTTP port; defaults to 3000. |
+| `DATABASE_URL` | Application PostgreSQL connection and CLI migration target. Required for auth/client operations and outbox storage. |
+| `FRONTEND_ORIGIN` | Exact public HTTP(S) frontend origin, including development port, without path/trailing slash. Required for mutations. |
+| `SESSION_SIGNING_KEY` | 32 random bytes encoded as unpadded base64url, shared by API instances. Required for signed sessions; keep secret. |
+| `MONGODB_URI` | Audit database URI with a database name. Required for audit delivery; paired with `DATABASE_URL` to start the worker. |
+| `TEST_DATABASE_URL` | Disposable local PostgreSQL target for `yarn test:postgres`; never a shared/remote database. |
+| `TEST_MONGODB_URI` | Disposable local MongoDB target for `yarn test:mongo`; database name must end in `_test`. |
+
+Integration tests generate their own signing keys and synthetic credentials in memory. They do
+not require production accounts, keys or a production fixture loader.
+
+### Disposable local databases
+
+Use the Node version pinned in `.nvmrc` and Yarn Classic. These Docker containers have no mounted
+volumes and expose only loopback ports. PostgreSQL trust authentication below is confined to this
+disposable local test instance; the application uses normal deployment credentials elsewhere.
+
+```sh
+docker run --rm -d --name omega-b4-pg-test -p 127.0.0.1:55432:5432 \
+  -e POSTGRES_USER=omega_test -e POSTGRES_DB=omega_test \
+  -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18
+docker run --rm -d --name omega-b4-mongo-test -p 127.0.0.1:57017:27017 mongo:8.0
+```
+
+Wait for each readiness command to succeed before running tests:
+
+```sh
+docker exec omega-b4-pg-test pg_isready -U omega_test -d omega_test
+docker exec omega-b4-mongo-test mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'
+```
+
+Run in a subshell so these test settings do not replace your application settings. Explicit
+environment values take precedence over any `.env` loaded by the integration scripts. No `.env`
+file is required or changed. Keep `MONGODB_URI` empty here so PostgreSQL-only HTTP tests retain
+their outbox rows; the Mongo suite configures its writer from `TEST_MONGODB_URI`.
+
+```sh
+(
+  export TEST_DATABASE_URL=postgresql://omega_test@127.0.0.1:55432/omega_test
+  export TEST_MONGODB_URI=mongodb://127.0.0.1:57017/omega_audit_test
+  export DATABASE_URL="$TEST_DATABASE_URL"
+  export MONGODB_URI=
+  export FRONTEND_ORIGIN=https://omega.example.test
+  export SESSION_SIGNING_KEY=
+  yarn lint
+  yarn build
+  yarn test
+  yarn test:postgres
+  yarn test:mongo
+)
+```
+
+`yarn test` exercises loopback HTTP, strict audit validation and worker lifecycle without database
+access. `test:postgres` runs serially and includes real migrations, HTTP permissions/validation,
+concurrency, session locks, incoming FK discovery and outbox rollback/retry/replay using a stubbed
+Mongo writer. `test:mongo` verifies real storage/reconnection and identical/conflicting retries
+for warehouse and all client actions. All fixtures are fictitious. These suites are for disposable
+databases: they can create/drop tables and leave schema or queued synthetic events behind.
+
+Remove both containers and their data after testing:
+
+```sh
+docker stop omega-b4-pg-test omega-b4-mongo-test
+```
 
 ## MongoDB audit events
 
