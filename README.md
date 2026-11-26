@@ -1,6 +1,6 @@
 # Omega FYAG backend
 
-A modular NestJS application for Omega with process liveness, stable HTTP errors, PostgreSQL warehouses and sessions, and the MVP-B4 clients, MVP-D3 jobs/assignments/agenda and MVP-D4/D5 inventory APIs with transactional audit delivery to MongoDB.
+A modular NestJS application for Omega with process liveness, stable HTTP errors, PostgreSQL warehouses and sessions, the MVP-B4 clients, MVP-D3 jobs/assignments/agenda and MVP-D4/D5 inventory APIs with transactional audit delivery to MongoDB, and the MVP-D15 audit history for management.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ The server reads `PORT` from the environment or the local `.env` file and defaul
 
 ## Pull request checks
 
-Run `yarn lint` to check the backend source and tests with zero warnings, and `yarn build` for strict TypeScript compilation. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP, audit validation and worker lifecycle tests. It then applies the TypeORM migrations to disposable PostgreSQL 18 and runs the persistence, authentication, authorization, clients, inventory and outbox suites. Audit integration runs against disposable MongoDB 8. See [disposable local databases](#disposable-local-databases) below to reproduce all suites.
+Run `yarn lint` to check the backend source and tests with zero warnings, and `yarn build` for strict TypeScript compilation. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP, audit validation and worker lifecycle tests. It then applies the TypeORM migrations to disposable PostgreSQL 18 and runs the persistence, authentication, authorization, clients, inventory, audit history and outbox suites. Audit storage and history integration run against disposable MongoDB 8. See [disposable local databases](#disposable-local-databases) below to reproduce all suites.
 
 ## Deploy on Render
 
@@ -243,6 +243,26 @@ real evidence is used: Francisco retains the encrypted local database/object bac
 repository and Render. Bucket creation, private access configuration and the live smoke test
 remain deployment tasks for Francisco.
 
+## Audit history API
+
+The [MVP-D15 audit history API contract](docs/audit-api-contract.md) covers the read-only
+`/api/audit` routes: event list and detail, filters by date range, actor, module, action, entity,
+record and movement type, pagination, the actor list, Spanish error copy and the events still
+pending. Only Gerencia reads the history; other roles receive 403 and write methods receive 405.
+History reads never extend the idle session.
+
+The routes read MongoDB `audit_events` through `MONGODB_URI` and name references from PostgreSQL:
+account display names, warehouse names, movement folios, and job and item codes. Responses are
+allowlisted views: client changes list field names only, and the system actor (“Sistema”) has no
+ID or name. Without `MONGODB_URI`, or while MongoDB is unreachable, the routes answer 503 and
+committed writes keep their events queued in the outbox. The first read creates the history indexes.
+
+`yarn test` covers filter validation and view redaction. `yarn test:postgres` includes
+`audit-http.test.mjs`: all roles, invalid sessions, validation before the 503, immutability and
+the actor list. `yarn test:mongo` includes `audit-history.test.mjs`: a D4 output through HTTP and
+the outbox worker into the history, system and user actors, filters, pagination, exclusive end
+dates, indexes and storage failures.
+
 ### Environment variables
 
 Keep values in the process environment or backend secrets. No secret values are needed in the
@@ -251,10 +271,10 @@ repository or documentation. The names are also listed in [.env.example](.env.ex
 | Variable | Required for / behavior |
 | --- | --- |
 | `PORT` | Optional HTTP port; defaults to 3000. |
-| `DATABASE_URL` | Application PostgreSQL connection and CLI migration target. Required for auth/client/inventory operations and outbox storage. |
+| `DATABASE_URL` | Application PostgreSQL connection and CLI migration target. Required for auth/client/inventory/audit history operations and outbox storage. |
 | `FRONTEND_ORIGIN` | Exact public HTTP(S) frontend origin, including development port, without path/trailing slash. Required for mutations. |
 | `SESSION_SIGNING_KEY` | 32 random bytes encoded as unpadded base64url, shared by API instances. Required for signed sessions; keep secret. |
-| `MONGODB_URI` | Audit database URI with a database name. Required for audit delivery; paired with `DATABASE_URL` to start the worker. |
+| `MONGODB_URI` | Audit database URI with a database name. Required for audit delivery and history reads; paired with `DATABASE_URL` to start the worker. |
 | `TEST_DATABASE_URL` | Disposable local PostgreSQL target for `yarn test:postgres`; never a shared/remote database. |
 | `TEST_MONGODB_URI` | Disposable local MongoDB target for `yarn test:mongo`; database name must end in `_test`. |
 
@@ -302,13 +322,15 @@ their outbox rows; the Mongo suite configures its writer from `TEST_MONGODB_URI`
 )
 ```
 
-`yarn test` exercises loopback HTTP, strict audit validation and worker lifecycle without database
-access. `test:postgres` runs serially and includes client/inventory migrations, HTTP permissions
-and validation, V1 inventory balances/costs, concurrency, ledger reconciliation, session locks,
-incoming FK discovery and outbox rollback/retry/replay using a stubbed Mongo writer.
-`test:mongo` verifies real storage/reconnection and identical/conflicting retries for warehouse,
-client, inventory and D3 job actions. All fixtures are fictitious. These suites are for disposable
-databases: they can create/drop tables and leave schema or queued synthetic events behind.
+`yarn test` exercises loopback HTTP, strict audit validation, history filters and views, and worker
+lifecycle without database access. `test:postgres` runs serially and includes client/inventory
+migrations, HTTP permissions and validation (including the audit routes), V1 inventory
+balances/costs, concurrency, ledger reconciliation, session locks, incoming FK discovery and
+outbox rollback/retry/replay using a stubbed Mongo writer. `test:mongo` verifies real
+storage/reconnection, identical/conflicting retries for warehouse, client, inventory and D3 job
+actions, and the management history over real events. All fixtures are fictitious. These suites
+are for disposable databases: they can create/drop tables and leave schema or queued synthetic
+events behind.
 
 Remove both containers and their data after testing:
 
@@ -332,9 +354,9 @@ await audit.append(event);
 const stored = await audit.findById(event.eventId);
 ```
 
-A user actor carries a positive integer `userId`. A successful creation requires a record ID and empty details. A failed attempt can use a null record ID and must give a reason of `validation_failed` or `permission_denied`. Extend the strict event schema when a new operation needs other fields. Unknown fields, raw payloads and free-form detail values fail validation before insertion. Lookup returns null for an unknown UUID. The service is internal to Nest.
+A user actor carries a positive integer `userId`. A successful creation requires a record ID and empty details. A failed attempt can use a null record ID and must give a reason of `validation_failed` or `permission_denied`. Extend the strict event schema when a new operation needs other fields. Unknown fields, raw payloads and free-form detail values fail validation before insertion. Lookup returns null for an unknown UUID. The writer is internal to Nest; Gerencia reads events through the [audit history API](docs/audit-api-contract.md).
 
-Set `TEST_MONGODB_URI` to a separate database whose name ends in `_test` and run `yarn test:mongo`. The suite writes synthetic events, closes and reopens the connection, exercises concurrent retries and conflicts, and removes its own test IDs. The test role needs read, insert and delete access.
+Set `TEST_MONGODB_URI` to a separate database whose name ends in `_test` and run `yarn test:mongo`. The suite writes synthetic events, closes and reopens the connection, exercises concurrent retries and conflicts, and removes its own test IDs. The history suite also checks its indexes. The test role needs read, insert, delete and index creation access.
 
 ## Local HTTP contract
 
