@@ -364,4 +364,4 @@ Clients should allow for additional codes and use a Spanish fallback when a code
 
 ## Manual backups
 
-[MVP-V4 manual backups](docs/manual-backups.md) describes how to copy PostgreSQL and the MongoDB audit database with Docker, name each copy by date, check it and record it in a private folder. Copies and connection files never go into the repository. The procedure is an interim manual alternative to HU-42, without a schedule, alerts or a restore test.
+[MVP-V4 manual backups](docs/manual-backups.md) describes how to copy PostgreSQL and the MongoDB audit database with Docker, name each copy by date, check it and record it in a private folder. Copies and connection files never go into the repository. The procedure is an interim manual alternative to HU-42, without automatic scheduling, alerts or a restore test.
