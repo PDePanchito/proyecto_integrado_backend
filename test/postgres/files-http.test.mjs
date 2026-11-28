@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
+import { Readable } from 'node:stream';
 import { after, before, test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { hash } from 'argon2';
@@ -154,6 +155,26 @@ test('upload DTO, private CP-48 stream, metadata and paginated list', async () =
   assert.equal(list.total, 1); assert.equal(list.limit, 1); assert.equal(list.offset, 0);
   assert.deepEqual(list.items, [row]);
   assert.deepEqual(await success(await request('GET', `?jobId=${work.id}&offset=99`), 200), { items: [], total: 1, limit: 20, offset: 99 });
+});
+
+test('same-length corrupted content cannot complete a download before the delayed stream end', async () => {
+  const row = await success(await upload({ jobId: work.id })), get = storage.get;
+  storage.get = async function (key, options) {
+    const object = await get.call(this, key, options);
+    const bytes = Buffer.concat(await Array.fromAsync(object.body));
+    bytes[bytes.length - 1] ^= 1;
+    return { ...object, body: Readable.from((async function* () {
+      yield bytes.subarray(0, -1);
+      yield bytes.subarray(-1);
+      await setTimeout(50);
+    })()) };
+  };
+  try {
+    const response = await request('GET', `/${row.id}/content`);
+    assert.equal(response.status, 200);
+    assert.equal(Number(response.headers.get('content-length')), row.byteSize);
+    await assert.rejects(() => response.arrayBuffer(), TypeError);
+  } finally { storage.get = get; }
 });
 
 test('role matrix: excluded roles get 404 before ids/body; management and supervisor cannot mutate', async () => {

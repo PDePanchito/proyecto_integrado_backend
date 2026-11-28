@@ -39,13 +39,18 @@ export class FilesController {
       res.set({ 'Content-Type': row.contentType, 'Content-Length': String(row.byteSize), 'X-Content-Type-Options': 'nosniff',
         'Content-Disposition': row.kind === 'document' ? `attachment; filename="file-${row.id}.pdf"` : 'inline' });
       let size = 0;
+      let last: Buffer | undefined;
       const hash = createHash('sha256');
       const integrity = new Transform({ transform(chunk: Buffer, _encoding, done) {
         size += chunk.length;
         hash.update(chunk);
-        done(size > row.byteSize ? new FilesError('STORAGE_UNAVAILABLE') : null, chunk);
+        if (size > row.byteSize) return done(new FilesError('STORAGE_UNAVAILABLE'));
+        if (chunk.length) { if (last) this.push(last); last = chunk; }
+        done();
       }, flush(done) {
-        done(size !== row.byteSize || hash.digest('hex') !== row.checksumSha256 ? new FilesError('STORAGE_UNAVAILABLE') : null);
+        if (size !== row.byteSize || hash.digest('hex') !== row.checksumSha256) return done(new FilesError('STORAGE_UNAVAILABLE'));
+        if (last) this.push(last);
+        done();
       } });
       try { await pipeline(body, integrity, res, { signal: connection.signal }); }
       catch {
