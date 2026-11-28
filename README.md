@@ -19,6 +19,68 @@ The server reads `PORT` from the environment or the local `.env` file and defaul
 
 Run `yarn lint` to check the backend source and tests with zero warnings, and `yarn build` for strict TypeScript compilation. The `Backend PR checks` job installs dependencies from the frozen lockfile, lints, builds and runs the HTTP, audit validation and worker lifecycle tests. It then applies the TypeORM migrations to disposable PostgreSQL 18 and runs the persistence, authentication, authorization, clients, inventory and outbox suites. Audit integration runs against disposable MongoDB 8. See [disposable local databases](#disposable-local-databases) below to reproduce all suites.
 
+## Deploy on Render
+
+MVP-B6a uses the root [Render Blueprint](render.yaml) for one Node web service:
+
+| Setting | Value |
+| --- | --- |
+| Name | `fyag-omega-backend` |
+| Plan | Free (512 MB RAM) |
+| Region | Ohio, alongside the Neon project in AWS `us-east-2` |
+| Branch | `master`, with auto-deploy enabled |
+| Build command | `yarn install --frozen-lockfile && yarn db:migrate` |
+| Start command | `yarn start` |
+| Health check | `GET /api/health` |
+
+Node comes from `.nvmrc`. Render provides HTTPS on the service's `onrender.com` URL
+and injects `PORT`; do not set it manually. The health check returns HTTP 200 with
+`{"status":"ok"}` and covers the process only, not PostgreSQL or MongoDB.
+
+Set these variables in the Render service environment. Secrets live there only,
+never in the repository; the Blueprint requests each value with `sync: false`.
+
+| Variable | Required content |
+| --- | --- |
+| `DATABASE_URL` | Neon direct (non-pooler) connection string for the `production` branch of the `fyag` project, with `sslmode=require`. |
+| `MONGODB_URI` | Atlas connection URI including the database name. |
+| `FRONTEND_ORIGIN` | Exact HTTPS origin of the Cloudflare frontend from MVP-B6b. `POST /api/auth/*` is rejected until it is set. |
+| `SESSION_SIGNING_KEY` | 32 random bytes encoded as 43-character unpadded base64url; use the command below, not Render's generated value. |
+
+```sh
+node -p "require('node:crypto').randomBytes(32).toString('base64url')"
+```
+
+Migrations run during the build with `yarn db:migrate`, which also compiles the API,
+because free web services have no pre-deploy command. A failed migration fails the
+build; the previous deploy keeps serving.
+
+For MVP-B6b, set the frontend's `OMEGA_API_ORIGIN` to the Render HTTPS URL and proxy
+`/api/` under the app origin, preserving Origin, Cookie and Set-Cookie. See the
+[same-origin note](#login-and-session-routes).
+
+Render free services have no dedicated static IP. In Atlas network access, allow
+Render's published Ohio outbound IP ranges from Dashboard > service > Connect >
+Outbound ([outbound IP docs](https://render.com/docs/outbound-ip-addresses)), or use
+`0.0.0.0/0` with a scoped database user for the course MVP.
+
+Apply the Blueprint to create the service or adopt the existing service by name
+([Blueprint reference](https://render.com/docs/blueprint-spec)). A push or merge to
+`master` triggers auto-deploy. To deploy manually, use Dashboard > service >
+Manual Deploy > Deploy latest commit.
+
+Check Dashboard > service > Events for build/deploy status and Logs for runtime
+output. Nest runs with its logger disabled and the API returns error codes without
+stack traces, so build logs and migration output are the main source for errors.
+
+The [free plan](https://render.com/docs/free) spins down after 15 minutes without
+traffic; the next request takes about a minute to wake it up, so the frontend
+should show a loading message. Each workspace gets 750 free instance hours per
+month. There is no pre-deploy command, SSH, persistent disk or scaling. The
+filesystem is ephemeral; uploads must go to external storage. The login limit is
+30 attempts/minute per peer IP, per process: it sees Render's proxy address unless
+trusted-proxy handling is configured later, so all users can share one limit.
+
 ## PostgreSQL
 
 Set `DATABASE_URL` in the environment or the local `.env` to a PostgreSQL connection string. For Neon, use the direct connection URL for the intended branch and database, including its TLS settings. The migration role needs permission to create tables in the public schema.
