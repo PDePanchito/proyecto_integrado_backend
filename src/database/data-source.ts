@@ -26,6 +26,7 @@ import { CreatePartiesAndClients1795651200000 } from './migrations/1795651200000
 import { CreateInventoryCatalogs1795737600000 } from './migrations/1795737600000-create-inventory-catalogs';
 import { CreateInventory1795824000000 } from './migrations/1795824000000-create-inventory';
 import { CreateFiles1795910400000 } from './migrations/1795910400000-create-files';
+import { FileDeletionReason1795996800000 } from './migrations/1795996800000-file-deletion-reason';
 
 export function createPostgresDataSource(url: string): DataSource {
   if (!url.trim()) {
@@ -45,7 +46,7 @@ export function createPostgresDataSource(url: string): DataSource {
       CreateWarehouses1794614400000, CreateAccountsAndSessions1794787200000,
       AuthTransitions1794873600000, AccountDeactivationEvents1794960000000,
       CreatePartiesAndClients1795651200000,
-      CreateInventoryCatalogs1795737600000, CreateInventory1795824000000, CreateFiles1795910400000,
+      CreateInventoryCatalogs1795737600000, CreateInventory1795824000000, CreateFiles1795910400000, FileDeletionReason1795996800000,
     ],
     synchronize: false,
     migrationsRun: false,

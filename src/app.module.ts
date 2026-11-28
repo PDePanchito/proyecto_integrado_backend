@@ -1,6 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AuditModule } from './audit/audit.module';
 import { AuditOutboxWorker } from './audit/audit-outbox.worker';
+import { AuditOutboxService } from './audit/audit-outbox.service';
 import { AuditService } from './audit/audit.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
@@ -11,10 +12,17 @@ import { ClientsController } from './clients/clients.controller';
 import { ClientsService } from './clients/clients.service';
 import { InventoryController } from './inventory/inventory.controller';
 import { FilesModule, type FilesProviders } from './files/files.module';
+import { FILES_CLEANUP_OPTIONS, FilesCleanupWorker, type FilesCleanupWorkerOptions } from './files/files-cleanup.worker';
+import { FilesStorage } from './files/storage/files-storage';
 import { InventoryService } from './inventory/inventory.service';
 
 @Module({ imports: [HealthModule, AuditModule, DatabaseModule], controllers: [AuthController, ClientsController, InventoryController],
   providers: [AuthService, ClientsService, InventoryService, {
+    // Stop workers before the imported database/storage modules close their resources.
+    provide: FilesCleanupWorker, inject: [DatabaseService, FilesStorage, AuditOutboxService, FILES_CLEANUP_OPTIONS],
+    useFactory: (database: DatabaseService, storage: FilesStorage, outbox: AuditOutboxService, options: FilesCleanupWorkerOptions) =>
+      new FilesCleanupWorker(database, storage, outbox, options),
+  }, {
     provide: AuditOutboxWorker, inject: [DatabaseService, AuditService],
     useFactory: (database: DatabaseService, audit: AuditService) => new AuditOutboxWorker(database, audit),
   }] })

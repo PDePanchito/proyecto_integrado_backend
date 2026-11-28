@@ -43,7 +43,7 @@ test('stores allowlisted audit events once and reads them back across connection
     }
   });
 
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
+  const app = await NestFactory.createApplicationContext(AppModule.register(), { logger: false });
   try {
     const writer = app.get(AuditService);
     await Promise.all(Array.from({ length: 8 }, () => writer.append(created)));

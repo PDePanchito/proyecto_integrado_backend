@@ -101,7 +101,7 @@ before(async () => {
   process.env.SESSION_SIGNING_KEY = randomBytes(32).toString('base64url');
   db = await createPostgresDataSource(process.env.TEST_DATABASE_URL).initialize();
   await db.runMigrations();
-  app = await createApp({ storage, workAccess });
+  app = await createApp({ storage, workAccess, cleanup: { enabled: false } });
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl() + '/api/files';
   passwordHash = await hash(password, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
@@ -117,6 +117,7 @@ after(async () => {
     // Test-only fixture removal: the history trigger is restored atomically, even on failure.
     await db.transaction(async manager => {
       await manager.query('DELETE FROM public.inventory_evidence_links WHERE attachment_id IN (SELECT id FROM public.files WHERE uploaded_by=ANY($1::int[])) OR count_id IN (SELECT id FROM public.inventory_counts WHERE recorded_by=ANY($1::int[]))', [accountIds]);
+      await manager.query("DELETE FROM public.audit_outbox WHERE payload->>'module'='files' AND (payload->>'recordId')::int IN (SELECT id FROM public.files WHERE uploaded_by=ANY($1::int[]))", [accountIds]);
       await manager.query('DELETE FROM public.file_upload_receipts WHERE actor_id=ANY($1::int[])', [accountIds]);
       await manager.query('ALTER TABLE public.files DISABLE TRIGGER files_protect_history');
       await manager.query('DELETE FROM public.files WHERE uploaded_by=ANY($1::int[])', [accountIds]);

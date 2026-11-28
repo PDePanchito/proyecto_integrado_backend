@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { Account } from '../../dist/auth/account.entity.js';
 import { createPostgresDataSource } from '../../dist/database/data-source.js';
+import { FileDeletionReason1795996800000 } from '../../dist/database/migrations/1795996800000-file-deletion-reason.js';
 import { CreateFiles1795910400000 } from '../../dist/database/migrations/1795910400000-create-files.js';
 import { File } from '../../dist/files/file.entity.js';
 import { FileUploadReceipt } from '../../dist/files/file-upload-receipt.entity.js';
@@ -27,6 +28,7 @@ test('files migration, entity mappings, receipts and history invariants', async 
     await runner.query('UPDATE public.inventory_evidence_links SET attachment_id=NULL');
     await migration.down(runner);
     await migration.up(runner);
+    await new FileDeletionReason1795996800000().up(runner);
     const repo = entity => runner.manager.getRepository(entity);
     const account = await repo(Account).save({
       username: `files-demo-${randomUUID()}`, displayName: 'Archivos Demo', role: 'technician',
@@ -190,6 +192,26 @@ test('files migration, entity mappings, receipts and history invariants', async 
       await rejectsConstraint(() => repo(File).delete(saved.id));
     });
 
+    await t.test('cleanup reason migration supports down/up and preserves deletion history invariants', async () => {
+      const reasonMigration = new FileDeletionReason1795996800000();
+      const saved = await file();
+      const deletedAt = new Date('2026-01-02T00:00:00Z');
+      await rejectsConstraint(() => repo(File).update(saved.id, { deletionReason: 'author' }));
+      await rejectsConstraint(() => repo(File).update(saved.id, { deletedAt, deletionReason: 'other' }));
+      await repo(File).update(saved.id, { deletedAt, deletionReason: 'orphan_expired' });
+      assert.equal((await repo(File).findOneByOrFail({ id: saved.id })).deletionReason, 'orphan_expired');
+      await rejectsConstraint(() => repo(File).update(saved.id, { deletionReason: 'author' }));
+      await rejectsConstraint(() => repo(File).update(saved.id, { deletionReason: null }));
+      const attached = await file({ jobId: job.id });
+      await rejectsConstraint(() => repo(File).update(attached.id, { deletedAt, deletionReason: 'orphan_expired' }));
+      await reasonMigration.down(runner);
+      // Previously deployed author deletions have no reason; they keep the conservative retention.
+      await runner.query('UPDATE public.files SET deleted_at=$2 WHERE id=$1', [attached.id, deletedAt]);
+      await reasonMigration.up(runner);
+      assert.equal((await repo(File).findOneByOrFail({ id: attached.id })).deletionReason, null);
+      await rejectsConstraint(() => repo(File).update(attached.id, { deletedAt: null }));
+    });
+
     await t.test('receipts enforce their composite key, unique file, successful status and JSON object snapshot', async () => {
       const saved = await file();
       const initial = receipt(saved.id);
@@ -254,6 +276,7 @@ test('files migration, entity mappings, receipts and history invariants', async 
       assert.equal((await runner.query("SELECT to_regclass('public.files') AS files"))[0].files, null);
       await repo(InventoryEvidenceLink).update(evidence.id, { attachmentId: null });
       await migration.up(runner);
+      await new FileDeletionReason1795996800000().up(runner);
       assert.equal(await repo(File).count(), 0);
       assert.equal(await repo(FileUploadReceipt).count(), 0);
       await rejectsConstraint(() => repo(InventoryEvidenceLink).update(evidence.id, { attachmentId: saved.id }), '23503');

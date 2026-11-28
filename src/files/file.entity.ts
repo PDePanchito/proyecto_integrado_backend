@@ -51,6 +51,9 @@ export class File {
   @Column({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt!: Date | null;
 
+  @Column({ name: 'deletion_reason', type: 'text', nullable: true })
+  deletionReason!: 'author' | 'orphan_expired' | null;
+
   @Column({ name: 'storage_deleted_at', type: 'timestamptz', nullable: true })
   storageDeletedAt!: Date | null;
 

@@ -6,6 +6,7 @@ import { Account } from '../../dist/auth/account.entity.js';
 import { createPostgresDataSource } from '../../dist/database/data-source.js';
 import { CreateInventoryCatalogs1795737600000 } from '../../dist/database/migrations/1795737600000-create-inventory-catalogs.js';
 import { CreateInventory1795824000000 } from '../../dist/database/migrations/1795824000000-create-inventory.js';
+import { FileDeletionReason1795996800000 } from '../../dist/database/migrations/1795996800000-file-deletion-reason.js';
 import { CreateFiles1795910400000 } from '../../dist/database/migrations/1795910400000-create-files.js';
 import { InventoryBalance } from '../../dist/inventory/inventory-balance.entity.js';
 import { InventoryCount } from '../../dist/inventory/inventory-count.entity.js';
@@ -42,6 +43,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     await catalogsMigration.up(runner);
     await inventoryMigration.up(runner);
     await filesMigration.up(runner);
+    await new FileDeletionReason1795996800000().up(runner);
     const repo = (entity) => runner.manager.getRepository(entity);
     const account = await repo(Account).save({
       username: `inventory-demo-${randomUUID()}`, displayName: 'Inventario Demo', role: 'warehouse',
@@ -524,6 +526,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       `);
       assert.deepEqual(functions, []);
       await catalogsMigration.up(runner); await inventoryMigration.up(runner); await filesMigration.up(runner);
+      await new FileDeletionReason1795996800000().up(runner);
       for (const entity of inventoryEntities) assert.equal(await repo(entity).count(), 0);
     });
   } finally {

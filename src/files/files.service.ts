@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
+import { AuditOutboxService } from '../audit/audit-outbox.service';
 import { type EntityManager, IsNull } from 'typeorm';
 import { Account } from '../auth/account.entity';
 import { activeSession } from '../auth/active-session';
@@ -28,7 +30,13 @@ function permissions(role: string, operation: Operation) {
 @Injectable()
 export class FilesService {
   constructor(private readonly database: DatabaseService, private readonly auth: AuthService,
-    private readonly storage: FilesStorage, @Inject(WORK_ACCESS_PORT) private readonly work: WorkAccessPort) {}
+    private readonly storage: FilesStorage, @Inject(WORK_ACCESS_PORT) private readonly work: WorkAccessPort,
+    private readonly outbox: AuditOutboxService) {}
+
+  private auditEvent(actorId: number, recordId: number) {
+    return { eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user' as const, userId: actorId },
+      module: 'files' as const, entity: 'file' as const, recordId, outcome: 'success' as const };
+  }
 
   // Called by HTTP middleware before invoking any body parser, including Multer.
   async authorize(identity: SessionIdentity | null, operation: Operation) {
@@ -165,7 +173,11 @@ export class FilesService {
         const view = fileView(row), location = `/api/files/${row.id}`;
         await manager.save(FileUploadReceipt, manager.create(FileUploadReceipt, { actorId: actor.id, uploadId: fields.uploadId, fileId: row.id,
           inputChecksumSha256: inputChecksum, httpStatus: 201, responseBody: view, location }));
-        // Milestone 3: insert upload/attach outbox events here in the same transaction.
+        await this.outbox.insert(manager, { ...this.auditEvent(actor.id, row.id), action: 'file.upload', details: {
+          kind: row.kind, slot: row.slot, contentType: row.contentType, byteSize: row.byteSize, jobId, sheetId: null,
+        } });
+        if (jobId !== null) await this.outbox.insert(manager, { ...this.auditEvent(actor.id, row.id),
+          action: 'file.attach', details: { jobId, sheetId: null, slot: row.slot } });
         return { body: view, location };
       });
     } catch (error) {
@@ -214,7 +226,8 @@ export class FilesService {
       if (!object || object.byteSize !== row.byteSize || object.contentType !== row.contentType) throw new FilesError('STORAGE_UNAVAILABLE');
       this.open(await this.job(manager, actor, jobId, true));
       await manager.update(File, id, { jobId });
-      // Milestone 3: insert the attach outbox event here.
+      await this.outbox.insert(manager, { ...this.auditEvent(actor.id, row.id), action: 'file.attach',
+        details: { jobId, sheetId: row.sheetId, slot: row.slot } });
       return fileView({ ...row, jobId });
     });
   }
@@ -229,8 +242,9 @@ export class FilesService {
       const [used] = await manager.query('SELECT 1 FROM public.inventory_evidence_links WHERE attachment_id=$1 LIMIT 1', [id]);
       if (used) throw new FilesError('FILE_IN_USE');
       this.configured();
-      await manager.update(File, id, { deletedAt: () => 'clock_timestamp()' });
-      // Milestone 3: insert the delete outbox event here. Physical deletion belongs to cleanup.
+      await manager.update(File, id, { deletedAt: () => 'clock_timestamp()', deletionReason: 'author' });
+      await this.outbox.insert(manager, { ...this.auditEvent(actor.id, row.id), action: 'file.delete',
+        details: { jobId: row.jobId, sheetId: row.sheetId, reason: 'author' } });
     });
   }
 }
