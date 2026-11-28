@@ -1,8 +1,10 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { File } from '../files/file.entity';
 import { InventoryMovement } from './inventory-movement.entity';
 import { InventoryCount } from './inventory-count.entity';
 
 @Entity({ schema: 'public', name: 'inventory_evidence_links' })
+@Index('inventory_evidence_links_attachment_idx', ['attachmentId'])
 export class InventoryEvidenceLink {
   @PrimaryGeneratedColumn('identity', {
     type: 'integer', generatedIdentity: 'ALWAYS', primaryKeyConstraintName: 'inventory_evidence_links_pkey',
@@ -17,6 +19,10 @@ export class InventoryEvidenceLink {
 
   @Column({ name: 'attachment_id', type: 'integer', nullable: true })
   attachmentId!: number | null;
+
+  @ManyToOne(() => File, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'attachment_id', foreignKeyConstraintName: 'inventory_evidence_links_attachment_id_fkey' })
+  attachment!: File | null;
 
   @ManyToOne(() => InventoryMovement, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'movement_id', foreignKeyConstraintName: 'inventory_evidence_links_movement_id_fkey' })

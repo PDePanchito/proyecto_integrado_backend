@@ -6,6 +6,7 @@ import { createPostgresDataSource } from '../../dist/database/data-source.js';
 import { CreatePartiesAndClients1795651200000 } from '../../dist/database/migrations/1795651200000-create-parties-and-clients.js';
 import { CreateInventoryCatalogs1795737600000 } from '../../dist/database/migrations/1795737600000-create-inventory-catalogs.js';
 import { CreateInventory1795824000000 } from '../../dist/database/migrations/1795824000000-create-inventory.js';
+import { CreateFiles1795910400000 } from '../../dist/database/migrations/1795910400000-create-files.js';
 import { Party } from '../../dist/parties/party.entity.js';
 
 const partyFixture = (rut) => ({ rut, legalName: 'Empresa Demo SpA', businessLine: 'Servicios ficticios' });
@@ -29,6 +30,7 @@ test('the clients migration enforces persistence invariants and supports down/up
     await runner.startTransaction();
     // Roll back all DDL and fixtures, preserving any pre-existing data and migration history.
     // Remove dependent inventory tables before exercising the earlier parties migration.
+    await new CreateFiles1795910400000().down(runner);
     await new CreateInventory1795824000000().down(runner);
     await new CreateInventoryCatalogs1795737600000().down(runner);
     const migration = new CreatePartiesAndClients1795651200000();

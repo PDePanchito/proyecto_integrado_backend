@@ -10,10 +10,11 @@ import { DatabaseModule } from './database/database.module';
 import { ClientsController } from './clients/clients.controller';
 import { ClientsService } from './clients/clients.service';
 import { InventoryController } from './inventory/inventory.controller';
+import { filesStorageProvider } from './files/storage/files-storage.provider';
 import { InventoryService } from './inventory/inventory.service';
 
 @Module({ imports: [HealthModule, AuditModule, DatabaseModule], controllers: [AuthController, ClientsController, InventoryController],
-  providers: [AuthService, ClientsService, InventoryService, {
+  providers: [AuthService, ClientsService, InventoryService, filesStorageProvider, {
     provide: AuditOutboxWorker, inject: [DatabaseService, AuditService],
     useFactory: (database: DatabaseService, audit: AuditService) => new AuditOutboxWorker(database, audit),
   }] })
