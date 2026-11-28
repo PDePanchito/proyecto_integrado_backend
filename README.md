@@ -176,6 +176,35 @@ node --env-file-if-exists=.env --test --test-concurrency=1 test/postgres/invento
 Run `yarn test:mongo` to verify real audit storage and event-ID replay for inventory and existing
 modules. D7 owns alert UI, B5 owns evidence uploads, and D6 service sheets must not deduct stock.
 
+## Private files API
+
+The [MVP-B5 files contract](docs/files-api-contract.md) covers photo, signature and PDF uploads,
+authenticated content streams, job links, deletion, limits, idempotency and the D3/D6 hooks.
+Only technicians upload and manage their own drafts. Management reads associated files globally;
+technicians and supervisors require job scope. Until D3 supplies assignments, the production
+access provider grants neither role job access. Finance, warehouse and reader receive 404 on
+every file route. Inventory has a real nullable attachment FK but no evidence HTTP endpoints.
+
+Apply the files migrations. In addition to the existing database/session/origin configuration,
+private R2 storage uses `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
+and `R2_ENDPOINT`; `R2_REGION` and `FILES_STORAGE` are optional. Configure values only in private
+environment settings. The Blueprint declares these names with `sync: false`. Complete R2
+configuration is validated without connecting at startup; partial/invalid configuration prevents
+startup. Without R2 configuration, other modules still start and authorized file mutations that
+need storage return 503 `STORAGE_NOT_CONFIGURED`.
+
+Files persist in private R2, never on Render disk or in PostgreSQL binary columns. The API is the
+only download path; it exposes no storage keys, public URLs or signed URLs. Upload metadata,
+idempotency receipts and audit outbox events commit together. The hourly cleanup worker expires
+unattached files after 24 hours and removes author-deleted objects after a 24-hour retention period.
+Use `FakeFilesStorage` for tests, selected explicitly through `FILES_STORAGE` or injected internally;
+absent R2 variables alone select unconfigured storage. Fake storage is rejected in production/Render.
+Run `yarn lint`, `yarn test`, then the disposable PostgreSQL and MongoDB suites below; file tests
+never connect to real R2. Follow the [manual V4 backup procedure](docs/files-backup-v4.md) before
+real evidence is used: Francisco retains the encrypted local database/object backup outside the
+repository and Render. Bucket creation, private access configuration and the live smoke test
+remain deployment tasks for Francisco.
+
 ### Environment variables
 
 Keep values in the process environment or backend secrets. No secret values are needed in the

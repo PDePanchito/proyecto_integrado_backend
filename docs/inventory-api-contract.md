@@ -591,9 +591,16 @@ PostgreSQL acknowledgement. Audit delivery errors are internal, not post-commit 
   balances without alert calculation or UI. The current lookup/balance shapes do not add thresholds.
 - D12 sums `SUM(delivered_delta × unit_cost)` including reversals; V1 OBR-001 = **117.500**.
   It must retain the cost snapshots and the same job closure lock/status rules.
-- B5 attaches evidence to a movement **or** a count through `inventory_evidence_links`, with
-  exactly one target and a nullable future `attachment_id`. There are no upload/evidence HTTP
-  endpoints in this delivery; do not send attachments in movement/count JSON.
+- Evidence targets a movement **or** a count through `inventory_evidence_links`, with exactly
+  one target. B5 adds the real nullable FK `inventory_evidence_links.attachment_id` to
+  `public.files(id)`, `ON DELETE RESTRICT`, named `inventory_evidence_links_attachment_id_fkey`,
+  and the `inventory_evidence_links_attachment_idx` index. Non-null attachments must reference
+  an existing file; the files service also rejects logical deletion of referenced files with
+  409 `FILE_IN_USE`. See the [files API contract](files-api-contract.md).
+  This delivery still has no inventory evidence HTTP endpoints; do not send attachments in
+  movement/count JSON. File uploads do not create inventory evidence links, and `warehouse`
+  continues to receive 404 on every `/api/files` route. A future evidence workflow must supply
+  its own authorized integration rather than bypassing file permissions.
 - The D6 service sheet records declared materials and **must not deduct stock**. Inventory
   movements remain the stock source of truth.
 - Credit notes, cascading discounts and purchase-order variance (HU-08) remain outside this MVP.

@@ -135,3 +135,38 @@ test('inventory successes allow only ids, bounded line counts and action-specifi
     }
   }
 });
+
+test('file successes strictly allow safe metadata and system actors only for orphan expiration', async () => {
+  const { auditEventSchema } = require('../dist/audit/audit-event');
+  const base = { ...event, actor: { kind: 'user', userId: 12 }, module: 'files', entity: 'file' };
+  const context = { jobId: 7, sheetId: null };
+  const values = [
+    { ...base, action: 'file.upload', details: { ...context, kind: 'photo', slot: 'before', contentType: 'image/jpeg', byteSize: 100 } },
+    { ...base, action: 'file.attach', details: { ...context, slot: 'before' } },
+    { ...base, action: 'file.delete', details: { ...context, reason: 'author' } },
+    { ...base, actor: { kind: 'system' }, action: 'file.delete', details: { jobId: null, sheetId: null, reason: 'orphan_expired' } },
+  ];
+  for (const value of values) {
+    assert.equal(auditEventSchema.safeParse(value).success, true);
+    for (const field of ['url', 'storageKey', 'key', 'bucket', 'filename', 'originalName', 'bytes', 'body', 'document', 'credentials', 'password', 'token']) {
+      for (const invalid of [{ ...value, [field]: 'synthetic-private' },
+        { ...value, details: { ...value.details, [field]: 'synthetic-private' } },
+        { ...value, actor: { ...value.actor, [field]: 'synthetic-private' } }]) {
+        await assert.rejects(new AuditService().append(invalid), { code: 'AUDIT_INVALID_EVENT' });
+      }
+    }
+    for (const change of [{ outcome: 'failure' }, { recordId: 0 }, { entity: 'job' }, { details: {} }]) {
+      assert.equal(auditEventSchema.safeParse({ ...value, ...change }).success, false);
+    }
+  }
+  for (const value of values.slice(0, 3)) {
+    assert.equal(auditEventSchema.safeParse({ ...value, actor: { kind: 'system' } }).success, false);
+  }
+  for (const change of [{ actor: base.actor }, { details: { ...values[3].details, jobId: 7 } },
+    { details: { ...values[3].details, sheetId: 8 } }, { details: { ...values[3].details, reason: 'other' } }]) {
+    assert.equal(auditEventSchema.safeParse({ ...values[3], ...change }).success, false);
+  }
+  for (const byteSize of [0, 8388609, 1.5, '100']) {
+    assert.equal(auditEventSchema.safeParse({ ...values[0], details: { ...values[0].details, byteSize } }).success, false);
+  }
+});

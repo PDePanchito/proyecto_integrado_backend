@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { File } from '../../dist/files/file.entity.js';
 import { Account } from '../../dist/auth/account.entity.js';
 import { createPostgresDataSource } from '../../dist/database/data-source.js';
 import { CreateInventoryCatalogs1795737600000 } from '../../dist/database/migrations/1795737600000-create-inventory-catalogs.js';
 import { CreateInventory1795824000000 } from '../../dist/database/migrations/1795824000000-create-inventory.js';
+import { FileDeletionReason1795996800000 } from '../../dist/database/migrations/1795996800000-file-deletion-reason.js';
+import { CreateFiles1795910400000 } from '../../dist/database/migrations/1795910400000-create-files.js';
 import { InventoryBalance } from '../../dist/inventory/inventory-balance.entity.js';
 import { InventoryCount } from '../../dist/inventory/inventory-count.entity.js';
 import { InventoryEvidenceLink } from '../../dist/inventory/inventory-evidence-link.entity.js';
@@ -28,15 +31,19 @@ test('inventory migrations, entity mappings and persistence invariants', async (
   const runner = db.createQueryRunner();
   const catalogsMigration = new CreateInventoryCatalogs1795737600000();
   const inventoryMigration = new CreateInventory1795824000000();
+  const filesMigration = new CreateFiles1795910400000();
   try {
     await db.runMigrations();
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
     // All DDL and fictitious fixtures roll back together, preserving existing data/history.
+    await filesMigration.down(runner);
     await inventoryMigration.down(runner);
     await catalogsMigration.down(runner);
     await catalogsMigration.up(runner);
     await inventoryMigration.up(runner);
+    await filesMigration.up(runner);
+    await new FileDeletionReason1795996800000().up(runner);
     const repo = (entity) => runner.manager.getRepository(entity);
     const account = await repo(Account).save({
       username: `inventory-demo-${randomUUID()}`, displayName: 'Inventario Demo', role: 'warehouse',
@@ -326,7 +333,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
         WHERE contype='f' AND connamespace='public'::regnamespace
           AND conrelid IN (SELECT oid FROM pg_class WHERE relname LIKE 'inventory_%' OR relname='suppliers')
       `);
-      assert.equal(constraints.length, 28);
+      assert.equal(constraints.length, 29);
       for (const fk of constraints) assert.equal(fk.confdeltype, 'r', fk.conname);
       for (const [entity, id] of [[Warehouse, warehouse.id], [Item, unitItem.id], [Job, job.id],
         [Account, account.id], [Party, party.id]]) {
@@ -350,12 +357,18 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       ]) await rejectsConstraint(operation, '23514', /immutable/);
     });
 
-    await t.test('evidence targets exactly one movement or count, with a nullable future attachment', async () => {
+    await t.test('evidence targets exactly one movement or count, with a nullable real file attachment', async () => {
       const c = await count();
       await rejectsConstraint(() => repo(InventoryEvidenceLink).insert({ attachmentId: null }));
       await rejectsConstraint(() => repo(InventoryEvidenceLink).insert({ movementId: original.id, countId: c.id }));
       await repo(InventoryEvidenceLink).insert({ movementId: original.id, attachmentId: null });
-      await repo(InventoryEvidenceLink).insert({ countId: c.id, attachmentId: 123 });
+      const file = await repo(File).save({ uploadedBy: account.id, kind: 'photo', slot: 'before',
+        contentType: 'image/jpeg', byteSize: 10, checksumSha256: 'a'.repeat(64), storageKey: `b5/${randomUUID().replaceAll('-', '')}` });
+      const evidence = await repo(InventoryEvidenceLink).save({ countId: c.id, attachmentId: file.id });
+      const read = await repo(InventoryEvidenceLink).findOneOrFail({ where: { id: evidence.id }, relations: { attachment: true } });
+      assert.equal(read.attachment.id, file.id);
+      await rejectsConstraint(() => repo(InventoryEvidenceLink).insert({ countId: c.id, attachmentId: 2147483647 }),
+        '23503', undefined, 'inventory_evidence_links_attachment_id_fkey');
       await rejectsConstraint(() => repo(InventoryEvidenceLink).insert({ movementId: 2147483647 }), '23503');
       await flush();
     });
@@ -501,6 +514,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
 
     await t.test('down removes populated inventory tables and trigger functions; both migrations can run again', async () => {
       await count(); await request(original.id); await flush();
+      await filesMigration.down(runner);
       await inventoryMigration.down(runner);
       await catalogsMigration.down(runner);
       for (const entity of inventoryEntities) {
@@ -511,7 +525,8 @@ test('inventory migrations, entity mappings and persistence invariants', async (
         SELECT proname FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname LIKE 'inventory_%'
       `);
       assert.deepEqual(functions, []);
-      await catalogsMigration.up(runner); await inventoryMigration.up(runner);
+      await catalogsMigration.up(runner); await inventoryMigration.up(runner); await filesMigration.up(runner);
+      await new FileDeletionReason1795996800000().up(runner);
       for (const entity of inventoryEntities) assert.equal(await repo(entity).count(), 0);
     });
   } finally {

@@ -61,8 +61,32 @@ const inventoryEvent = z.strictObject({
 const reversalEvent = inventoryEvent.extend({ entity: z.literal('reversal_request') });
 const countEvent = inventoryEvent.extend({ entity: z.literal('count') });
 const countDetails = z.strictObject({ warehouseId: recordId, itemId: recordId });
+const fileEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(),
+  actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+  module: z.literal('files'), entity: z.literal('file'), recordId, outcome: z.literal('success'),
+});
+const fileContext = z.strictObject({ jobId: recordId.nullable(), sheetId: recordId.nullable() });
+const fileSlot = z.enum(['before', 'during', 'after', 'signature', 'document']);
 
 export const auditEventSchema = z.discriminatedUnion('action', [
+  fileEvent.extend({
+    action: z.literal('file.upload'), details: fileContext.extend({
+      kind: z.enum(['photo', 'signature', 'document']), slot: fileSlot,
+      contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+      byteSize: z.int().min(1).max(8388608),
+    }),
+  }),
+  fileEvent.extend({
+    action: z.literal('file.attach'), details: fileContext.extend({ jobId: recordId, slot: fileSlot }),
+  }),
+  fileEvent.extend({
+    action: z.literal('file.delete'),
+    actor: z.discriminatedUnion('kind', [fileEvent.shape.actor, z.strictObject({ kind: z.literal('system') })]),
+    details: fileContext.extend({ reason: z.enum(['author', 'orphan_expired']) }),
+  }).refine(event => event.details.reason === 'orphan_expired'
+    ? event.actor.kind === 'system' && event.details.jobId === null && event.details.sheetId === null
+    : event.actor.kind === 'user'),
   warehouseCreateEvent,
   inventoryEvent.extend({
     action: z.literal('movement.create'), entity: z.literal('movement'),
