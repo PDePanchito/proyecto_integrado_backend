@@ -22,6 +22,9 @@ test('files migration, entity mappings, receipts and history invariants', async 
     await db.runMigrations();
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
+    // Leftover committed inventory links from earlier suites would look like
+    // orphans after this transaction drops the files FK and tables.
+    await runner.query('UPDATE public.inventory_evidence_links SET attachment_id=NULL');
     await migration.down(runner);
     await migration.up(runner);
     const repo = entity => runner.manager.getRepository(entity);
