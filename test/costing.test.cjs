@@ -12,6 +12,56 @@ const { CostingAccessService } = require('../dist/costing/costing-access.service
 const { JobCostsService } = require('../dist/costing/job-costs.service');
 const { LaborRatesService } = require('../dist/costing/labor-rates.service');
 const { AuthError } = require('../dist/auth/auth.error');
+const { closeJobInput, sheetClosureFactsSourceInput, closureSnapshotSchema } = require('../dist/costing/costing-input');
+const { JobClosuresService } = require('../dist/costing/job-closures.service');
+const { jobCloseConditions } = require('../dist/costing/costing.error');
+
+test('close accepts exactly an empty object; D6 facts require strict nonnegative integer counts', () => {
+  assert.deepEqual(closeJobInput({}), {});
+  for (const value of [undefined, null, [], '', 1, { status: 'finalizada' }, { idempotencyKey: randomUUID() }]) {
+    assert.throws(() => closeJobInput(value), RequestValidationError);
+  }
+  const data = { approvedSignedCount: 1, pendingCount: 0, observedCount: 0 };
+  assert.deepEqual(sheetClosureFactsSourceInput({ status: 'available', data }), { status: 'available', data });
+  for (const count of [-1, '1', 1.5, NaN, Infinity, null, undefined]) {
+    assert.throws(() => sheetClosureFactsSourceInput({ status: 'available', data: { ...data, pendingCount: count } }));
+  }
+  assert.throws(() => sheetClosureFactsSourceInput({ status: 'available', data: { ...data, extra: true } }));
+});
+
+test('closure snapshots are strict version 1 with exact decimal strings and no private fields', () => {
+  const value = { schemaVersion: 1, materials: { amount: '1.00000', movementCount: 0, items: [] },
+    labor: { hours: '1.000', amount: '2.00000', contributions: [] }, realCost: '3.00000',
+    budget: { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null },
+    sheetFacts: { approvedSignedCount: 1, pendingCount: 0, observedCount: 0 } };
+  assert.deepEqual(closureSnapshotSchema.parse(value), value);
+  for (const change of [{ schemaVersion: '1' }, { schemaVersion: 2 }, { realCost: 3 }, { realCost: 'NaN' },
+    { realCost: '3.00' }, { signature: 'private' }, { materials: { ...value.materials, amount: 1 } },
+    { labor: { ...value.labor, displayName: 'private' } }, { budget: { status: 'available', amount: 1 } }]) {
+    assert.equal(closureSnapshotSchema.safeParse({ ...value, ...change }).success, false);
+  }
+});
+
+test('close error filter exposes only allowlisted conditions in fixed order', () => {
+  let status, body;
+  const response = { locals: {}, status(value) { status = value; return this; }, json(value) { body = value; } };
+  const error = new CostingError('JOB_CLOSE_CONDITIONS', [...jobCloseConditions].reverse().concat('private SQL', 'LABOR_UNAVAILABLE'));
+  new ApiErrorFilter().catch(error, { switchToHttp: () => ({ getResponse: () => response }) });
+  assert.equal(status, 409);
+  assert.deepEqual(body, { code: 'JOB_CLOSE_CONDITIONS', conditions: jobCloseConditions });
+});
+
+test('job.close audit accepts only status/version metadata', () => {
+  const event = { eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user', userId: 1 },
+    module: 'costing', action: 'job.close', entity: 'job', recordId: 1, outcome: 'success',
+    details: { status: 'finalizada', snapshotVersion: 1 } };
+  assert.equal(auditEventSchema.safeParse(event).success, true);
+  for (const change of [{ actor: { kind: 'system' } }, { recordId: null }, { outcome: 'failure' },
+    { details: { status: 'en_proceso', snapshotVersion: 1 } }, { details: { status: 'finalizada', snapshotVersion: 2 } },
+    ...['amount', 'hours', 'snapshot', 'displayName', 'signature', 'reason'].map(key => ({ details: { ...event.details, [key]: 'private' } }))]) {
+    assert.equal(auditEventSchema.safeParse({ ...event, ...change }).success, false);
+  }
+});
 
 test('labor rates validate decimal strings, strict bodies, ISO instants and required reasons', () => {
   const valid = { hourlyRate: '18000.00', reason: ' Tarifa autorizada ' };
@@ -106,12 +156,14 @@ test('costing checks session and management role before identifiers, inputs or d
     const database = { async get() { assert.fail('Unauthorized lookup'); } };
     const costs = new JobCostsService(database, access);
     const rates = new LaborRatesService(database, access);
+    const closures = new JobClosuresService(database, access);
     for (const operation of [costs.get(identity, 'bad', {}), costs.get(identity, '2147483647', {}),
-      rates.list(identity, {}), rates.create(identity, null)]) {
+      rates.list(identity, {}), rates.create(identity, null), closures.close(identity, 'bad', null, {})]) {
       await assert.rejects(operation, { code: 'FORBIDDEN' });
     }
   }
   const access = new CostingAccessService({ async session() { throw new AuthError('SESSION_REQUIRED'); } });
   await assert.rejects(new JobCostsService({}, access).get(null, 'bad', {}), { code: 'SESSION_REQUIRED' });
+  await assert.rejects(new JobClosuresService({}, access).close(null, 'bad', null, {}), { code: 'SESSION_REQUIRED' });
 });
 

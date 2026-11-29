@@ -26,5 +26,5 @@ export function configureCostingHttp(app: INestApplication) {
   };
   app.use('/api/costing/labor-rates', middleware);
   // Keep this scoped to D12, leaving future D3 job routes alone.
-  app.use(/^\/api\/jobs\/[^/]+\/costs\/?$/i, middleware);
+  app.use(/^\/api\/jobs\/[^/]+\/(costs|close)\/?$/i, middleware);
 }

@@ -73,6 +73,13 @@ export const auditEventSchema = z.discriminatedUnion('action', [
   z.strictObject({
     eventId: auditEventId, occurredAt: z.date(),
     actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+    module: z.literal('costing'), action: z.literal('job.close'), entity: z.literal('job'),
+    recordId, outcome: z.literal('success'),
+    details: z.strictObject({ status: z.literal('finalizada'), snapshotVersion: z.literal(1) }),
+  }),
+  z.strictObject({
+    eventId: auditEventId, occurredAt: z.date(),
+    actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
     module: z.literal('costing'), action: z.literal('labor_rate.create'), entity: z.literal('labor_rate'),
     recordId, outcome: z.literal('success'), details: z.strictObject({}),
   }),

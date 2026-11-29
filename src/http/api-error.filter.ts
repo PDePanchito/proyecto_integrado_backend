@@ -4,7 +4,7 @@ import {
 import type { Response } from 'express';
 import { isHttpError } from 'http-errors';
 import { AuthError } from '../auth/auth.error';
-import { CostingError } from '../costing/costing.error';
+import { CostingError, jobCloseConditions } from '../costing/costing.error';
 import { ClientsError } from '../clients/clients.error';
 import { FilesError } from '../files/files.error';
 import { InventoryError } from '../inventory/inventory.error';
@@ -33,6 +33,11 @@ export class ApiErrorFilter implements ExceptionFilter {
     }
 
     const auth = response.locals.authRoute === true;
+    if (error instanceof CostingError && error.code === 'JOB_CLOSE_CONDITIONS') {
+      response.status(409).json({ code: error.code,
+        conditions: jobCloseConditions.filter(condition => error.conditions?.includes(condition)) });
+      return;
+    }
     if (error instanceof CostingError || error instanceof AuthError || error instanceof ClientsError || error instanceof InventoryError || error instanceof FilesError) {
       response.status(error.getStatus()).json(auth ? error.getResponse() : { code: error.code });
       return;

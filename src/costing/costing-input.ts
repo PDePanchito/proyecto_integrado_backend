@@ -43,3 +43,40 @@ const collectedSource = source(z.strictObject({ amount: costingDecimal(2, true) 
 export const approvedLaborSourceInput = (value: unknown) => laborSource.parse(value);
 export const approvedBudgetSourceInput = (value: unknown) => budgetSource.parse(value);
 export const collectedAmountSourceInput = (value: unknown) => collectedSource.parse(value);
+
+const sheetFacts = z.strictObject({
+  approvedSignedCount: z.int().nonnegative(), pendingCount: z.int().nonnegative(), observedCount: z.int().nonnegative(),
+});
+export const sheetClosureFactsSourceInput = (value: unknown) => source(sheetFacts).parse(value);
+
+export function closeJobInput(value: unknown) {
+  const parsed = z.strictObject({}).safeParse(value);
+  if (!parsed.success) throw new RequestValidationError([{ field: 'body', code:
+    parsed.error.issues.some(issue => issue.code === 'unrecognized_keys') ? 'UNEXPECTED_PARAMETER' : 'INVALID_TYPE' }]);
+  return parsed.data;
+}
+
+// Aggregates can exceed a single numeric(18,s) value; retain exact signed decimal strings.
+const total = z.string().regex(/^-?\d+\.\d{5}$/);
+const quantity = z.string().regex(/^-?\d+\.\d{3}$/);
+const quantityAmount = z.strictObject({ quantity, amount: total });
+const delta = z.strictObject({ quantityDelta: quantity, amountDelta: total });
+export const closureSnapshotSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  materials: z.strictObject({ amount: total, movementCount: z.int().nonnegative(), items: z.array(z.strictObject({
+    itemId: z.int().positive(), unit: z.string(), delivered: quantityAmount, returned: quantityAmount,
+    reversedDeliveries: delta, reversedReturns: delta, netQuantity: quantity, netAmount: total,
+  })) }),
+  labor: z.strictObject({ hours: quantity, amount: total, contributions: z.array(z.strictObject({
+    sheetKey: key, versionKey: key, approvedAt: costingDate, hours: quantity,
+    rateId: z.int().positive(), hourlyRate: z.string().regex(/^\d+\.\d{2}$/), amount: total,
+  })) }),
+  budget: z.discriminatedUnion('status', [
+    z.strictObject({ status: z.literal('available'), budgetKey: key, versionKey: key,
+      amount: z.string().regex(/^\d+\.\d{2}$/) }),
+    unavailable.extend({ amount: z.null() }),
+  ]),
+  realCost: total,
+  sheetFacts,
+});
+export type ClosureSnapshot = z.infer<typeof closureSnapshotSchema>;

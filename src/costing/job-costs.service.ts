@@ -10,6 +10,7 @@ import { approvedLaborSourceInput, approvedBudgetSourceInput, collectedAmountSou
 import { APPROVED_LABOR_PORT, APPROVED_BUDGET_PORT, COLLECTED_AMOUNT_PORT,
   type ApprovedLaborPort, type ApprovedBudgetPort, type CollectedAmountPort } from './costing-ports';
 import type { Materials, Labor, LaborContribution } from './costing-view';
+import { jobClosureView } from './job-closure-view';
 
 @Injectable()
 export class JobCostsService {
@@ -26,28 +27,32 @@ export class JobCostsService {
     return db.transaction('REPEATABLE READ', async manager => {
       const job = await manager.findOneBy(Job, { id: Number(rawId) });
       if (!job) throw new AuthError('NOT_FOUND');
-      const materials = await this.materials(manager, job.id);
-      const labor = await this.labor(manager, job.id);
-      const budgetSource = approvedBudgetSourceInput(await this.approvedBudget.total(job.id, manager));
-      const collectedSource = collectedAmountSourceInput(await this.collectedAmount.total(job.id, manager));
-      const [totals] = await manager.query<{
-        known: string; real: string | null; budget: string | null; collected: string | null; margin: string | null;
-      }[]>(`WITH totals AS (SELECT $1::numeric + COALESCE($2::numeric, 0) AS known,
-          $1::numeric + $2::numeric AS real, $3::numeric(18,2) AS budget, $4::numeric(18,2) AS collected)
-        SELECT known::text, real::text, budget::text, collected::text, (budget - real)::text AS margin FROM totals`,
-      [materials.amount, labor.amount, budgetSource.status === 'available' ? budgetSource.data.amount : null,
-        collectedSource.status === 'available' ? collectedSource.data.amount : null]);
-      return {
-        jobId: job.id, status: job.status, currency: 'CLP', materials, labor,
-        budget: budgetSource.status === 'available' ? { status: 'available', ...budgetSource.data, amount: totals.budget }
-          : { ...budgetSource, amount: null },
-        realCost: { amount: totals.real, partial: totals.real === null, knownAmount: totals.known },
-        estimatedMargin: { status: totals.margin === null ? 'unavailable' : 'available', amount: totals.margin },
-        collected: collectedSource.status === 'available' ? { status: 'available', amount: totals.collected }
-          : { ...collectedSource, amount: null },
-        closure: null,
-      };
+      return { ...await this.current(manager, job), closure: await jobClosureView(manager, job.id) };
     });
+  }
+
+  // Shared computation: caller owns the transaction and (for closing) the job lock.
+  async current(manager: EntityManager, job: Job) {
+    const materials = await this.materials(manager, job.id);
+    const labor = await this.labor(manager, job.id);
+    const budgetSource = approvedBudgetSourceInput(await this.approvedBudget.total(job.id, manager));
+    const collectedSource = collectedAmountSourceInput(await this.collectedAmount.total(job.id, manager));
+    const [totals] = await manager.query<{
+      known: string; real: string | null; budget: string | null; collected: string | null; margin: string | null;
+    }[]>(`WITH totals AS (SELECT $1::numeric + COALESCE($2::numeric, 0) AS known,
+        $1::numeric + $2::numeric AS real, $3::numeric(18,2) AS budget, $4::numeric(18,2) AS collected)
+      SELECT known::text, real::text, budget::text, collected::text, (budget - real)::text AS margin FROM totals`,
+    [materials.amount, labor.amount, budgetSource.status === 'available' ? budgetSource.data.amount : null,
+      collectedSource.status === 'available' ? collectedSource.data.amount : null]);
+    return {
+      jobId: job.id, status: job.status, currency: 'CLP', materials, labor,
+      budget: budgetSource.status === 'available' ? { status: 'available', ...budgetSource.data, amount: totals.budget }
+        : { ...budgetSource, amount: null },
+      realCost: { amount: totals.real, partial: totals.real === null, knownAmount: totals.known },
+      estimatedMargin: { status: totals.margin === null ? 'unavailable' : 'available', amount: totals.margin },
+      collected: collectedSource.status === 'available' ? { status: 'available', amount: totals.collected }
+        : { ...collectedSource, amount: null },
+    };
   }
 
   async materials(manager: EntityManager, jobId: number): Promise<Materials> {

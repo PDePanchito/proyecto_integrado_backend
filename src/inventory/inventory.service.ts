@@ -274,6 +274,8 @@ export class InventoryService {
     if (movement.type === 'reversa') throw new InventoryError('REVERSAL_NOT_ALLOWED');
     if (await manager.existsBy(InventoryMovement, { reversesId: id })) throw new InventoryError('ALREADY_DECIDED');
     if (await manager.existsBy(InventoryReversalRequest, { movementId: id, status: 'pending' })) throw new InventoryError('REVERSAL_PENDING');
+    // D12: movement -> request (when present) -> job. Closed jobs still allow reversals.
+    if (movement.jobId) await requireRow(manager, Job, movement.jobId, true);
     const row = manager.create(InventoryReversalRequest, { movementId: id, reason, requestedBy: actorId });
     await manager.insert(InventoryReversalRequest, row);
     await this.outbox.insert(manager, { ...this.auditEvent(actorId), action: 'reversal.request', entity: 'reversal_request',
@@ -287,11 +289,12 @@ export class InventoryService {
     const movement = await requireRow(manager, InventoryMovement, snapshot.movementId, true);
     const request = await requireRow(manager, InventoryReversalRequest, id, true);
     if (request.status !== 'pending') throw new InventoryError('ALREADY_DECIDED');
+    // Serialize both rejection and authorization with closure, before reading/changing job facts.
+    if (movement.jobId) await requireRow(manager, Job, movement.jobId, true);
     let reversalMovementId: number | null = null;
     if (value.action === 'authorize') {
       if (await manager.existsBy(InventoryMovement, { reversesId: movement.id })) throw new InventoryError('ALREADY_DECIDED');
       if (movement.supplierId) await requireRow(manager, Supplier, movement.supplierId, true);
-      if (movement.jobId) await requireRow(manager, Job, movement.jobId, true);
       const original = await manager.find(InventoryMovementLine, { where: { movementId: movement.id }, order: { lineNumber: 'ASC' } });
       const ids = original.map(line => line.itemId);
       await this.lockItems(manager, ids);

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { LaborRate } from '../costing/labor-rate.entity';
+import { JobClosure } from '../costing/job-closure.entity';
 import { CreateJobCosting1796083200000 } from './migrations/1796083200000-create-job-costing';
 import { Account } from '../auth/account.entity';
 import { AuthSession } from '../auth/session.entity';
@@ -40,7 +41,7 @@ export function createPostgresDataSource(url: string): DataSource {
     url,
     schema: 'public',
     entities: [
-      LaborRate, Warehouse, Account, AuthSession, Party, Client, Item, Job, Supplier,
+      JobClosure, LaborRate, Warehouse, Account, AuthSession, Party, Client, Item, Job, Supplier,
       InventoryBalance, InventoryJobBalance, InventoryCount, InventoryMovement,
       InventoryMovementLine, InventoryReversalRequest, InventoryIdempotency, InventoryEvidenceLink, File, FileUploadReceipt,
     ],

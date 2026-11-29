@@ -10,6 +10,8 @@ export interface ApprovedLaborPort {
   currentApproved(jobId: number, manager: EntityManager): Promise<Source<ApprovedLabor[]>>;
 }
 export interface SheetClosureFactsPort {
+  // Counts of CURRENT versions; approvedSignedCount requires a valid signature.
+  // D6 mutations must lock jobs first and reject finalizada, so these facts stay stable during closure.
   facts(jobId: number, manager: EntityManager): Promise<Source<{
     approvedSignedCount: number; pendingCount: number; observedCount: number;
   }>>;

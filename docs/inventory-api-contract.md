@@ -461,6 +461,15 @@ and job balances. Job closure must lock the same job row. Each affected item’s
 balance version increments once per committed movement, including reversal/adjustment.
 Reads and count recording/decisions without a movement do not increment it.
 
+D12 closure coordination: reversal requests now lock their original movement, then its job
+(`FOR UPDATE`, when present), before inserting the pending request. Decisions lock movement,
+request, then job for both authorization and rejection; item/balance locks follow as before.
+Closure locks only the job and reads pending requests without locking movements or requests.
+If a request commits first, closure sees it and returns `JOB_CLOSE_CONDITIONS` with
+`PENDING_INVENTORY_REVERSALS`. If closure commits first, the later request/decision remains
+allowed, including on a `finalizada` job. Reversals update current costing but preserve D12's
+immutable closure snapshot. D12 routes have no idempotency key; D5's key rules below still apply.
+
 Concurrent outputs cannot overdraw stock: the loser gets `INSUFFICIENT_STOCK`. Concurrent
 returns cannot exceed net delivery: the loser gets `EXCESS_RETURN`. Reversal versus return
 uses the same locked balances; a failed reversal remains pending. No loser leaves a draft.

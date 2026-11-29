@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { Account } from '../../dist/auth/account.entity.js';
 import { LaborRate } from '../../dist/costing/labor-rate.entity.js';
+import { JobClosure } from '../../dist/costing/job-closure.entity.js';
+import { Job } from '../../dist/jobs/job.entity.js';
 import { createPostgresDataSource } from '../../dist/database/data-source.js';
 import { CreateJobCosting1796083200000 } from '../../dist/database/migrations/1796083200000-create-job-costing.js';
 
@@ -58,12 +60,42 @@ test('costing migration has no seed, is append-only, enforces constraints and su
     await violation(() => insert('1', '2091-01-01', 'Prueba', 2147483647), '23503');
     const indexes = await runner.query("SELECT indexname FROM pg_indexes WHERE tablename='labor_rates'");
     assert.ok(indexes.some(index => index.indexname === 'labor_rates_created_by_idx'));
+    const job = await runner.manager.save(Job, { jobCode: randomUUID().toUpperCase(), name: 'Obra ficticia D12', status: 'finalizada' });
+    const snapshot = { schemaVersion: 1,
+      materials: { amount: '1.00000', movementCount: 1, items: [] },
+      labor: { hours: '1.000', amount: '1.00000', contributions: [] },
+      budget: { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null }, realCost: '2.00000',
+      sheetFacts: { approvedSignedCount: 1, pendingCount: 0, observedCount: 0 } };
+    await runner.manager.insert(JobClosure, { jobId: job.id, closedBy: account.id, snapshot });
+    assert.deepEqual((await runner.manager.findOneByOrFail(JobClosure, { jobId: job.id })).snapshot, snapshot);
+    await violation(() => runner.manager.update(JobClosure, job.id, { closedBy: account.id }), '23514');
+    await violation(() => runner.manager.delete(JobClosure, job.id), '23514');
+    await violation(() => runner.manager.delete(Job, job.id), ['23503', '23001']);
+    await violation(() => runner.manager.insert(JobClosure, { jobId: job.id, closedBy: account.id, snapshot }), '23505');
+    const another = await runner.manager.save(Job, { jobCode: randomUUID().toUpperCase(), name: 'Otra obra ficticia D12' });
+    const closure = (value, jobId = another.id, closedBy = account.id, closedAt = '2026-11-29') => runner.query(`
+      INSERT INTO public.job_closures (job_id,closed_by,closed_at,snapshot) VALUES ($1,$2,$3,$4::jsonb)`,
+    [jobId, closedBy, closedAt, JSON.stringify(value)]);
+    for (const value of [null, [], {}, { ...snapshot, schemaVersion: '1' }, { ...snapshot, schemaVersion: 2 },
+      { ...snapshot, realCost: 2 }, { ...snapshot, realCost: 'Infinity' }, { ...snapshot, private: 'secret' },
+      { ...snapshot, materials: { ...snapshot.materials, amount: 1 } },
+      { ...snapshot, budget: { status: 'available', budgetKey: 'B1', versionKey: 'v1', amount: 0 } }]) {
+      await violation(() => closure(value), '23514');
+    }
+    await violation(() => closure(snapshot, 2147483647), '23503');
+    await violation(() => closure(snapshot, another.id, 2147483647), '23503');
+    await violation(() => closure(snapshot, another.id, account.id, 'infinity'), '23514');
+    const closureIndexes = await runner.query("SELECT indexname FROM pg_indexes WHERE tablename='job_closures'");
+    assert.ok(closureIndexes.some(index => index.indexname === 'job_closures_closed_by_idx'));
     await migration.down(runner);
     const [removed] = await runner.query(`SELECT to_regclass('public.labor_rates') AS rates,
+      to_regclass('public.job_closures') AS closures,
       to_regprocedure('public.costing_immutable()') AS immutable`);
-    assert.deepEqual(removed, { rates: null, immutable: null });
+    assert.deepEqual(removed, { rates: null, closures: null, immutable: null });
+    assert.equal((await runner.manager.findOneByOrFail(Job, { id: job.id })).status, 'finalizada', 'schema rollback never reopens jobs');
     await migration.up(runner);
     assert.equal(await runner.manager.count(LaborRate), 0);
+    assert.equal(await runner.manager.count(JobClosure), 0);
   } finally {
     if (runner.isTransactionActive) await runner.rollbackTransaction();
     await runner.release();
