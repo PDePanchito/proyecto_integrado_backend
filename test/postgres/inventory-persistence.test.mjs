@@ -1,3 +1,4 @@
+import { CreateJobCosting1796083200000 } from '../../dist/database/migrations/1796083200000-create-job-costing.js';
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -37,6 +38,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
     // All DDL and fictitious fixtures roll back together, preserving existing data/history.
+    await new CreateJobCosting1796083200000().down(runner);
     await filesMigration.down(runner);
     await inventoryMigration.down(runner);
     await catalogsMigration.down(runner);
@@ -44,6 +46,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     await inventoryMigration.up(runner);
     await filesMigration.up(runner);
     await new FileDeletionReason1795996800000().up(runner);
+    await new CreateJobCosting1796083200000().up(runner);
     const repo = (entity) => runner.manager.getRepository(entity);
     const account = await repo(Account).save({
       username: `inventory-demo-${randomUUID()}`, displayName: 'Inventario Demo', role: 'warehouse',
@@ -514,6 +517,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
 
     await t.test('down removes populated inventory tables and trigger functions; both migrations can run again', async () => {
       await count(); await request(original.id); await flush();
+      await new CreateJobCosting1796083200000().down(runner);
       await filesMigration.down(runner);
       await inventoryMigration.down(runner);
       await catalogsMigration.down(runner);
@@ -527,6 +531,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       assert.deepEqual(functions, []);
       await catalogsMigration.up(runner); await inventoryMigration.up(runner); await filesMigration.up(runner);
       await new FileDeletionReason1795996800000().up(runner);
+      await new CreateJobCosting1796083200000().up(runner);
       for (const entity of inventoryEntities) assert.equal(await repo(entity).count(), 0);
     });
   } finally {

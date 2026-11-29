@@ -1,3 +1,4 @@
+import { CostingModule, type CostingProviders } from './costing/costing.module';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AuditModule } from './audit/audit.module';
 import { AuditOutboxWorker } from './audit/audit-outbox.worker';
@@ -27,7 +28,7 @@ import { InventoryService } from './inventory/inventory.service';
     useFactory: (database: DatabaseService, audit: AuditService) => new AuditOutboxWorker(database, audit),
   }] })
 export class AppModule {
-  static register(files: FilesProviders = {}): DynamicModule {
-    return { module: AppModule, imports: [FilesModule.register(files)] };
+  static register(files: FilesProviders = {}, costing: CostingProviders = {}): DynamicModule {
+    return { module: AppModule, imports: [FilesModule.register(files), CostingModule.register(costing)] };
   }
 }

@@ -70,6 +70,12 @@ const fileContext = z.strictObject({ jobId: recordId.nullable(), sheetId: record
 const fileSlot = z.enum(['before', 'during', 'after', 'signature', 'document']);
 
 export const auditEventSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    eventId: auditEventId, occurredAt: z.date(),
+    actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+    module: z.literal('costing'), action: z.literal('labor_rate.create'), entity: z.literal('labor_rate'),
+    recordId, outcome: z.literal('success'), details: z.strictObject({}),
+  }),
   fileEvent.extend({
     action: z.literal('file.upload'), details: fileContext.extend({
       kind: z.enum(['photo', 'signature', 'document']), slot: fileSlot,
