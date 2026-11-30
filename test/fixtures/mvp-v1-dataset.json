@@ -1,0 +1,190 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "issue": "MVP-V1 #19",
+    "status": "Propuesta. El formato de carga queda pendiente de la revisión de Francisco.",
+    "currency": "CLP",
+    "amounts": "Montos netos, sin IVA.",
+    "timeZone": "America/Santiago",
+    "credentials": "No contiene contraseñas. Quien cargue los datos define localmente una frase de 15 caracteres o más y la guarda solo como hash Argon2id.",
+    "fictitious": "Personas, empresas, RUT, cuentas bancarias, teléfonos y correos son inventados. Los RUT repiten un dígito y solo sirven para pasar la validación del dígito verificador."
+  },
+  "accounts": [
+    { "username": "gerencia.demo", "displayName": "Gerente Demo", "role": "management", "isActive": true, "purpose": "Autoriza reversas, consulta todo y administra accesos." },
+    { "username": "gerencia2.demo", "displayName": "Gerenta Suplente Demo", "role": "management", "isActive": true, "purpose": "Segunda cuenta de Gerencia para probar la regla de la última cuenta activa." },
+    { "username": "finanzas.demo", "displayName": "Analista Finanzas Demo", "role": "finance", "isActive": true, "purpose": "Clientes, proveedores, cobros y pagos." },
+    { "username": "bodega.demo", "displayName": "Encargado Bodega Demo", "role": "warehouse", "isActive": true, "purpose": "Ingresos, salidas, devoluciones, mermas y solicitudes de reversa." },
+    { "username": "supervisor.demo", "displayName": "Supervisora Demo Uno", "role": "supervisor", "isActive": true, "purpose": "Supervisa OBR-001 y OBR-003." },
+    { "username": "supervisor2.demo", "displayName": "Supervisor Demo Dos", "role": "supervisor", "isActive": true, "purpose": "Supervisa solo OBR-002." },
+    { "username": "tecnico.demo", "displayName": "Técnica de prueba", "role": "technician", "isActive": true, "purpose": "Asignada a OBR-001 y OBR-003." },
+    { "username": "tecnico2.demo", "displayName": "Técnico Demo Dos", "role": "technician", "isActive": true, "purpose": "Asignado solo a OBR-002. Sirve para probar el acceso ajeno." },
+    { "username": "consulta.demo", "displayName": "Consulta Demo", "role": "reader", "isActive": true, "purpose": "Solo lectura. También se usa para el bloqueo por intentos fallidos." },
+    { "username": "consulta2.demo", "displayName": "Consulta Demo Desactivable", "role": "reader", "isActive": true, "purpose": "Se desactiva durante la prueba de corte de sesión." },
+    { "username": "tecnico.inactivo.demo", "displayName": "Técnico Inactivo Demo", "role": "technician", "isActive": false, "purpose": "Cuenta ya desactivada. No debe iniciar sesión." }
+  ],
+  "warehouses": [
+    { "ref": "BOD-01", "name": "Bodega Central Demo Chillán" }
+  ],
+  "parties": [
+    { "ref": "TER-01", "rut": "77.777.777-7", "legalName": "Agrícola Los Aromos Demo SpA", "businessLine": "Agroindustria (ficticio)" },
+    { "ref": "TER-02", "rut": "88.888.888-8", "legalName": "Frutícola Valle Itata Demo Ltda.", "businessLine": "Exportación de fruta (ficticio)" },
+    { "ref": "TER-03", "rut": "66.666.666-6", "legalName": "Refrigeración Sur Demo SpA", "businessLine": "Venta de insumos de frío (ficticio)" },
+    { "ref": "TER-04", "rut": "55.555.555-5", "legalName": "Cobres y Aislantes Demo Ltda.", "businessLine": "Venta de cañerías y aislantes (ficticio)" },
+    { "ref": "TER-05", "rut": "99.999.999-9", "legalName": "Servicios Térmicos Demo SpA", "businessLine": "Servicios de climatización (ficticio)" }
+  ],
+  "clients": [
+    { "ref": "CLI-01", "partyRef": "TER-01", "paymentTerms": "30 días" },
+    { "ref": "CLI-02", "partyRef": "TER-02", "paymentTerms": "45 días" },
+    { "ref": "CLI-03", "partyRef": "TER-05", "paymentTerms": "Contado" }
+  ],
+  "suppliers": [
+    {
+      "ref": "PRV-01", "partyRef": "TER-03", "paymentDays": 30,
+      "contact": { "name": "Contacto Compras Demo", "email": "compras@refrigeracion-sur.example", "phone": "+56 9 0000 0001" },
+      "bankAccount": { "bank": "Banco Demo", "accountType": "corriente", "accountNumber": "DEMO-0000-0001" }
+    },
+    {
+      "ref": "PRV-02", "partyRef": "TER-04", "paymentDays": 30,
+      "contact": { "name": "Contacto Ventas Demo", "email": "ventas@cobres-aislantes.example", "phone": "+56 9 0000 0002" },
+      "bankAccount": { "bank": "Banco Demo", "accountType": "vista", "accountNumber": "DEMO-0000-0002" }
+    },
+    {
+      "ref": "PRV-03", "partyRef": "TER-05", "paymentDays": 15,
+      "contact": { "name": "Contacto Servicios Demo", "email": "contacto@servicios-termicos.example", "phone": "+56 9 0000 0003" },
+      "bankAccount": { "bank": "Banco Demo", "accountType": "corriente", "accountNumber": "DEMO-0000-0003" }
+    }
+  ],
+  "items": [
+    { "code": "ART-001", "name": "Gas refrigerante R-410A, cilindro 11,3 kg", "unit": "UN", "minimumStock": 10, "criticalStock": 5, "unitCost": 85000 },
+    { "code": "ART-002", "name": "Filtro secador 3/8 pulgada", "unit": "UN", "minimumStock": 5, "criticalStock": 2, "unitCost": 6500 },
+    { "code": "ART-003", "name": "Cañería de cobre 1/4 pulgada", "unit": "M", "minimumStock": 10, "criticalStock": 5, "unitCost": 1600 }
+  ],
+  "jobs": [
+    {
+      "code": "OBR-001", "clientRef": "CLI-01", "title": "Mantención de cámara de frío N.° 1 (demo)",
+      "address": "Camino Demo km 3, Chillán", "status": "en_proceso",
+      "supervisorUsername": "supervisor.demo", "technicianUsernames": ["tecnico.demo"],
+      "startDate": "2026-11-23", "plannedEndDate": "2026-12-04"
+    },
+    {
+      "code": "OBR-002", "clientRef": "CLI-02", "title": "Instalación de equipo de frío (demo)",
+      "address": "Parcela Demo 12, San Carlos", "status": "en_proceso",
+      "supervisorUsername": "supervisor2.demo", "technicianUsernames": ["tecnico2.demo"],
+      "startDate": "2026-11-24", "plannedEndDate": "2026-12-11"
+    },
+    {
+      "code": "OBR-003", "clientRef": "CLI-01", "title": "Revisión de túnel de frío (demo, finalizada)",
+      "address": "Camino Demo km 3, Chillán", "status": "finalizada",
+      "supervisorUsername": "supervisor.demo", "technicianUsernames": ["tecnico.demo"],
+      "startDate": "2026-11-02", "plannedEndDate": "2026-11-06", "closedOn": "2026-11-09"
+    }
+  ],
+  "purchaseOrders": [
+    {
+      "number": "OC-DEMO-0001", "supplierRef": "PRV-01", "date": "2026-11-20", "createdBy": "finanzas.demo",
+      "lines": [
+        { "itemCode": "ART-001", "quantity": 24, "unitPrice": 85000 },
+        { "itemCode": "ART-002", "quantity": 6, "unitPrice": 6500 }
+      ],
+      "expectedTotal": 2079000
+    }
+  ],
+  "inventoryScenario": [
+    { "step": "M01", "type": "ingreso_compra", "itemCode": "ART-001", "quantity": 24, "supplierRef": "PRV-01", "document": "FAC-DEMO-1001", "purchaseOrder": "OC-DEMO-0001", "actor": "bodega.demo", "expected": { "accepted": true, "stock": 24 } },
+    { "step": "M02", "type": "ingreso_compra", "itemCode": "ART-002", "quantity": 6, "supplierRef": "PRV-01", "document": "FAC-DEMO-1001", "purchaseOrder": "OC-DEMO-0001", "actor": "bodega.demo", "expected": { "accepted": true, "stock": 6 } },
+    { "step": "M03", "type": "ingreso_compra", "itemCode": "ART-003", "quantity": 50, "supplierRef": "PRV-02", "document": "FAC-DEMO-2001", "actor": "bodega.demo", "expected": { "accepted": true, "stock": 50 } },
+    { "step": "M04", "type": "egreso_obra", "itemCode": "ART-001", "quantity": 2, "jobCode": "OBR-001", "actor": "bodega.demo", "expected": { "accepted": true, "stock": 22, "deliveredToJob": 2 } },
+    { "step": "M05", "repeats": "M04", "actor": "bodega.demo", "expected": { "accepted": true, "stock": 22, "deliveredToJob": 2 } },
+    { "step": "M06", "type": "devolucion_obra", "itemCode": "ART-001", "quantity": 1, "jobCode": "OBR-001", "actor": "bodega.demo", "expected": { "accepted": true, "stock": 23, "deliveredToJob": 1 } },
+    { "step": "M07", "type": "devolucion_obra", "itemCode": "ART-001", "quantity": 2, "jobCode": "OBR-001", "actor": "bodega.demo", "expected": { "accepted": false, "rejectedBecause": "La devolución supera el saldo entregado a la obra.", "stock": 23, "deliveredToJob": 1 } },
+    { "step": "M08", "type": "egreso_obra", "itemCode": "ART-001", "quantity": 30, "jobCode": "OBR-001", "actor": "bodega.demo", "expected": { "accepted": false, "rejectedBecause": "La salida supera el stock disponible.", "stock": 23, "deliveredToJob": 1 } },
+    { "step": "M09", "type": "devolucion_obra", "itemCode": "ART-001", "quantity": 1, "jobCode": "OBR-002", "actor": "bodega.demo", "expected": { "accepted": false, "rejectedBecause": "La obra no tiene entregas de este artículo.", "stock": 23, "deliveredToJob": 0 } },
+    { "step": "M10", "type": "egreso_obra", "itemCode": "ART-001", "quantity": 1, "jobCode": "OBR-003", "actor": "bodega.demo", "expected": { "accepted": false, "rejectedBecause": "La obra está finalizada.", "stock": 23, "deliveredToJob": 0 } },
+    { "step": "M11", "type": "egreso_obra", "itemCode": "ART-001", "quantity": 0, "jobCode": "OBR-001", "actor": "bodega.demo", "expected": { "accepted": false, "rejectedBecause": "La cantidad debe ser mayor que cero.", "stock": 23, "deliveredToJob": 1 } },
+    { "step": "M12", "type": "merma", "itemCode": "ART-003", "quantity": 2, "reason": "Tramo aplastado durante el traslado (demo).", "actor": "bodega.demo", "expected": { "accepted": true, "stock": 48 } },
+    { "step": "M13", "type": "merma", "itemCode": "ART-003", "quantity": 1, "actor": "bodega.demo", "expected": { "accepted": false, "rejectedBecause": "La merma requiere motivo.", "stock": 48 } },
+    { "step": "M14", "type": "egreso_obra", "itemCode": "ART-002", "quantity": 2, "jobCode": "OBR-001", "actor": "bodega.demo", "expected": { "accepted": true, "stock": 4, "deliveredToJob": 2, "stockLevel": "bajo" } },
+    { "step": "M15", "type": "egreso_obra", "itemCode": "ART-002", "quantity": 3, "jobCode": "OBR-001", "actor": "bodega.demo", "expected": { "accepted": true, "stock": 1, "deliveredToJob": 5, "stockLevel": "crítico" } }
+  ],
+  "expectedFinalStock": { "ART-001": 23, "ART-002": 1, "ART-003": 48 },
+  "expectedJobMaterialCost": [
+    { "jobCode": "OBR-001", "netMaterialCost": 117500, "note": "Cada artículo tiene un solo costo de ingreso, así que el resultado no depende del método de costeo que se acuerde en D4/D12." }
+  ],
+  "serviceSheets": [
+    {
+      "ref": "HS-A", "jobCode": "OBR-001", "technician": "tecnico.demo", "hours": 3, "description": "Limpieza de condensador y revisión de presiones (demo).",
+      "photos": ["antes", "despues"], "clientSignature": { "name": "Firmante Demo", "rut": "11.111.111-1" },
+      "expected": { "submittable": false, "reason": "Tiene dos fotos; se exigen tres." }
+    },
+    {
+      "ref": "HS-B", "jobCode": "OBR-001", "technician": "tecnico.demo", "hours": 3, "description": "Limpieza de condensador y revisión de presiones (demo).",
+      "photos": ["antes", "durante", "despues"], "clientSignature": null,
+      "expected": { "submittable": false, "reason": "Falta la firma del cliente." }
+    },
+    {
+      "ref": "HS-C", "jobCode": "OBR-001", "technician": "tecnico.demo", "hours": 3, "description": "Limpieza de condensador y revisión de presiones (demo).",
+      "photos": ["antes", "durante", "despues"], "clientSignature": { "name": "Firmante Demo", "rut": "11.111.111-1" },
+      "declaredMaterials": [{ "itemCode": "ART-002", "quantity": 2 }],
+      "expected": { "submittable": true, "reason": "Campos completos, tres fotos y firma. Los materiales declarados no descuentan stock." }
+    },
+    {
+      "ref": "HS-D", "jobCode": "OBR-002", "technician": "tecnico.demo", "hours": 1, "description": "Intento en obra no asignada (demo).",
+      "photos": ["antes", "durante", "despues"], "clientSignature": { "name": "Firmante Demo", "rut": "11.111.111-1" },
+      "expected": { "submittable": false, "reason": "La técnica no está asignada a OBR-002." }
+    },
+    {
+      "ref": "HS-E", "jobCode": "OBR-003", "technician": "tecnico.demo", "hours": 1, "description": "Intento en obra finalizada (demo).",
+      "photos": ["antes", "durante", "despues"], "clientSignature": { "name": "Firmante Demo", "rut": "11.111.111-1" },
+      "expected": { "submittable": false, "reason": "OBR-003 está finalizada." }
+    }
+  ],
+  "dueDateWindow": {
+    "from": "2026-11-26", "through": "2026-12-19",
+    "note": "El resultado esperado de vencido vale para ejecuciones entre estas fechas, ambas incluidas. Ningún documento con saldo vence dentro de ellas."
+  },
+  "receivables": [
+    {
+      "ref": "CXC-01", "clientRef": "CLI-01", "jobCode": "OBR-003", "document": "FV-DEMO-0001", "amount": 100000,
+      "issuedOn": "2026-11-10", "dueOn": "2026-11-25",
+      "payments": [{ "ref": "ABO-01", "amount": 30000, "reference": "TRANSF-DEMO-11", "registeredBy": "finanzas.demo" }],
+      "expected": { "balance": 70000, "overdue": true }
+    },
+    {
+      "ref": "CXC-02", "clientRef": "CLI-02", "jobCode": "OBR-002", "document": "FV-DEMO-0002", "amount": 50000,
+      "issuedOn": "2026-11-24", "dueOn": "2027-01-15", "payments": [],
+      "expected": { "balance": 50000, "overdue": false }
+    },
+    {
+      "ref": "CXC-03", "clientRef": "CLI-03", "document": "FV-DEMO-0003", "amount": 40000,
+      "issuedOn": "2026-11-10", "dueOn": "2026-11-20",
+      "payments": [{ "ref": "ABO-02", "amount": 40000, "reference": "TRANSF-DEMO-12", "registeredBy": "finanzas.demo" }],
+      "expected": { "balance": 0, "overdue": false }
+    }
+  ],
+  "payables": [
+    {
+      "ref": "CXP-01", "supplierRef": "PRV-02", "document": "FAC-DEMO-2001", "amount": 80000, "dueOn": "2026-12-20",
+      "payments": [{ "ref": "PAG-01", "amount": 20000, "reference": "TRANSF-DEMO-21", "registeredBy": "finanzas.demo" }],
+      "expected": { "balance": 60000, "overdue": false }
+    },
+    {
+      "ref": "CXP-02", "supplierRef": "PRV-01", "document": "FAC-DEMO-1001", "purchaseOrder": "OC-DEMO-0001", "amount": 2079000, "dueOn": "2026-12-20",
+      "payments": [],
+      "expected": { "balance": 2079000, "overdue": false }
+    }
+  ],
+  "invalidInputs": {
+    "unknownUsername": "noexiste.demo",
+    "unknownItemCode": "ART-999",
+    "unknownSupplierDocument": "FAC-DEMO-9999",
+    "invalidRut": "77.777.777-8",
+    "equivalentRutOfTER01": "77777777-7",
+    "duplicateItemCode": "ART-001",
+    "invalidQuantities": [0, -1],
+    "invalidAmounts": [0, -5000],
+    "invalidThresholds": [
+      { "minimumStock": 5, "criticalStock": 8 },
+      { "minimumStock": -1, "criticalStock": 0 }
+    ]
+  }
+}
