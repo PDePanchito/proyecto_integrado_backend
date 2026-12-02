@@ -1,5 +1,8 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
+import { LaborRate } from '../costing/labor-rate.entity';
+import { JobClosure } from '../costing/job-closure.entity';
+import { CreateJobCosting1796083200000 } from './migrations/1796083200000-create-job-costing';
 import { Account } from '../auth/account.entity';
 import { AuthSession } from '../auth/session.entity';
 import { File } from '../files/file.entity';
@@ -38,7 +41,7 @@ export function createPostgresDataSource(url: string): DataSource {
     url,
     schema: 'public',
     entities: [
-      Warehouse, Account, AuthSession, Party, Client, Item, Job, Supplier,
+      JobClosure, LaborRate, Warehouse, Account, AuthSession, Party, Client, Item, Job, Supplier,
       InventoryBalance, InventoryJobBalance, InventoryCount, InventoryMovement,
       InventoryMovementLine, InventoryReversalRequest, InventoryIdempotency, InventoryEvidenceLink, File, FileUploadReceipt,
     ],
@@ -46,7 +49,7 @@ export function createPostgresDataSource(url: string): DataSource {
       CreateWarehouses1794614400000, CreateAccountsAndSessions1794787200000,
       AuthTransitions1794873600000, AccountDeactivationEvents1794960000000,
       CreatePartiesAndClients1795651200000,
-      CreateInventoryCatalogs1795737600000, CreateInventory1795824000000, CreateFiles1795910400000, FileDeletionReason1795996800000,
+      CreateInventoryCatalogs1795737600000, CreateInventory1795824000000, CreateFiles1795910400000, FileDeletionReason1795996800000, CreateJobCosting1796083200000,
     ],
     synchronize: false,
     migrationsRun: false,
