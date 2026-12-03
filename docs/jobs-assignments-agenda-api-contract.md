@@ -1,10 +1,10 @@
 # Jobs, assignments and agenda API contract (MVP-D3)
 
-Status: Proposed (draft for review by Francisco and Kesia)
+Status: Approved by Francisco (3 Dec 2026). Open for Kesia's review. Implementation follows these defaults.
 
 Reference for HU-13, HU-14, [frontend #20](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/20)
 and B3 record scope. Francisco owns backend implementation; Kesia owns frontend integration.
-This document proposes D3 behavior; it does not claim that these endpoints already exist.
+This document defines D3 behavior; it does not claim that these endpoints already exist.
 
 Follow the [clients contract](clients-api-contract.md), [inventory contract](inventory-api-contract.md),
 [files contract](files-api-contract.md), [session contract](login-session-contract.md) and
@@ -225,8 +225,8 @@ Well-formed filters with no matches return an empty collection, not 404.
 
 Date filters select inclusive interval overlap, not merely jobs starting inside the window.
 Either bound may be omitted; if both exist, `to >= from`.
-Legacy jobs without a complete date interval are excluded when either date bound is supplied.
-The fixed order is `start_date ASC NULLS LAST, id ASC`; no custom sort parameter exists.
+Every job has a complete date interval.
+The fixed order is `start_date ASC, id ASC`; no custom sort parameter exists.
 
 All D3 collections default to `limit=20`, `offset=0`; limit is 1–100, offset is 0–2147483647.
 Query integers are single digit-only strings; repeated, nested, signed or fractional values fail validation.
@@ -421,7 +421,6 @@ For example, sending `{"version":1,"status":"finalizada"}` as a management PATCH
 | 409 `JOB_CLOSED` | D3 mutation on closed job | “La obra está finalizada y no permite cambios.” |
 | 409 `VERSION_CONFLICT` | Stale D3 version | “Esta obra cambió mientras la editabas. Actualiza los datos y revisa los cambios.” |
 | 409 `JOB_CLIENT_LOCKED` | Client change after operational references | “No puedes cambiar el cliente porque la obra tiene registros asociados.” |
-| 409 `JOB_INCOMPLETE` | Legacy stub requires controlled backfill | “Esta obra tiene datos pendientes de migración. Contacta a la persona administradora.” |
 | 409 `IDEMPOTENCY_KEY_REUSED` | Successful create key reused with different request | “La solicitud ya se utilizó con otros datos. Actualiza antes de volver a guardar.” |
 | 413 `PAYLOAD_TOO_LARGE` | Parser limit exceeded | “La solicitud supera el tamaño permitido.” |
 | 415 `UNSUPPORTED_MEDIA_TYPE` | Unsupported media type/encoding | “Envía la solicitud en formato JSON con una codificación admitida.” |
@@ -451,7 +450,7 @@ Map only the known job-code unique constraint to `JOB_CODE_TAKEN`; unrelated SQL
 Each effective write uses one PostgreSQL transaction for job data, assignments, version, audit and create receipt.
 Use `READ COMMITTED` for mutations and one consistent snapshot for multi-query reads.
 Updates and assignment replacement lock the existing `jobs` row `FOR UPDATE`.
-After waiting, check authorization, existence, closed status, legacy eligibility, version and business references.
+After waiting, check authorization, existence, closed status, version and business references.
 
 Lock actor and requested assignment accounts in ascending ID order before business locks;
 use locks that prevent activation/role updates through commit, then lock/revalidate the session.
@@ -488,32 +487,27 @@ PATCH/PUT use `version`, with no replay receipt or required idempotency header.
 After an uncertain update, GET detail and compare before proposing another save.
 After an uncertain create, reuse the same key and original payload; never generate a fresh key automatically.
 
-## Proposed persistence and migration
+## Persistence and migration
 
 Extend the existing `public.jobs`; preserve IDs, unique `job_code`, its regex and both existing statuses.
 Use a new migration after existing inventory/files/costing migrations, not edits to deployed migrations.
-The following DDL outlines columns and indexes; trigger requirements below are part of the proposal.
+Production currently has zero jobs. All rows must satisfy the D3 requirements; no separate eligibility flag is used.
+The following DDL outlines columns and indexes; trigger requirements below are part of this contract.
 
 ```sql
 ALTER TABLE public.jobs
-  ADD COLUMN client_id integer REFERENCES public.clients(id) ON DELETE RESTRICT,
+  ADD COLUMN client_id integer NOT NULL REFERENCES public.clients(id) ON DELETE RESTRICT,
   ADD COLUMN description text CHECK (description IS NULL OR char_length(btrim(description)) BETWEEN 1 AND 500),
-  ADD COLUMN location text CHECK (location IS NULL OR char_length(btrim(location)) BETWEEN 1 AND 500),
-  ADD COLUMN start_date date,
-  ADD COLUMN end_date date,
+  ADD COLUMN location text NOT NULL CHECK (char_length(btrim(location)) BETWEEN 1 AND 500),
+  ADD COLUMN start_date date NOT NULL,
+  ADD COLUMN end_date date NOT NULL,
   ADD COLUMN version integer NOT NULL DEFAULT 1 CHECK (version > 0),
-  ADD COLUMN created_at timestamptz,
-  ADD COLUMN updated_at timestamptz,
-  ADD COLUMN d3_managed boolean NOT NULL DEFAULT false,
+  ADD COLUMN created_at timestamptz NOT NULL,
+  ADD COLUMN updated_at timestamptz NOT NULL,
   ADD CONSTRAINT jobs_dates_check CHECK (
-    (start_date IS NULL OR start_date BETWEEN DATE '0001-01-01' AND DATE '9999-12-31')
-    AND (end_date IS NULL OR end_date BETWEEN DATE '0001-01-01' AND DATE '9999-12-31')
-    AND (start_date IS NULL OR end_date IS NULL OR end_date >= start_date)
-  ),
-  ADD CONSTRAINT jobs_d3_required_check CHECK (
-    NOT d3_managed OR (client_id IS NOT NULL AND location IS NOT NULL
-      AND start_date IS NOT NULL AND end_date IS NOT NULL
-      AND created_at IS NOT NULL AND updated_at IS NOT NULL)
+    start_date BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'
+    AND end_date BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'
+    AND end_date >= start_date
   );
 CREATE INDEX jobs_client_id_idx ON public.jobs(client_id);
 CREATE INDEX jobs_start_id_idx ON public.jobs(start_date, id);
@@ -546,8 +540,8 @@ CREATE INDEX job_assignments_history_idx ON public.job_assignments(job_id, assig
 ```
 
 The unique supervisor index enforces **at most one**, not exactly one.
-Add deferred constraint triggers on job creation/promotion and assignment changes requiring exactly one
-current supervisor for every `d3_managed` job at commit. Replacement may temporarily have none inside its transaction.
+Add deferred constraint triggers on job creation and assignment changes requiring exactly one
+current supervisor for every job at commit. Replacement may temporarily have none inside its transaction.
 Account deactivation does not violate this invariant: “current assignment” and “active account” are distinct.
 
 Protect assignment history with a trigger forbidding DELETE and changes to original identity/assignment fields.
@@ -556,17 +550,17 @@ This logical unassignment model preserves membership periods without copying nam
 A cross-table CHECK cannot enforce account activation/role; validate under account locks in the mutation service.
 D3 does not expose assignment history over HTTP in MVP. A later paginated history route must be management-only.
 
-Legacy rows keep nullable client, location, dates and timestamps, `version=1`, and `d3_managed=false`.
-Do not fabricate unknown clients, supervisors or creation timestamps. Operational detail uses `client:null`,
-`supervisor:null`, `technicians:[]` and null legacy fields where data is absent.
-Global readers can see these rows; scoped users require actual assignments. Date-filtered agenda excludes undated rows.
-Open legacy rows reject D3 writes with `JOB_INCOMPLETE`; closed rows return `JOB_CLOSED` first.
-Known records may be backfilled in a controlled migration/fixture transaction with complete validated data and assignments.
-New D3 creates explicitly set `d3_managed=true` and server timestamps. The internal flag is never an API field.
+Every job requires `client_id`, `location`, `start_date`, `end_date`, `created_at` and `updated_at` as NOT NULL;
+`description` may remain nullable, and `version` is NOT NULL with default 1.
+New D3 creates set server timestamps and persist the client reference and complete initial assignment set atomically.
+The API exposes only complete D3 jobs, including historical test fixtures.
 
-The migration adds no `budget_id`, fake budget table or production demo rows.
-Existing inventory lookups and D12 closure remain valid for legacy jobs; closure does not fabricate missing D3 data.
-Rollback must preserve the original jobs table and existing foreign keys; test on a disposable database.
+Disposable test databases that still contain inventory-era job stubs with only `id`, `job_code`, `name` and `status`
+must be emptied or rebuilt before applying this migration, including dependent test data as needed.
+
+The migration adds no `budget_id`, fake budget table or demo jobs.
+The down migration must restore the previous jobs shape while preserving the jobs table and existing foreign keys,
+avoiding `CASCADE` onto inventory foreign keys where possible. Test both directions on a disposable database.
 
 ## Audit events and delivery
 
@@ -661,7 +655,8 @@ Default D6 providers currently make successful closure impossible. Do not weaken
 The API generates `closedAt`; V1's `closedOn=2026-11-09` cannot be submitted as a backdated close.
 
 For isolated scope/closed-job tests before D6, a test-only seed may install OBR-003 as historical closed data,
-with validated client/assignments and no fabricated D12 closure snapshot. Label that path as fixture setup.
+as a complete, valid D3 job with all required fields and validated client/assignments, without a fabricated D12
+closure snapshot. Label that path as fixture setup.
 It must refuse production, preserve generated-ID mappings and reset/reconcile deterministically without duplicates.
 Historical closed rows may legitimately have no `job_closures` record, as D12 already documents.
 
@@ -687,25 +682,25 @@ Historical closed rows may legitimately have no `job_closures` record, as D12 al
 | Client history/races | First operational reference prevents client change; client deletion/reference creation handles both race orders. |
 | Account race | Deactivation versus create/PUT follows transactional eligibility rules and preserves assignment history. |
 | Retry and audit | Same create key replays once; changed payload conflicts; outbox failure rolls back; Mongo outage preserves success. |
-| Migration | Fresh schema and populated legacy stub both migrate; existing inventory/files/D12 tests retain their behavior. |
+| Migration | Migrate a fresh schema/empty jobs table; empty or rebuild disposable databases containing inventory-era job stubs first. Verify required fields, exactly one current supervisor at commit and down restoration without cascading onto inventory FKs where possible; existing inventory/files/D12 tests retain their behavior. |
 | Routing/privacy | Static account lookup resolves correctly; D12 routes retain permissions; errors/audit expose no submitted personal data. |
 
 Record commit, environment, actual result and sanitized evidence during V2.
 These are proposed tests, not executed results; D6-dependent cases remain blocked until that integration exists.
 
-## Decisiones abiertas
+## Decisiones acordadas (3-dic-2026)
 
-The recommendations below are the coherent defaults used throughout this draft, pending Francisco and Kesia's review.
+Francisco approved all nine decisions below on 3 Dec 2026. Implementation follows these defaults.
 Changing one requires updating schemas, examples, permissions and acceptance tests together.
 
-| Decision | Options | Recommendation for Francisco |
+| Decision | Status | Approved choice |
 | --- | --- | --- |
-| Supervisor at creation | Optional draft ownership or mandatory supervisor | Require one supervisor; introduces no additional draft lifecycle and satisfies operational accountability. |
-| Finance/reader scope | No job access, basic global register or full operational detail | Basic global register without assignments or agenda; warehouse retains inventory lookup only. |
-| Client reassignment | Always immutable, unrestricted or restricted before operational references | Allow before references; freeze after inventory/files and future D6/D8/D10 associations. |
-| Assignment history | Hard replacement, event reconstruction or logical unassignment | Logical unassignment with immutable original fields; defer a management-only history endpoint. |
-| Assignment size | Unlimited or bounded request set | Maximum 100 technicians per job in MVP; raise explicitly if a real staffing need exceeds it. |
-| Legacy data | Invent defaults, require immediate backfill or preserve incomplete rows | Preserve explicit nulls and block D3 edits until controlled backfill; never fabricate identities or dates. |
-| Budget extension | Premature FK, early budget object or additive D8 association | No D3 FK; `budget:null` now and additive `budgetId` when D8 exists. |
-| Create retries | Code-only duplicate detection or persisted replay receipt | Adopt inventory-style receipts in D3; keep PATCH/PUT optimistic `version` semantics. |
-| V1 closed fixture | Wait for complete D6/D12 flow or isolated historical seed | Use historical test seed for scope tests now; separately test real closure once prerequisites exist. |
+| Supervisor at creation | Approved | Mandatory: exactly one current supervisor for every job. |
+| Finance/reader scope | Approved | Basic global register without assignments or agenda; warehouse retains inventory lookup only. |
+| Client reassignment | Approved | Allow before references; freeze after inventory/files and future D6/D8/D10 associations. |
+| Assignment history | Approved | Logical unassignment with immutable original fields; defer a management-only history endpoint. |
+| Assignment size | Approved | Maximum 100 technicians per job in MVP; raise explicitly if a real staffing need exceeds it. |
+| Legacy data / migration | Approved | Production has zero jobs. Require complete D3 rows with NOT NULL `client_id`, `location`, `start_date`, `end_date`, `created_at`, `updated_at` and `version` (default 1); only `description` may be nullable. Empty or rebuild disposable databases containing inventory-era job stubs before migration; create no demo jobs. Down restores the previous jobs shape, avoiding `CASCADE` onto inventory FKs where possible. |
+| Budget extension | Approved | No D3 FK; `budget:null` now and additive `budgetId` when D8 exists. |
+| Create retries | Approved | Adopt inventory-style receipts on `POST /api/jobs`; keep PATCH/PUT optimistic `version` semantics. |
+| V1 closed fixture | Approved | Use historical test seed for scope tests now; OBR-003 remains a complete D3 job with required fields and assignments, possibly without a D12 closure snapshot. Separately test real closure once D6/D12 prerequisites exist. |
