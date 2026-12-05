@@ -1,6 +1,7 @@
 # Jobs, assignments and agenda API contract (MVP-D3)
 
-Status: Approved by Francisco (3 Dec 2026). Open for Kesia's review. Implementation follows these defaults.
+Status: Approved by Francisco on 3 Dec 2026; revised the same evening after Kesia's review of PR #32.
+Implementation follows these defaults.
 
 Reference for HU-13, HU-14, [frontend #20](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/20)
 and B3 record scope. Francisco owns backend implementation; Kesia owns frontend integration.
@@ -23,11 +24,22 @@ A successful create persists the job, client reference and complete initial assi
 - No D3 POST, PATCH or PUT accepts `status`, including an unchanged value.
 - A closed job rejects D3 data and assignment mutations with 409 `JOB_CLOSED`, including no-ops.
 - Assignments survive reload, job closure and account deactivation; access is evaluated separately.
-- D3 has no delete, reopen, account creation, service-sheet, costing or budget approval operation.
+- D3 has no delete, cancel, reopen, annul, account creation, service-sheet, costing or budget approval operation.
 
 Existing `GET /api/jobs/:id/costs` and `POST /api/jobs/:id/close` remain management-only D12 routes.
 Their inputs, responses, prerequisites and errors are defined exclusively by the D12 contract.
 `GET /api/jobs/:id` coexists with them and does not return their financial data.
+
+Correction in this MVP is limited to mutable PATCH/PUT fields: name, description, location, dates,
+clientId when not locked, and assignments; `jobCode` remains immutable.
+A job created by mistake cannot be deleted or closed if it has no approved signed sheets, labor or materials
+meeting D12's conditions. D12 close stays blocked until D6 integration and still requires those conditions;
+the mistaken job remains `en_proceso`.
+
+Follow-up after this D3 implementation is merged, outside this ticket: a management-only annulment,
+allowed only when the job has no operational references (inventory movements including reversed history,
+files, and later D6 sheets, D8 budget and D10 receivables). It would introduce a new status `anulada`
+and must not reuse `finalizada` or a D12 costing snapshot.
 
 ## Transport and session
 
@@ -67,7 +79,7 @@ Transport middleware may reject a request earlier.
 | --- | --- | --- |
 | `POST /api/jobs` | CreateJob JSON and `Idempotency-Key` | 201 JobDetail; `Location: /api/jobs/:id` |
 | `GET /api/jobs` | Documented list filters, `limit`, `offset` | 200 paginated JobSummary |
-| `GET /api/jobs/assignable-accounts` | Required `role`; optional `limit`, `offset` | 200 paginated AssignableAccount |
+| `GET /api/jobs/assignable-accounts` | Required `role`; optional `q`, `limit`, `offset` | 200 paginated AssignableAccount |
 | `GET /api/jobs/:id` | No query/body | 200 role-specific JobDetail |
 | `PATCH /api/jobs/:id` | `version` and at least one mutable field | 200 JobDetail |
 | `PUT /api/jobs/:id/assignments` | `version`, `supervisorId`, `technicianIds` | 200 JobDetail |
@@ -90,7 +102,8 @@ A role forbidden from the operation receives 403 regardless of ID validity or ex
 
 Missing, invalid, expired or deactivated sessions receive 401 for all protected operations.
 Finance needs job/client identification for future collections; reader gets a general job register.
-Neither receives assignment identities, assignment filters or agenda access.
+The reader's register is an intended read-only navigation entry: list and basic detail, without agenda,
+create or edit. Neither finance nor reader receives assignment identities, assignment filters or agenda access.
 Warehouse continues using the minimal inventory lookup; D3 grants no additional warehouse permissions.
 
 Supervisor scope requires a current `supervisor` assignment matching the actor ID.
@@ -140,6 +153,7 @@ Management, the assigned supervisor and the assigned technician receive this ope
   "startDate": "2026-11-23",
   "endDate": "2026-12-04",
   "status": "en_proceso",
+  "closedAt": null,
   "supervisor": {"id":51,"displayName":"Supervisora Demo Uno","role":"supervisor","isActive":true},
   "technicians": [{"id":61,"displayName":"Técnica de prueba","role":"technician","isActive":true}],
   "budget": null,
@@ -168,6 +182,7 @@ Finance and reader receive this complete basic detail instead:
   "startDate":"2026-11-23",
   "endDate":"2026-12-04",
   "status":"en_proceso",
+  "closedAt":null,
   "budget":null,
   "version":1,
   "createdAt":"2026-11-23T12:00:00.000Z",
@@ -177,14 +192,22 @@ Finance and reader receive this complete basic detail instead:
 
 Assignment keys are omitted for these roles, not sent as null or hidden in the frontend.
 Nullable fields belonging to a projection are always present. IDs and versions are JSON integers.
-Business dates remain `YYYY-MM-DD` strings; timestamps use UTC ISO 8601.
+`startDate`, `endDate`, `from` and `to` are local business calendar dates (`YYYY-MM-DD`) with no timezone.
+The backend does not compute “today”; the frontend computes it in `America/Santiago`.
+Timestamps use UTC ISO 8601.
 `endDate` is the planned finish, not an actual closure timestamp. Dates never automatically close a job.
+`closedAt` is always present in JobDetail for every authorized role: management, finance, reader,
+supervisor and technician. It is a nullable UTC ISO 8601 timestamp read from `job_closures.closed_at`
+when a closure row exists; otherwise it is null, including when a historical job has status `finalizada`.
+An open job has `closedAt:null`. Historical closed jobs retain `closure:null` in D12;
+no historical evidence is fabricated. D3 detail exposes neither `closedBy` nor the closure snapshot.
 `budget:null` means D3 supplies no budget detail; it is not a zero budget or a costing result.
 
 ## Job list and filters
 
 `GET /api/jobs` includes both statuses by default, including closed jobs still in the actor's scope.
-Every role receives the same summary shape, without assignment identities or description:
+Management and supervisor list items include only the supervisor identity shown below; no list item
+includes technicians, description or `closedAt`:
 
 ```json
 {
@@ -197,6 +220,7 @@ Every role receives the same summary shape, without assignment identities or des
     "startDate":"2026-11-23",
     "endDate":"2026-12-04",
     "status":"en_proceso",
+    "supervisor":{"id":51,"displayName":"Supervisora Demo Uno"},
     "budget":null,
     "version":1
   }],
@@ -206,18 +230,20 @@ Every role receives the same summary shape, without assignment identities or des
 }
 ```
 
+Finance, reader and technician receive the same list fields with the `supervisor` key omitted entirely.
+
 | Parameter | Meaning |
 | --- | --- |
 | `status` | Exact `en_proceso` or `finalizada`; omission includes both. |
 | `clientId` | Exact client ID. |
-| `q` | Trimmed, nonblank text, maximum 100 characters; case-insensitive literal substring of code or name. |
+| `q` | Trimmed, nonblank text, maximum 100 characters; case-insensitive literal substring of job code, job name or linked client's `legalName`. |
 | `supervisorId` | Management only; current supervisor assignment to this account ID. |
 | `technicianId` | Management only; current technician assignment to this account ID. |
 | `from` | Include jobs whose `endDate >= from`. |
 | `to` | Include jobs whose `startDate <= to`. |
 | `limit`, `offset` | Shared pagination rules below. |
 
-Filters combine with AND; code/name matching inside `q` uses OR.
+Filters combine with AND; job code/name/client legalName matching inside `q` uses OR.
 Escape SQL wildcard characters in `q`; `%` and `_` are literal search characters.
 Assignment filters inspect retained current assignments, including inactive accounts, for management review.
 Supplying either assignment filter as another role gives 403 before resolving the account.
@@ -226,7 +252,10 @@ Well-formed filters with no matches return an empty collection, not 404.
 Date filters select inclusive interval overlap, not merely jobs starting inside the window.
 Either bound may be omitted; if both exist, `to >= from`.
 Every job has a complete date interval.
-The fixed order is `start_date ASC, id ASC`; no custom sort parameter exists.
+The fixed order is an explicit status bucket (`en_proceso` first, then `finalizada`),
+then `start_date ASC, id ASC`; do not rely on lexicographic status order.
+This places open/overdue jobs before old closed jobs. No custom sort parameter exists in MVP.
+`jobs_status_start_id_idx` still supports the status buckets and date/ID ordering within each bucket.
 
 All D3 collections default to `limit=20`, `offset=0`; limit is 1–100, offset is 0–2147483647.
 Query integers are single digit-only strings; repeated, nested, signed or fractional values fail validation.
@@ -244,7 +273,9 @@ An error is not an empty list; show the error and a retry action without present
 
 `PATCH /api/jobs/:id` accepts only `version`, `name`, `description`, `location`,
 `startDate`, `endDate` and `clientId`. Omitted fields remain unchanged.
-Only `description` accepts null to clear it. Validate the resulting date interval after merging.
+Only `description` may be cleared: null, empty or whitespace-only text stores null after trim.
+Null or blank `name`/`location` gives `VALIDATION_FAILED` / `REQUIRED`, never omission.
+Validate the resulting date interval after merging.
 `jobCode` is immutable. Assignments change only through their dedicated PUT.
 
 ```json
@@ -266,7 +297,7 @@ Only `description` accepts null to clear it. Validate the resulting date interva
   "id":31,"jobCode":"OBR-001","name":"Instalación Demo Los Aromos",
   "description":null,"location":"Camino Demo 125, Chillán",
   "client":{"id":41,"name":"Agrícola Los Aromos Demo SpA"},
-  "startDate":"2026-11-23","endDate":"2026-12-04","status":"en_proceso",
+  "startDate":"2026-11-23","endDate":"2026-12-04","status":"en_proceso","closedAt":null,
   "supervisor":{"id":51,"displayName":"Supervisora Demo Uno","role":"supervisor","isActive":true},
   "technicians":[{"id":61,"displayName":"Técnica de prueba","role":"technician","isActive":true}],
   "budget":null,"version":2,
@@ -282,7 +313,10 @@ This preserves the customer identity of operational evidence; returning all mate
 An unchanged `clientId` is not a reassignment and does not trigger that restriction.
 
 Call `requireActiveClient(manager, clientId)` in the same transaction whenever creating or changing the FK.
-Keep its client lock through commit. Missing or soft-deleted clients give 404 `NOT_FOUND`.
+Keep its client lock through commit. Its clients-module behavior is unchanged: the helper may still throw
+`NOT_FOUND`. On create or PATCH, D3 maps that missing/soft-deleted client to 400 `VALIDATION_FAILED` with
+`details:[{"field":"clientId","code":"OUT_OF_RANGE"}]`; other modules retain their behavior.
+In D3, 404 `NOT_FOUND` is only for malformed, missing or out-of-scope job IDs.
 Clients have no separate `isActive` flag: “active client” means `deleted_at IS NULL`.
 The real FK makes client deletion discover the job and return the existing `CLIENT_IN_USE`.
 
@@ -299,7 +333,7 @@ The real FK makes client deletion discover the job and return the existing `CLIE
   "id":31,"jobCode":"OBR-001","name":"Instalación Demo Los Aromos",
   "description":null,"location":"Camino Demo 125, Chillán",
   "client":{"id":41,"name":"Agrícola Los Aromos Demo SpA"},
-  "startDate":"2026-11-23","endDate":"2026-12-04","status":"en_proceso",
+  "startDate":"2026-11-23","endDate":"2026-12-04","status":"en_proceso","closedAt":null,
   "supervisor":{"id":51,"displayName":"Supervisora Demo Uno","role":"supervisor","isActive":true},
   "technicians":[],"budget":null,"version":3,
   "createdAt":"2026-11-23T12:00:00.000Z","updatedAt":"2026-11-23T12:10:00.000Z"
@@ -318,24 +352,31 @@ Deactivation never deletes assignments or changes the job version, but prevents 
 
 Use the positive integer `version` returned by detail, following clients rather than inventory bigint versions.
 PATCH and PUT share one job version; every effective D3 mutation increments it exactly once.
+Every successful PATCH and PUT, including a normalized no-op, returns the JobDetail body containing
+the current `version`, so two forms on one page can chain updates.
 A valid stale version gives 409 `VERSION_CONFLICT`, including an otherwise valid no-op.
 A normalized no-op with the current version returns unchanged data, timestamps and version, without an event.
 A PATCH containing only `version` is invalid. Refetch and review conflicts; never silently overwrite.
 
 `version` protects D3 metadata and assignments, not the entire joined representation.
-Client/account display changes and D12 closure do not increment it; D12 currently updates only job status.
-D3 checks locked status before version, so closure still prevents every subsequent edit.
-`updatedAt` records the last effective D3 write; obtain actual closure information through D12.
+Client/account display changes and D12 closure do not increment it. D12 close only sets
+`jobs.status='finalizada'` and inserts `job_closures`; it does not increment `jobs.version` or write
+a D3 version bump. A just-closed job is detected on the next D3 write as `JOB_CLOSED`,
+not signaled by a version change. D3 checks locked status before version, including for no-ops.
+`updatedAt` records the last effective D3 write; `closedAt` supplies the actual closure timestamp when available.
 
 ## Agenda and form lookups
 
 `GET /api/agenda` is a lightweight view of current assignments, not a historical calendar or time-slot scheduler.
 Technician and supervisor requests use their own account and assignment role.
 Default `status=en_proceso`; explicit `status=finalizada` allows reviewing closed assigned jobs.
+The list and agenda defaults intentionally differ. Clients should always send `status` explicitly
+and not rely on defaults, so operational, closed and agenda views stay consistent.
 There is no implicit “today” date bound; an overdue open job remains visible.
 
 Accepted parameters are `from`, `to`, `status`, `limit`, `offset`, and management-only `accountId`.
 Date overlap, ordering and pagination match the job list. Unsupported filters fail validation.
+With a single status requested, the status bucket is a no-op: order is `start_date ASC, id ASC`.
 Management without `accountId` sees all matching jobs once; with it, only that account's current assignments.
 The selected account must exist, be active and currently be a supervisor or technician;
 otherwise return `VALIDATION_FAILED` with `query.accountId/OUT_OF_RANGE`.
@@ -359,7 +400,7 @@ For supervisor/technician, any supplied `accountId`, even their own, gives 403 `
 }
 ```
 
-Agenda never includes costs, descriptions, team identities, account details or assignment history.
+Agenda never includes costs, descriptions, `closedAt`, team identities, account details or assignment history.
 Use `id` to open detail. Empty copy: “No tienes obras asignadas para este período.”
 Management global empty copy: “No hay obras para este período.”
 On 404 after opening a stale agenda entry, remove protected detail and offer return to the list.
@@ -375,24 +416,33 @@ On 404 after opening a stale agenda entry, remove protected detail and offer ret
 
 `role` is required and accepts only `supervisor` or `technician`.
 Return only active accounts of that current role, ordered by `display_name ASC, id ASC`.
-Pagination is mandatory behavior even for small datasets; no username or contact search is introduced.
+Optional `q` follows the job-list text rules: trimmed, nonblank, maximum 100 characters,
+case-insensitive literal substring, with SQL wildcards escaped so `%` and `_` are literal.
+Here it matches `displayName` only, never username, email or contact fields.
+Pagination is mandatory behavior even for small datasets.
 Lookup membership is advisory: creation and PUT revalidate accounts transactionally.
 
-The management client selector reuses `GET /api/clients`, paging its existing results and displaying `legalName`.
-It gains no new search parameters or permissions. D3 must not duplicate client creation.
+The management client selector reuses `GET /api/clients`, returning full Client records with the existing
+finance/management permissions. The frontend may display only `id`, `legalName` and `rut` from each record.
+Its optional `q`, defined in the [clients contract](clients-api-contract.md), is trimmed, nonblank,
+maximum 100 characters and a case-insensitive literal substring of `legalName` or `rut`,
+with the same limit/offset pagination. It lands with backend D3 (issue #33); until deployed,
+the live clients API rejects `q` as an unknown query parameter.
+D3 must not add a new lookup endpoint or duplicate client creation.
 An empty account/client selector disables submission with “No hay registros disponibles para seleccionar.”
 
 ## Validation and safe errors
 
-All input objects are strict. Text is trimmed, must not be blank and must not contain control characters.
+All input objects are strict. Text is trimmed; normalized text must not contain control characters.
+Required text must not be blank; only `description` may be cleared to null.
 Server-generated IDs, timestamps, `budget`, `budgetId`, assignment history and lifecycle fields are not writable.
 
 | Field | Rules |
 | --- | --- |
 | `jobCode` | Required on create only; after trim, exact `^[A-Z0-9][A-Z0-9_-]{0,39}$`; no automatic uppercasing. |
-| `name` | Required on create; 1–200 characters. |
-| `description` | Optional/null on create, normalized to null; otherwise 1–500 characters. |
-| `location` | Required text, 1–500 characters; independent of the client's address. |
+| `name` | Required on create; 1–200 characters after trim. Null or blank on create/PATCH gives `REQUIRED`, never omission. |
+| `description` | Omitted on create stores null; omitted on PATCH leaves it unchanged. Null, empty or whitespace-only text stores null on both; otherwise 1–500 characters after trim. |
+| `location` | Required text, 1–500 characters after trim; independent of the client's address. Null or blank on create/PATCH gives `REQUIRED`, never omission. |
 | `clientId`, `supervisorId` | Required positive JSON integers, maximum 2147483647. |
 | `technicianIds` | Optional on create, default `[]`; required on PUT; 0–100 distinct positive JSON integer IDs. |
 | Assignment roles | Supervisor ID must identify a supervisor; technician IDs must identify technicians; no account may occupy both roles. |
@@ -411,12 +461,12 @@ For example, sending `{"version":1,"status":"finalizada"}` as a management PATCH
 
 | HTTP/code | Condition | Suggested Spanish UI message |
 | --- | --- | --- |
-| 400 `VALIDATION_FAILED` | Field/query/header validation | “Revisa los campos indicados antes de guardar.” |
+| 400 `VALIDATION_FAILED` | Field/query/header validation, including missing/soft-deleted `clientId` | “Revisa los campos indicados antes de guardar.” |
 | 400 `BAD_REQUEST` | Malformed JSON | “La solicitud no tiene un formato válido.” |
 | 401 `SESSION_REQUIRED` | Missing/invalid/expired/revoked session or inactive actor | “Tu sesión terminó. Inicia sesión de nuevo para continuar.” |
 | 403 `FORBIDDEN` | Operation/filter forbidden for role | “Tu perfil no tiene permiso para realizar esta acción.” |
 | 403 `REQUEST_ORIGIN_REJECTED` | Origin or marker rejected | “No pudimos verificar el origen de la solicitud. Abre Omega desde su dirección habitual.” |
-| 404 `NOT_FOUND` | Missing/malformed/out-of-scope job or unavailable referenced client | “La obra o el registro seleccionado no está disponible.” |
+| 404 `NOT_FOUND` | Missing/malformed/out-of-scope job ID only | “La obra no está disponible.” |
 | 409 `JOB_CODE_TAKEN` | Existing unique job code | “Este código de obra ya está registrado. Revisa la obra existente.” |
 | 409 `JOB_CLOSED` | D3 mutation on closed job | “La obra está finalizada y no permite cambios.” |
 | 409 `VERSION_CONFLICT` | Stale D3 version | “Esta obra cambió mientras la editabas. Actualiza los datos y revisa los cambios.” |
@@ -434,14 +484,19 @@ Keep form input after ordinary validation/conflict errors, subject to session ex
 
 | Detail code | Fields/examples | Spanish feedback |
 | --- | --- | --- |
-| `REQUIRED` | Missing field/key; blank text; version-only PATCH at `body` | “Completa este campo.” / “Indica al menos un campo para actualizar.” |
-| `INVALID_TYPE` | Null required value, string body ID, repeated query parameter | “Revisa el tipo de dato de este campo.” |
+| `REQUIRED` | Missing field/key; blank required text or null `name`/`location`; version-only PATCH at `body` | “Completa este campo.” / “Indica al menos un campo para actualizar.” |
+| `INVALID_TYPE` | Null required value except `name`/`location`, string body ID, repeated query parameter | “Revisa el tipo de dato de este campo.” |
 | `INVALID_FORMAT` | Code/date/UUID grammar or control characters | “Revisa el formato de este campo.” |
-| `OUT_OF_RANGE` | Length/range; reversed dates; nonexistent, inactive or wrong-role assignee | “Revisa el rango o selecciona una cuenta activa del perfil indicado.” |
+| `OUT_OF_RANGE` | Length/range; reversed dates; missing/soft-deleted `clientId`; nonexistent, inactive, wrong-role or conflicting assignee | “Revisa el rango o selecciona un cliente disponible o una cuenta activa del perfil indicado.” |
 | `DUPLICATE` | Repeated technician ID, at its later array index | “Esta cuenta ya está incluida en la asignación.” |
 | `UNEXPECTED_PARAMETER` | Unknown key, forbidden lifecycle field or GET body | “La solicitud contiene campos no permitidos. Actualiza la página.” |
 
 Use safe paths such as `technicianIds.1`, `endDate`, `query.to`, `query.limit` and `Idempotency-Key`.
+For assignee failures, `details.field` always identifies the failing element: `supervisorId` or
+`technicianIds.N` (0-based index). Nonexistent, inactive or wrong-role accounts give `OUT_OF_RANGE`
+on that path; duplicate technician IDs give `DUPLICATE` at the later index.
+If the same account occupies both roles, return `VALIDATION_FAILED` with one detail entry:
+`technicianIds.N` / `OUT_OF_RANGE`. The supervisor is valid; the extra technician slot is the conflict.
 Unknown keys identify the containing `body` or `query`, never the submitted key/value.
 Map only the known job-code unique constraint to `JOB_CODE_TAKEN`; unrelated SQL failures stay internal.
 
@@ -476,7 +531,7 @@ Store a dedicated D3 receipt keyed by `(actor_id, key)`, independent of session,
 job FK, original status/body/Location. Its namespace is D3; do not reuse inventory's constrained receipt table.
 Persist the receipt in the creation transaction and retain successful receipts without automatic expiry in MVP.
 
-Same actor/key and identical method/path/payload replay the original 201 body and Location.
+Same actor/key and identical method/path/payload replay the original 201 status, body and Location, not 200.
 Canonical hashing ignores object key order but preserves array order, scalar values and omitted-versus-null fields.
 Different input under a successful key gives `IDEMPOTENCY_KEY_REUSED`; failure does not consume the key.
 Replays revalidate session/management permission, do not revalidate old assignment eligibility and write nothing.
@@ -486,6 +541,9 @@ Different keys with the same `jobCode` produce one creation and one `JOB_CODE_TA
 PATCH/PUT use `version`, with no replay receipt or required idempotency header.
 After an uncertain update, GET detail and compare before proposing another save.
 After an uncertain create, reuse the same key and original payload; never generate a fresh key automatically.
+If a page reload loses the key because drafts exist only in memory, a retry with a new key and the same
+`jobCode` intentionally hits the `JOB_CODE_TAKEN` safety net. Look up the existing job with
+`GET /api/jobs?q=<code>`; the client must not keep posting a new create.
 
 ## Persistence and migration
 
@@ -690,7 +748,7 @@ These are proposed tests, not executed results; D6-dependent cases remain blocke
 
 ## Decisiones acordadas (3-dic-2026)
 
-Francisco approved all nine decisions below on 3 Dec 2026. Implementation follows these defaults.
+Francisco approved the nine morning decisions below on 3 Dec 2026. Implementation follows these defaults.
 Changing one requires updating schemas, examples, permissions and acceptance tests together.
 
 | Decision | Status | Approved choice |
@@ -704,3 +762,23 @@ Changing one requires updating schemas, examples, permissions and acceptance tes
 | Budget extension | Approved | No D3 FK; `budget:null` now and additive `budgetId` when D8 exists. |
 | Create retries | Approved | Adopt inventory-style receipts on `POST /api/jobs`; keep PATCH/PUT optimistic `version` semantics. |
 | V1 closed fixture | Approved | Use historical test seed for scope tests now; OBR-003 remains a complete D3 job with required fields and assignments, possibly without a D12 closure snapshot. Separately test real closure once D6/D12 prerequisites exist. |
+
+Francisco also approved these evening decisions after Kesia's review of PR #32 on 3 Dec 2026.
+
+| Decision | Status | Approved choice |
+| --- | --- | --- |
+| Client selector search | Approved | Add `q` to existing `GET /api/clients` for `legalName`/`rut` with D3 (#33); retain full Client records, permissions and pagination. No new lookup or duplicate creation. |
+| Client ID validation | Approved | Missing/soft-deleted client on create/PATCH gives 400 `VALIDATION_FAILED`, `clientId` / `OUT_OF_RANGE`; map the unchanged helper's `NOT_FOUND`. D3 404 is for job IDs only. |
+| Status defaults | Approved | List includes both statuses; agenda defaults to `en_proceso` and accepts `finalizada`. Clients should always send `status` explicitly. |
+| List/agenda order | Approved | Explicit `en_proceso` bucket before `finalizada`, then `start_date ASC, id ASC`; no custom sort. Retain shared pagination and `jobs_status_start_id_idx` support. |
+| Blank text | Approved | Only description clears to null (null/empty/whitespace); omission stores null on create and preserves on PATCH. Null/blank name or location gives `REQUIRED`. |
+| Version and close | Approved | PATCH/PUT always return JobDetail with current version; effective D3 writes increment once, no-ops preserve data/timestamps/version without events. D12 sets status and inserts closure without a D3 version bump; next write detects `JOB_CLOSED`. |
+| Mistaken job / annulment | Approved | No delete/cancel/reopen/annulment in this ticket; mistaken jobs remain open when D12 prerequisites are unmet. Follow-up only after D3 merge, management-only and only without operational references, under the rule in Scope and invariants. |
+| Supervisor on list | Approved | Only management/supervisor summaries include `supervisor:{id,displayName}`; finance/reader/technician omit it. No technicians on list or team identities on agenda. |
+| Assignable account search | Approved | Optional literal, case-insensitive `q` matches displayName only; required role, active accounts and `display_name ASC, id ASC` remain. |
+| Assignee error paths | Approved | Use `supervisorId` or 0-based `technicianIds.N`; invalid eligibility gives `OUT_OF_RANGE`, duplicates use the later index, and cross-role conflict produces one technician-slot `OUT_OF_RANGE`. |
+| Create retry safety | Approved | Identical same-actor/key replay returns original 201/body/Location. Lost key plus duplicate code gives `JOB_CODE_TAKEN`; look up the existing job instead of posting repeatedly. |
+| Reader navigation | Approved | Intended read-only job register entry: list and basic detail, without agenda/create/edit. |
+| Detail closure timestamp | Approved | Always-present nullable `closedAt` for every detail role, from `job_closures.closed_at` or null; no fabricated history, closedBy/snapshot, list or agenda field. |
+| Job search | Approved | Job-list `q` matches code, name OR linked client legalName with escaped wildcards; exact `clientId` remains. |
+| Business dates / today | Approved | startDate/endDate/from/to are local calendar dates without timezone. Backend computes no “today”; frontend uses `America/Santiago`. |
