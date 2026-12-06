@@ -10,11 +10,13 @@ import { AppModule } from './app.module';
 import { ApiErrorFilter } from './http/api-error.filter';
 import { configureClientsHttp } from './clients/clients-http';
 import { configureInventoryHttp } from './inventory/inventory-http';
+import { configureSuppliersHttp } from './suppliers/suppliers-http';
 
 export async function createApp(files: FilesProviders = {}, costing: CostingProviders = {}) {
   const app = await NestFactory.create(AppModule.register(files, costing), { logger: false, abortOnError: false });
   configureAuthHttp(app);
   configureClientsHttp(app);
+  configureSuppliersHttp(app);
   configureInventoryHttp(app);
   configureFilesHttp(app);
   configureCostingHttp(app);

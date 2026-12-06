@@ -9,6 +9,7 @@ import { CostingError, jobCloseConditions } from '../costing/costing.error';
 import { ClientsError } from '../clients/clients.error';
 import { FilesError } from '../files/files.error';
 import { InventoryError } from '../inventory/inventory.error';
+import { SuppliersError } from '../suppliers/suppliers.error';
 import { RequestValidationError } from './request-validation.error';
 
 const codes: Record<number, string> = {
@@ -39,7 +40,7 @@ export class ApiErrorFilter implements ExceptionFilter {
         conditions: jobCloseConditions.filter(condition => error.conditions?.includes(condition)) });
       return;
     }
-    if (error instanceof JobsError || error instanceof CostingError || error instanceof AuthError || error instanceof ClientsError || error instanceof InventoryError || error instanceof FilesError) {
+    if (error instanceof JobsError || error instanceof CostingError || error instanceof AuthError || error instanceof ClientsError || error instanceof SuppliersError || error instanceof InventoryError || error instanceof FilesError) {
       response.status(error.getStatus()).json(auth ? error.getResponse() : { code: error.code });
       return;
     }

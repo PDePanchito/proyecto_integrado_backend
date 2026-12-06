@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { RequestValidationError, type ValidationDetail } from '../http/request-validation.error';
 import { rutSchema, withoutControls } from '../parties/rut-input';
 
-const text = (max: number) => z.string().refine(withoutControls, 'INVALID_FORMAT')
+export const text = (max: number) => z.string().refine(withoutControls, 'INVALID_FORMAT')
   .trim().min(1, 'REQUIRED').max(max, 'OUT_OF_RANGE');
 const email = text(254).pipe(z.email({ error: 'INVALID_FORMAT' }));
 const phone = z.string().refine(withoutControls, 'INVALID_FORMAT')
@@ -10,7 +10,7 @@ const phone = z.string().refine(withoutControls, 'INVALID_FORMAT')
 const address = z.strictObject({
   line: text(250), commune: text(100), region: text(100), postalCode: text(20).nullable().optional(),
 });
-const contact = z.strictObject({
+export const contact = z.strictObject({
   name: text(150), email: email.nullable().optional(), phone: phone.nullable().optional(),
 });
 const representative = z.strictObject({ name: text(150), rut: rutSchema.nullable().optional() });
@@ -18,7 +18,7 @@ const fields = {
   rut: rutSchema, legalName: text(200), businessLine: text(200), address, contact,
   representative: representative.nullable().optional(), paymentTerms: text(500).nullable().optional(),
 };
-const version = z.number().int().min(1, 'OUT_OF_RANGE').max(2147483647, 'OUT_OF_RANGE');
+export const version = z.number().int().min(1, 'OUT_OF_RANGE').max(2147483647, 'OUT_OF_RANGE');
 const create = z.strictObject(fields).superRefine((value, ctx) => {
   if (!value.contact.email && !value.contact.phone) {
     ctx.addIssue({ code: 'custom', path: ['contact'], message: 'REQUIRED' });
@@ -34,7 +34,7 @@ const patch = z.strictObject({
   }
 });
 
-function parse<T>(schema: z.ZodType<T>, input: unknown, root = 'body'): T {
+export function parse<T>(schema: z.ZodType<T>, input: unknown, root = 'body'): T {
   const result = schema.safeParse(input);
   if (result.success) return result.data;
   const details: ValidationDetail[] = result.error.issues.map(issue => {
@@ -58,7 +58,7 @@ export const createClientInput = (input: unknown) => parse(create, input);
 export const patchClientInput = (input: unknown) => parse(patch, input);
 export const deleteClientInput = (input: unknown) => parse(z.strictObject({ version }), input);
 
-const queryInteger = (min: number, max: number) => z.string().regex(/^[0-9]+$/, 'INVALID_FORMAT')
+export const queryInteger = (min: number, max: number) => z.string().regex(/^[0-9]+$/, 'INVALID_FORMAT')
   .pipe(z.string().refine(value => Number(value) >= min && Number(value) <= max, 'OUT_OF_RANGE'))
   .transform(Number);
 export function clientsQueryInput(input: unknown) {

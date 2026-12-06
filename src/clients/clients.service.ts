@@ -153,6 +153,9 @@ export class ClientsService {
           await manager.update(Party, party.id, {
             rut: next.rut, legalName: next.legalName, businessLine: next.businessLine, updatedAt: () => 'clock_timestamp()',
           });
+          // A stale supplier form must not overwrite an identity change made from the client ficha.
+          await manager.query(`UPDATE public.suppliers SET version = version + 1, updated_at = clock_timestamp()
+            WHERE party_id = $1`, [party.id]);
         }
         await manager.update(Client, row.id, { ...fichaFields(next), version: row.version + 1, updatedAt: () => 'clock_timestamp()' });
         const after = clientView(await manager.findOneOrFail(Client, { where: { id }, relations: { party: true } }));
