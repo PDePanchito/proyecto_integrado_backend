@@ -1,3 +1,4 @@
+import { JobsError } from '../jobs/jobs.error';
 import {
   ArgumentsHost, Catch, ExceptionFilter, HttpException,
 } from '@nestjs/common';
@@ -38,7 +39,7 @@ export class ApiErrorFilter implements ExceptionFilter {
         conditions: jobCloseConditions.filter(condition => error.conditions?.includes(condition)) });
       return;
     }
-    if (error instanceof CostingError || error instanceof AuthError || error instanceof ClientsError || error instanceof InventoryError || error instanceof FilesError) {
+    if (error instanceof JobsError || error instanceof CostingError || error instanceof AuthError || error instanceof ClientsError || error instanceof InventoryError || error instanceof FilesError) {
       response.status(error.getStatus()).json(auth ? error.getResponse() : { code: error.code });
       return;
     }

@@ -63,6 +63,7 @@ const queryInteger = (min: number, max: number) => z.string().regex(/^[0-9]+$/, 
   .transform(Number);
 export function clientsQueryInput(input: unknown) {
   return parse(z.strictObject({
+    q: text(100).optional(),
     limit: queryInteger(1, 100).optional().default(20),
     offset: queryInteger(0, 2147483647).optional().default(0),
   }), input, 'query');
