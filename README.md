@@ -46,6 +46,7 @@ never in the repository; the Blueprint requests each value with `sync: false`.
 | `MONGODB_URI` | Atlas connection URI including the database name. |
 | `FRONTEND_ORIGIN` | Exact HTTPS origin of the Cloudflare frontend from MVP-B6b. `POST /api/auth/*` is rejected until it is set. |
 | `SESSION_SIGNING_KEY` | 32 random bytes encoded as 43-character unpadded base64url; use the command below, not Render's generated value. |
+| `SUPPLIER_BANK_DATA_KEY` | Another 32-byte key generated the same way. Encrypts supplier account numbers; losing or changing it makes stored numbers unreadable. |
 
 ```sh
 node -p "require('node:crypto').randomBytes(32).toString('base64url')"
@@ -146,6 +147,22 @@ Mongo append and PostgreSQL acknowledgement replays the event safely through Mon
 Shutdown awaits in-flight delivery before closing connections. If either URI is absent, the worker
 stays idle; health-only startup requires neither database. See the contract for event fields and
 the PII allowlist.
+
+## Suppliers API
+
+The [suppliers API contract](docs/suppliers-api-contract.md) (D1) is the
+reference for frontend #18 and the supplier selector of D9 and D11. Finance manages suppliers;
+management reads the ficha and edits contacts; warehouse reads it. Only finance receives bank
+data, and lists never include it. Suppliers reuse the shared parties of the clients module, so one
+RUT can be client and supplier (V1 CP-17); an identity edit from either ficha advances the version of
+the other. Suppliers are deactivated with `isActive:false`; there is no DELETE.
+
+Apply the D1 migration before using the routes; it refuses to run if `public.suppliers` already
+has rows. Set `SUPPLIER_BANK_DATA_KEY` with the same command as `SESSION_SIGNING_KEY`, using a
+different value. The account number is stored only as AES-256-GCM ciphertext bound to the
+supplier's party. Without a valid key, suppliers without bank data keep working and any operation
+that needs an account number returns 500 without saving. Supplier successes use the clients audit
+outbox; a bank change only sets `bankAccountChanged`, never the bank values.
 
 ## Jobs, assignments and agenda (D3)
 
@@ -254,11 +271,12 @@ repository or documentation. The names are also listed in [.env.example](.env.ex
 | `DATABASE_URL` | Application PostgreSQL connection and CLI migration target. Required for auth/client/inventory operations and outbox storage. |
 | `FRONTEND_ORIGIN` | Exact public HTTP(S) frontend origin, including development port, without path/trailing slash. Required for mutations. |
 | `SESSION_SIGNING_KEY` | 32 random bytes encoded as unpadded base64url, shared by API instances. Required for signed sessions; keep secret. |
+| `SUPPLIER_BANK_DATA_KEY` | 32 random bytes encoded as unpadded base64url, shared by API instances. Required to save or read supplier bank accounts; keep secret. |
 | `MONGODB_URI` | Audit database URI with a database name. Required for audit delivery; paired with `DATABASE_URL` to start the worker. |
 | `TEST_DATABASE_URL` | Disposable local PostgreSQL target for `yarn test:postgres`; never a shared/remote database. |
 | `TEST_MONGODB_URI` | Disposable local MongoDB target for `yarn test:mongo`; database name must end in `_test`. |
 
-Integration tests generate their own signing keys and synthetic credentials in memory. They do
+Integration tests generate their own signing and encryption keys and synthetic credentials in memory. They do
 not require production accounts, keys or a production fixture loader.
 
 ### Disposable local databases
@@ -303,7 +321,7 @@ their outbox rows; the Mongo suite configures its writer from `TEST_MONGODB_URI`
 ```
 
 `yarn test` exercises loopback HTTP, strict audit validation and worker lifecycle without database
-access. `test:postgres` runs serially and includes client/inventory migrations, HTTP permissions
+access. `test:postgres` runs serially and includes client/supplier/inventory migrations, HTTP permissions
 and validation, V1 inventory balances/costs, concurrency, ledger reconciliation, session locks,
 incoming FK discovery and outbox rollback/retry/replay using a stubbed Mongo writer.
 `test:mongo` verifies real storage/reconnection and identical/conflicting retries for warehouse,
