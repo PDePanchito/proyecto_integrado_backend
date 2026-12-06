@@ -19,6 +19,8 @@ services:
         sync: false
       - key: SESSION_SIGNING_KEY
         sync: false
+      - key: SUPPLIER_BANK_DATA_KEY
+        sync: false
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID
