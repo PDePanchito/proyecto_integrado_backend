@@ -12,16 +12,17 @@ import { Account } from '../../dist/auth/account.entity.js';
 import { AuthService } from '../../dist/auth/auth.service.js';
 import { createPostgresDataSource } from '../../dist/database/data-source.js';
 import { Item } from '../../dist/items/item.entity.js';
-import { Job } from '../../dist/jobs/job.entity.js';
 import { Party } from '../../dist/parties/party.entity.js';
 import { Supplier } from '../../dist/suppliers/supplier.entity.js';
 import { Warehouse } from '../../dist/warehouses/warehouse.entity.js';
+import { completeJob, removeJobs } from '../helpers/jobs.mjs';
 
 const origin = 'https://audit.example.test';
 const password = randomBytes(24).toString('base64url');
 const namespace = `audit-history-${randomUUID()}`;
-const people = { management: 'Gerente Prueba', warehouse: 'Encargado Bodega Prueba', finance: 'Finanzas Prueba', technician: 'Técnica Prueba' };
-const accounts = {}, cookies = {}, accountIds = [], eventIds = [], movementIds = [];
+const people = { management: 'Gerente Prueba', warehouse: 'Encargado Bodega Prueba', finance: 'Finanzas Prueba', technician: 'Técnica Prueba',
+  supervisor: 'Supervisor Prueba' };
+const accounts = {}, cookies = {}, accountIds = [], eventIds = [], movementIds = [], jobIds = [];
 let db, app, base, inspect, events, existing, warehouse, supplier, party, item, job;
 const code = () => randomUUID().toUpperCase();
 
@@ -82,7 +83,8 @@ before(async () => {
     legalName: 'Proveedor ficticio ' + namespace, businessLine: 'Materiales demo' });
   supplier = await db.getRepository(Supplier).save({ supplierCode: code(), partyId: party.id });
   item = await db.getRepository(Item).save({ itemCode: code(), name: 'Artículo ficticio', unit: 'UN', currentListPrice: '125.50' });
-  job = await db.getRepository(Job).save({ jobCode: code(), name: 'Obra ficticia', status: 'en_proceso' });
+  job = await completeJob(db.manager, {}, { supervisorId: accounts.supervisor.id, technicianIds: [accounts.technician.id] });
+  jobIds.push(job.id);
 });
 
 after(async () => {
@@ -118,7 +120,7 @@ after(async () => {
         await manager.query('DELETE FROM public.inventory_balances WHERE item_id = $1', [item.id]);
         await manager.delete(Item, item.id);
       }
-      if (job) await manager.delete(Job, job.id);
+      await removeJobs(manager, jobIds);
       if (supplier) await manager.delete(Supplier, supplier.id);
       if (party) await manager.delete(Party, party.id);
       if (warehouse) await manager.delete(Warehouse, warehouse.id);
@@ -243,6 +245,68 @@ test('system and user actors are filtered apart, newest first, with stable pagin
   const missing = await call('GET', '/api/audit/events/' + randomUUID());
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { code: 'NOT_FOUND' });
+});
+
+test('job, costing and file events reach the history with job codes and account names', async () => {
+  const from = new Date();
+  const created = (await success(await call('POST', '/api/jobs', { jobCode: code(), name: 'Obra ficticia HTTP',
+    location: 'Lugar ficticio privado', clientId: job.clientId, startDate: '2026-12-01', endDate: '2026-12-31',
+    supervisorId: accounts.supervisor.id, technicianIds: [accounts.technician.id] }), 201)).value;
+  jobIds.push(created.id);
+  const window = { from: from.toISOString(), to: new Date(Date.now() + 60000).toISOString() };
+  const own = await delivered({ ...window, module: 'jobs', entity: 'job', recordId: created.id }, 1);
+  eventIds.push(...ids(own));
+  const managementActor = { kind: 'user', id: accounts.management.id, displayName: people.management };
+  const team = [{ kind: 'account', id: accounts.supervisor.id, label: people.supervisor },
+    { kind: 'account', id: accounts.technician.id, label: people.technician }];
+  assert.deepEqual(own.value.items.map(({ actor, module, action, entity, outcome, record, related, details }) =>
+    ({ actor, module, action, entity, outcome, record, related, details })), [{
+    actor: managementActor, module: 'jobs', action: 'job.create', entity: 'job', outcome: 'success',
+    record: { kind: 'job', id: created.id, label: created.jobCode },
+    related: [{ kind: 'client', id: job.clientId, label: null }, ...team],
+    details: { clientId: job.clientId, supervisorId: accounts.supervisor.id, technicianIds: [accounts.technician.id] },
+  }]);
+  for (const value of ['Obra ficticia HTTP', 'Lugar ficticio privado', 'Cliente ficticio']) assert.ok(!own.text.includes(value), value);
+
+  // A random past day keeps these injected events apart from every other suite and run.
+  const day = Date.UTC(2001, 0, 1) + randomInt(0, 15 * 365) * 86400000;
+  const at = minutes => new Date(day + minutes * 60000);
+  const past = { from: at(0).toISOString(), to: at(60).toISOString() };
+  const envelope = (minutes, actor, fields) => ({ eventId: randomUUID(), occurredAt: at(minutes), actor, outcome: 'success', ...fields });
+  const user = role => ({ kind: 'user', userId: accounts[role].id });
+  const rateId = randomInt(1000000, 2000000), fileId = rateId + 1;
+  const assign = envelope(1, user('management'), { module: 'jobs', action: 'job.assign', entity: 'job', recordId: job.id,
+    details: { supervisorIdBefore: accounts.supervisor.id, supervisorIdAfter: accounts.supervisor.id, addedTechnicianIds: [],
+      removedTechnicianIds: [accounts.technician.id] } });
+  const close = envelope(2, user('management'), { module: 'costing', action: 'job.close', entity: 'job', recordId: job.id,
+    details: { status: 'finalizada', snapshotVersion: 1 } });
+  const rate = envelope(3, user('management'), { module: 'costing', action: 'labor_rate.create', entity: 'labor_rate',
+    recordId: rateId, details: {} });
+  const upload = envelope(4, user('technician'), { module: 'files', action: 'file.upload', entity: 'file', recordId: fileId,
+    details: { jobId: job.id, sheetId: null, kind: 'signature', slot: 'signature', contentType: 'image/png', byteSize: 2048 } });
+  const expired = envelope(5, { kind: 'system' }, { module: 'files', action: 'file.delete', entity: 'file', recordId: fileId + 1,
+    details: { jobId: null, sheetId: null, reason: 'orphan_expired' } });
+  const injected = [assign, close, rate, upload, expired];
+  eventIds.push(...injected.map(event => event.eventId));
+  for (const event of injected) await app.get(AuditService).append(event);
+
+  for (const [query, wanted] of [
+    [{}, [expired, upload, rate, close, assign]], [{ module: 'jobs' }, [assign]], [{ module: 'costing' }, [rate, close]],
+    [{ module: 'files' }, [expired, upload]], [{ entity: 'job', recordId: job.id }, [close, assign]],
+    [{ entity: 'labor_rate', recordId: rateId }, [rate]], [{ actor: 'system' }, [expired]],
+    [{ actor: accounts.technician.id, action: 'file.upload' }, [upload]],
+  ]) assert.deepEqual(ids(await history({ ...past, ...query })), wanted.map(event => event.eventId), JSON.stringify(query));
+  const { value } = await history(past);
+  const obra = { kind: 'job', id: job.id, label: job.jobCode };
+  assert.deepEqual(value.items.map(({ actor, record, related }) => ({ actor, record, related })), [
+    { actor: { kind: 'system' }, record: { kind: 'file', id: fileId + 1, label: null }, related: [] },
+    { actor: { kind: 'user', id: accounts.technician.id, displayName: people.technician },
+      record: { kind: 'file', id: fileId, label: null }, related: [obra] },
+    { actor: managementActor, record: { kind: 'labor_rate', id: rateId, label: null }, related: [] },
+    { actor: managementActor, record: obra, related: [] },
+    { actor: managementActor, record: obra, related: team },
+  ]);
+  assert.deepEqual(value.items.map(event => event.details), [expired, upload, rate, close, assign].map(event => event.details));
 });
 
 test('audit storage failures answer 503 and unexpected failures stay generic', async t => {

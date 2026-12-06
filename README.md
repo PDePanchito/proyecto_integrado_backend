@@ -248,8 +248,9 @@ remain deployment tasks for Francisco.
 The [MVP-D15 audit history API contract](docs/audit-api-contract.md) covers the read-only
 `/api/audit` routes: event list and detail, filters by date range, actor, module, action, entity,
 record and movement type, pagination, the actor list, Spanish error copy and the events still
-pending. Only Gerencia reads the history; other roles receive 403 and write methods receive 405.
-History reads never extend the idle session.
+pending. It shows the events of the inventory, clients, jobs, costing and files modules. Only
+Gerencia reads the history; other roles receive 403 and write methods receive 405. History reads
+never extend the idle session.
 
 The routes read MongoDB `audit_events` through `MONGODB_URI` and name references from PostgreSQL:
 account display names, warehouse names, movement folios, and job and item codes. Responses are
@@ -259,9 +260,9 @@ committed writes keep their events queued in the outbox. The first read creates 
 
 `yarn test` covers filter validation and view redaction. `yarn test:postgres` includes
 `audit-http.test.mjs`: all roles, invalid sessions, validation before the 503, immutability and
-the actor list. `yarn test:mongo` includes `audit-history.test.mjs`: a D4 output through HTTP and
-the outbox worker into the history, system and user actors, filters, pagination, exclusive end
-dates, indexes and storage failures.
+the actor list. `yarn test:mongo` includes `audit-history.test.mjs`: a D4 output and a D3 job
+creation through HTTP and the outbox worker into the history, job, costing and file events, system
+and user actors, filters, pagination, exclusive end dates, indexes and storage failures.
 
 ### Environment variables
 

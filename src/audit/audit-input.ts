@@ -2,12 +2,16 @@ import { z } from 'zod';
 import { RequestValidationError, type ValidationDetail } from '../http/request-validation.error';
 import type { AuditEvent } from './audit-event';
 
-export const auditModules = ['inventory', 'clients'] as const satisfies readonly AuditEvent['module'][];
-export const auditEntities = ['warehouse', 'movement', 'reversal_request', 'count', 'client'] as const satisfies readonly AuditEvent['entity'][];
+export const auditModules = ['inventory', 'clients', 'jobs', 'costing', 'files'] as const satisfies readonly AuditEvent['module'][];
+export const auditEntities = [
+  'warehouse', 'movement', 'reversal_request', 'count', 'client', 'job', 'labor_rate', 'file',
+] as const satisfies readonly AuditEvent['entity'][];
 export const auditActions = [
   'warehouse.create', 'movement.create', 'reversal.request', 'reversal.authorize', 'reversal.reject',
   'count.create', 'count.authorize', 'count.reject',
   'client.create', 'client.update', 'client.contact.update', 'client.delete',
+  'job.create', 'job.update', 'job.assign', 'job.close', 'labor_rate.create',
+  'file.upload', 'file.attach', 'file.delete',
 ] as const satisfies readonly AuditEvent['action'][];
 type MovementType = Extract<AuditEvent, { action: 'movement.create' }>['details']['type'];
 export const auditMovementTypes = [

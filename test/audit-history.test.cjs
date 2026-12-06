@@ -29,6 +29,10 @@ test('history filters accept only documented, typed query parameters', () => {
   assert.deepEqual(auditEventsQuery({ actor: 'system' }), { limit: 20, offset: 0, actor: 'system' });
   assert.deepEqual(auditEventsQuery({ action: 'movement.create', movementType: 'egreso_obra' }),
     { limit: 20, offset: 0, action: 'movement.create', movementType: 'egreso_obra' });
+  assert.deepEqual(auditEventsQuery({ module: 'costing', entity: 'job', recordId: '5' }),
+    { limit: 20, offset: 0, module: 'costing', entity: 'job', recordId: 5 });
+  assert.deepEqual(auditEventsQuery({ actor: 'system', module: 'files', action: 'file.delete', entity: 'file' }),
+    { limit: 20, offset: 0, actor: 'system', module: 'files', action: 'file.delete', entity: 'file' });
   for (const [query, field, code] of [
     [{ password: 'private' }, 'query', 'UNEXPECTED_PARAMETER'],
     [{ from: '2026-12-01' }, 'query.from', 'INVALID_FORMAT'],
@@ -133,6 +137,63 @@ test('history views name their references and keep private values out', async ()
   queries.length = 0;
   assert.equal((await auditViews(manager, [rejected]))[0].record, null);
   assert.equal(queries.length, 0);
+});
+
+test('job, costing and file events name their job, client and accounts without private values', async () => {
+  const occurredAt = new Date('2026-12-05T13:00:00.000Z');
+  const event = (actor, fields) => ({ eventId: randomUUID(), occurredAt, actor, outcome: 'success', ...fields });
+  const user = userId => ({ kind: 'user', userId });
+  const job = (action, details) => event(user(1), { module: 'jobs', entity: 'job', action, recordId: 5, details });
+  const file = (actor, action, recordId, details) => event(actor, { module: 'files', entity: 'file', action, recordId, details });
+  const events = [
+    job('job.create', { clientId: 41, supervisorId: 7, technicianIds: [8, 9] }),
+    job('job.update', { clientIdBefore: 41, clientIdAfter: 41 }),
+    job('job.assign', { supervisorIdBefore: 7, supervisorIdAfter: 7, addedTechnicianIds: [10], removedTechnicianIds: [8] }),
+    event(user(1), { module: 'costing', entity: 'job', action: 'job.close', recordId: 5, details: { status: 'finalizada', snapshotVersion: 1 } }),
+    event(user(1), { module: 'costing', entity: 'labor_rate', action: 'labor_rate.create', recordId: 4, details: {} }),
+    file(user(8), 'file.upload', 15,
+      { jobId: null, sheetId: null, kind: 'photo', slot: 'before', contentType: 'image/jpeg', byteSize: 524288 }),
+    file(user(8), 'file.attach', 15, { jobId: 5, sheetId: null, slot: 'before' }),
+    file({ kind: 'system' }, 'file.delete', 16, { jobId: null, sheetId: null, reason: 'orphan_expired' }),
+  ];
+  for (const item of events) assert.equal(auditEventSchema.safeParse(item).success, true, item.action);
+
+  const rows = {
+    accounts: [{ id: 1, label: 'Gerente Demo' }, { id: 7, label: 'Supervisor Demo' }, { id: 8, label: 'Técnico Uno' },
+      { id: 9, label: 'Técnica Dos' }, { id: 10, label: 'Técnico Tres' }],
+    jobs: [{ id: 5, label: 'OBR-001' }],
+  };
+  const queries = [];
+  const manager = {
+    async query(sql, params) {
+      queries.push(sql);
+      const table = Object.keys(rows).find(name => sql.includes(`FROM public.${name} WHERE`));
+      assert.ok(table, sql);
+      return rows[table].filter(row => params[0].includes(row.id));
+    },
+  };
+  const views = await auditViews(manager, events);
+  const manager1 = { kind: 'user', id: 1, displayName: 'Gerente Demo' };
+  const obra = { kind: 'job', id: 5, label: 'OBR-001' };
+  const account = (id, label) => ({ kind: 'account', id, label });
+  assert.deepEqual(views.map(({ actor, module, action, entity, record, related }) => ({ actor, module, action, entity, record, related })), [
+    { actor: manager1, module: 'jobs', action: 'job.create', entity: 'job', record: obra, related: [{ kind: 'client', id: 41, label: null },
+      account(7, 'Supervisor Demo'), account(8, 'Técnico Uno'), account(9, 'Técnica Dos')] },
+    { actor: manager1, module: 'jobs', action: 'job.update', entity: 'job', record: obra, related: [{ kind: 'client', id: 41, label: null }] },
+    { actor: manager1, module: 'jobs', action: 'job.assign', entity: 'job', record: obra,
+      related: [account(7, 'Supervisor Demo'), account(10, 'Técnico Tres'), account(8, 'Técnico Uno')] },
+    { actor: manager1, module: 'costing', action: 'job.close', entity: 'job', record: obra, related: [] },
+    { actor: manager1, module: 'costing', action: 'labor_rate.create', entity: 'labor_rate',
+      record: { kind: 'labor_rate', id: 4, label: null }, related: [] },
+    { actor: { kind: 'user', id: 8, displayName: 'Técnico Uno' }, module: 'files', action: 'file.upload', entity: 'file',
+      record: { kind: 'file', id: 15, label: null }, related: [] },
+    { actor: { kind: 'user', id: 8, displayName: 'Técnico Uno' }, module: 'files', action: 'file.attach', entity: 'file',
+      record: { kind: 'file', id: 15, label: null }, related: [obra] },
+    { actor: { kind: 'system' }, module: 'files', action: 'file.delete', entity: 'file',
+      record: { kind: 'file', id: 16, label: null }, related: [] },
+  ]);
+  assert.deepEqual(views.map(view => view.details), events.map(item => item.details));
+  assert.equal(queries.length, 2);
 });
 
 test('history reads require an explicit audit database', async () => {

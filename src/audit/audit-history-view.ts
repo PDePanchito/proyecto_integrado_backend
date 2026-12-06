@@ -1,7 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import type { AuditEvent } from './audit-event';
 
-type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client';
+type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client' | 'account' | 'labor_rate' | 'file';
 type Target = { kind: Kind; id: number };
 export type AuditReference = Target & { label: string | null };
 type Lookup = 'account' | 'warehouse' | 'movement' | 'job' | 'item';
@@ -15,8 +15,12 @@ const lookups: Record<Lookup, string> = {
   item: 'SELECT id, item_code AS label FROM public.items WHERE id = ANY($1::int[])',
 };
 const lookupOf = (kind: Kind): Lookup | null =>
-  (kind === 'warehouse' || kind === 'movement' || kind === 'job' || kind === 'item' ? kind : null);
+  (kind === 'account' || kind === 'warehouse' || kind === 'movement' || kind === 'job' || kind === 'item' ? kind : null);
 const target = (kind: Kind, id: number | null): Target[] => (id === null ? [] : [{ kind, id }]);
+const accounts = (ids: number[]) => ids.map(id => ({ kind: 'account' as const, id }));
+// Before/after IDs are often equal (an edit that keeps the client, a reassignment that keeps the supervisor).
+const distinct = (list: Target[]) => list.filter((entry, index) =>
+  list.findIndex(other => other.kind === entry.kind && other.id === entry.id) === index);
 
 function unhandled(event: never): never {
   throw new Error(`Unhandled audit action ${(event as AuditEvent).action}.`);
@@ -47,6 +51,23 @@ function targets(event: AuditEvent): { record: Target | null; related: Target[] 
     case 'client.contact.update':
     case 'client.delete':
       return { record: { kind: 'client', id: event.recordId }, related: [] };
+    case 'job.create':
+      return { record: { kind: 'job', id: event.recordId }, related: distinct([...target('client', event.details.clientId),
+        ...accounts([event.details.supervisorId, ...event.details.technicianIds])]) };
+    case 'job.update':
+      return { record: { kind: 'job', id: event.recordId },
+        related: distinct([...target('client', event.details.clientIdBefore), ...target('client', event.details.clientIdAfter)]) };
+    case 'job.assign':
+      return { record: { kind: 'job', id: event.recordId }, related: distinct(accounts([event.details.supervisorIdBefore,
+        event.details.supervisorIdAfter, ...event.details.addedTechnicianIds, ...event.details.removedTechnicianIds])) };
+    case 'job.close':
+      return { record: { kind: 'job', id: event.recordId }, related: [] };
+    case 'labor_rate.create':
+      return { record: { kind: 'labor_rate', id: event.recordId }, related: [] };
+    case 'file.upload':
+    case 'file.attach':
+    case 'file.delete':
+      return { record: { kind: 'file', id: event.recordId }, related: target('job', event.details.jobId) };
     default:
       return unhandled(event);
   }
@@ -71,6 +92,14 @@ function details(event: AuditEvent) {
     case 'count.reject':
     case 'client.create':
     case 'client.delete':
+    case 'job.create':
+    case 'job.update':
+    case 'job.assign':
+    case 'job.close':
+    case 'labor_rate.create':
+    case 'file.upload':
+    case 'file.attach':
+    case 'file.delete':
       return event.details;
     default:
       return unhandled(event);
