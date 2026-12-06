@@ -81,3 +81,30 @@ test('stores allowlisted audit events once and reads them back across connection
     await reader.onModuleDestroy();
   }
 });
+
+test('D3 create/update/assignment audit actions round trip with Mongo deduplication and strict privacy', async t => {
+  const uri = process.env.TEST_MONGODB_URI;
+  assert.ok(uri); assert.match(new URL(uri).pathname, /^\/[^/]+_test$/);
+  const inspect = new MongoClient(uri), collection = inspect.db().collection('audit_events');
+  const writer = new AuditService(uri);
+  const base = { occurredAt: new Date(), actor: { kind: 'user', userId: 12 }, module: 'jobs', entity: 'job', recordId: 41, outcome: 'success' };
+  const events = [
+    { ...base, eventId: randomUUID(), action: 'job.create', details: { clientId: 4, supervisorId: 5, technicianIds: [6, 7] } },
+    { ...base, eventId: randomUUID(), action: 'job.update', details: { clientIdBefore: 4, clientIdAfter: 8 } },
+    { ...base, eventId: randomUUID(), action: 'job.assign', details: { supervisorIdBefore: 5, supervisorIdAfter: 9, addedTechnicianIds: [10], removedTechnicianIds: [6, 7] } },
+  ];
+  const invalidId = randomUUID();
+  t.after(async () => { await writer.onModuleDestroy(); await collection.deleteMany({ _id: { $in: [...events.map(e => e.eventId), invalidId] } }); await inspect.close(); });
+  for (const event of events) {
+    await Promise.all(Array.from({ length: 6 }, () => writer.append(event)));
+    await assert.rejects(writer.append({ ...event, actor: { kind: 'user', userId: 99 } }), { code: 'AUDIT_ID_CONFLICT' });
+    await assert.rejects(writer.append({ ...event, eventId: invalidId, details: { ...event.details, description: 'private' } }), { code: 'AUDIT_INVALID_EVENT' });
+  }
+  await writer.onModuleDestroy();
+  const reader = new AuditService(uri);
+  try {
+    for (const event of events) assert.deepEqual(await reader.findById(event.eventId), event);
+    assert.equal(await collection.countDocuments({ _id: { $in: events.map(e => e.eventId) } }), 3);
+    assert.equal(await reader.findById(invalidId), null);
+  } finally { await reader.onModuleDestroy(); }
+});

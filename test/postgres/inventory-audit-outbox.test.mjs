@@ -1,3 +1,4 @@
+import { completeJob, removeJobs } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
@@ -13,7 +14,6 @@ import { Account } from '../../dist/auth/account.entity.js';
 import { AuthService } from '../../dist/auth/auth.service.js';
 import { createPostgresDataSource } from '../../dist/database/data-source.js';
 import { Item } from '../../dist/items/item.entity.js';
-import { Job } from '../../dist/jobs/job.entity.js';
 import { Party } from '../../dist/parties/party.entity.js';
 import { Supplier } from '../../dist/suppliers/supplier.entity.js';
 import { Warehouse } from '../../dist/warehouses/warehouse.entity.js';
@@ -39,7 +39,7 @@ async function item(unit = 'UN', extra = {}) {
   return row;
 }
 async function job(status = 'en_proceso') {
-  const row = await db.getRepository(Job).save({ jobCode: code(), name: 'Obra ficticia', status });
+  const row = await completeJob(db.manager, { jobCode: code(), name: 'Obra ficticia', status });
   jobIds.push(row.id);
   return row;
 }
@@ -145,7 +145,7 @@ after(async () => {
       await manager.query('DELETE FROM public.inventory_job_balances WHERE item_id=ANY($1::int[])', [itemIds]);
       await manager.query('DELETE FROM public.inventory_balances WHERE item_id=ANY($1::int[])', [itemIds]);
       await manager.query('DELETE FROM public.items WHERE id=ANY($1::int[])', [itemIds]);
-      await manager.query('DELETE FROM public.jobs WHERE id=ANY($1::int[])', [jobIds]);
+      await removeJobs(manager, jobIds);
       if (supplier) await manager.delete(Supplier, supplier.id);
       if (party) await manager.delete(Party, party.id);
       if (warehouse) await manager.delete(Warehouse, warehouse.id);

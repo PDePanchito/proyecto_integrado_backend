@@ -69,7 +69,17 @@ const fileEvent = z.strictObject({
 const fileContext = z.strictObject({ jobId: recordId.nullable(), sheetId: recordId.nullable() });
 const fileSlot = z.enum(['before', 'during', 'after', 'signature', 'document']);
 
+const jobEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(), actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+  module: z.literal('jobs'), entity: z.literal('job'), recordId, outcome: z.literal('success'),
+});
+const jobIds = z.array(recordId).max(100).refine(ids => ids.every((id, i) => i === 0 || id > ids[i - 1]));
+
 export const auditEventSchema = z.discriminatedUnion('action', [
+  jobEvent.extend({ action: z.literal('job.create'), details: z.strictObject({ clientId: recordId, supervisorId: recordId, technicianIds: jobIds }) }),
+  jobEvent.extend({ action: z.literal('job.update'), details: z.strictObject({ clientIdBefore: recordId, clientIdAfter: recordId }) }),
+  jobEvent.extend({ action: z.literal('job.assign'), details: z.strictObject({ supervisorIdBefore: recordId,
+    supervisorIdAfter: recordId, addedTechnicianIds: jobIds, removedTechnicianIds: jobIds }) }),
   z.strictObject({
     eventId: auditEventId, occurredAt: z.date(),
     actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),

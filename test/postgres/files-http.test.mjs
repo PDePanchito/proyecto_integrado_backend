@@ -1,3 +1,4 @@
+import { completeJob, removeJobs } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
@@ -43,7 +44,7 @@ async function login(account) {
   return '__Host-omega_session=' + token;
 }
 async function job(status = 'en_proceso', assign = true) {
-  const row = await db.getRepository(Job).save({ jobCode: `OBR-${randomUUID().toUpperCase()}`, name: 'Obra Demo', status });
+  const row = await completeJob(db.manager, { jobCode: `OBR-${randomUUID().toUpperCase()}`, name: 'Obra Demo', status });
   jobIds.push(row.id);
   if (assign) for (const role of ['technician', 'supervisor']) assignments.add(`${accounts[role].id}:${row.id}`);
   return row;
@@ -123,7 +124,7 @@ after(async () => {
       await manager.query('ALTER TABLE public.files DISABLE TRIGGER files_protect_history');
       await manager.query('DELETE FROM public.files WHERE uploaded_by=ANY($1::int[])', [accountIds]);
       await manager.query('ALTER TABLE public.files ENABLE TRIGGER files_protect_history');
-      await manager.query('DELETE FROM public.jobs WHERE id=ANY($1::int[])', [jobIds]);
+      await removeJobs(manager, jobIds);
       await manager.query('ALTER TABLE public.inventory_counts DISABLE TRIGGER inventory_counts_decision_only');
       const [counts] = await manager.query('DELETE FROM public.inventory_counts WHERE recorded_by=ANY($1::int[]) RETURNING warehouse_id,item_id', [accountIds]);
       await manager.query('ALTER TABLE public.inventory_counts ENABLE TRIGGER inventory_counts_decision_only');

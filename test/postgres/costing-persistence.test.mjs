@@ -1,3 +1,4 @@
+import { completeJob } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -16,7 +17,7 @@ test('costing migration has no seed, is append-only, enforces constraints and su
     await db.runMigrations();
     assert.deepEqual(await db.runMigrations(), []);
     const timestamps = db.migrations.map(migration => Number(migration.constructor.name.slice(-13)));
-    assert.equal(Math.max(...timestamps), 1796083200000);
+    assert.equal(Math.max(...timestamps), 1796428800000);
     await runner.startTransaction();
     const migration = new CreateJobCosting1796083200000();
     await migration.down(runner);
@@ -60,7 +61,7 @@ test('costing migration has no seed, is append-only, enforces constraints and su
     await violation(() => insert('1', '2091-01-01', 'Prueba', 2147483647), '23503');
     const indexes = await runner.query("SELECT indexname FROM pg_indexes WHERE tablename='labor_rates'");
     assert.ok(indexes.some(index => index.indexname === 'labor_rates_created_by_idx'));
-    const job = await runner.manager.save(Job, { jobCode: randomUUID().toUpperCase(), name: 'Obra ficticia D12', status: 'finalizada' });
+    const job = await completeJob(runner.manager, { jobCode: randomUUID().toUpperCase(), name: 'Obra ficticia D12', status: 'finalizada' });
     const snapshot = { schemaVersion: 1,
       materials: { amount: '1.00000', movementCount: 1, items: [] },
       labor: { hours: '1.000', amount: '1.00000', contributions: [] },
@@ -72,7 +73,7 @@ test('costing migration has no seed, is append-only, enforces constraints and su
     await violation(() => runner.manager.delete(JobClosure, job.id), '23514');
     await violation(() => runner.manager.delete(Job, job.id), ['23503', '23001']);
     await violation(() => runner.manager.insert(JobClosure, { jobId: job.id, closedBy: account.id, snapshot }), '23505');
-    const another = await runner.manager.save(Job, { jobCode: randomUUID().toUpperCase(), name: 'Otra obra ficticia D12' });
+    const another = await completeJob(runner.manager, { jobCode: randomUUID().toUpperCase(), name: 'Otra obra ficticia D12' });
     const closure = (value, jobId = another.id, closedBy = account.id, closedAt = '2026-11-29') => runner.query(`
       INSERT INTO public.job_closures (job_id,closed_by,closed_at,snapshot) VALUES ($1,$2,$3,$4::jsonb)`,
     [jobId, closedBy, closedAt, JSON.stringify(value)]);

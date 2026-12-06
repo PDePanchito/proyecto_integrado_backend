@@ -1,6 +1,6 @@
 # Omega FYAG backend
 
-A modular NestJS application for Omega with process liveness, stable HTTP errors, PostgreSQL warehouses and sessions, and the MVP-B4 clients and MVP-D4/D5 inventory APIs with transactional audit delivery to MongoDB.
+A modular NestJS application for Omega with process liveness, stable HTTP errors, PostgreSQL warehouses and sessions, and the MVP-B4 clients, MVP-D3 jobs/assignments/agenda and MVP-D4/D5 inventory APIs with transactional audit delivery to MongoDB.
 
 ## Run locally
 
@@ -147,6 +147,44 @@ Shutdown awaits in-flight delivery before closing connections. If either URI is 
 stays idle; health-only startup requires neither database. See the contract for event fields and
 the PII allowlist.
 
+## Jobs, assignments and agenda (D3)
+
+The [D3 contract](docs/jobs-assignments-agenda-api-contract.md) defines the seven jobs/agenda
+routes, role projections and errors. Management creates and edits jobs with exactly one supervisor;
+supervisors/technicians read their current assignments, finance/reader receive basic job detail,
+and warehouse keeps its inventory lookup. `GET /api/agenda` requires `status`; `GET /api/jobs`
+includes both statuses when omitted. Dates are civil `YYYY-MM-DD` strings. Collections order open
+jobs first, then start date and ID. Jobs search code/name/client; clients search legal name/RUT;
+assignable accounts search display name. Search uses literal case-insensitive substrings.
+
+Apply `AddJobsAssignmentsAgenda1796428800000` after `CreateJobCosting1796083200000` with
+`yarn db:migrate`. It extends existing jobs, adds assignment history and create receipts, and
+protects the required supervisor with deferred constraints. It locks and refuses a nonempty legacy
+jobs table; production's zero-row jobs/clients baseline was verified for this phase. No invented
+backfill or seed is supplied. Disposable fixtures must create complete jobs and teams atomically.
+
+Create requires a UUID `Idempotency-Key`; same actor/key/raw payload replays the stored 201 body
+and exact `/api/jobs/<id>` Location, including after later edits/closure. PATCH/PUT share an integer
+version, preserve normalized no-ops and reject closed jobs before version checks. Inventory history
+and all associated files block client reassignment. D12 owns closure, changes neither D3 version
+nor update timestamp, and supplies detail's nullable `closedAt`. D6 prerequisites continue to block
+closure on the deployed default providers. Annulment is outside D3.
+
+Verification is local against real PostgreSQL and MongoDB, followed by production verification
+after merge; this phase has no staging environment. Run `yarn lint`, `yarn build`, `yarn test`,
+`yarn db:migrate`, `yarn test:postgres`, and `yarn test:mongo` with the disposable settings below.
+The D3 suites cover schema rollback, exact Location/replay, role scope, Files' real assignment access,
+search/order/dates, versions, lock races including D12, transactional rollback, and audit retry/restart/
+deduplication. On the supplied local workstation, `/workspace/fyag-d3/run-all.sh` resets the disposable
+PostgreSQL database and runs those checks (the test commands also compile).
+
+Rollback should normally retain the additive D3 schema. `yarn db:revert` removes D3 metadata,
+assignment history and receipts while preserving job IDs/status and consumer FKs; populated rollback
+cannot be automatically reapplied without reconciling jobs. A later build/deploy failure does not undo
+committed migrations. Preserve queued D3 audit events during application rollback until a compatible
+worker resumes. `job.create`, `job.update` and `job.assign` use the shared transactional outbox and
+strict ID-only details; no-op/replay/read/rejected writes emit no success event.
+
 ## Inventory API
 
 The [MVP-D4/D5 inventory API contract](docs/inventory-api-contract.md) covers movements,
@@ -181,8 +219,8 @@ modules. D7 owns alert UI, B5 owns evidence uploads, and D6 service sheets must 
 The [MVP-B5 files contract](docs/files-api-contract.md) covers photo, signature and PDF uploads,
 authenticated content streams, job links, deletion, limits, idempotency and the D3/D6 hooks.
 Only technicians upload and manage their own drafts. Management reads associated files globally;
-technicians and supervisors require job scope. Until D3 supplies assignments, the production
-access provider grants neither role job access. Finance, warehouse and reader receive 404 on
+technicians and supervisors require a current D3 assignment matching their session role. The production
+access provider uses the caller's transaction; unassignment revokes scope immediately, while closure preserves read scope. Finance, warehouse and reader receive 404 on
 every file route. Inventory has a real nullable attachment FK but no evidence HTTP endpoints.
 
 Apply the files migrations. In addition to the existing database/session/origin configuration,
@@ -269,7 +307,7 @@ access. `test:postgres` runs serially and includes client/inventory migrations, 
 and validation, V1 inventory balances/costs, concurrency, ledger reconciliation, session locks,
 incoming FK discovery and outbox rollback/retry/replay using a stubbed Mongo writer.
 `test:mongo` verifies real storage/reconnection and identical/conflicting retries for warehouse,
-client and inventory actions. All fixtures are fictitious. These suites are for disposable
+client, inventory and D3 job actions. All fixtures are fictitious. These suites are for disposable
 databases: they can create/drop tables and leave schema or queued synthetic events behind.
 
 Remove both containers and their data after testing:

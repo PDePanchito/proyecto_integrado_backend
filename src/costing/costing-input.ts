@@ -26,7 +26,10 @@ export function createLaborRateInput(input: unknown) {
     return { field: issue.path.map(String).join('.') || 'body', code };
   }));
 }
-export const laborRatesQueryInput = clientsQueryInput;
+export const laborRatesQueryInput = (input: unknown) => {
+  if (input && typeof input === 'object' && Object.hasOwn(input, 'q')) throw new RequestValidationError([{ field: 'query', code: 'UNEXPECTED_PARAMETER' }]);
+  return clientsQueryInput(input);
+};
 
 const key = z.string().min(1).max(128).refine(withoutControls).refine(value => value.trim() === value);
 const unavailable = z.strictObject({ status: z.literal('unavailable'), reason: z.literal('NOT_INTEGRATED') });

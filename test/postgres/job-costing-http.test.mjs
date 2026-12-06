@@ -1,3 +1,5 @@
+import { Job } from '../../dist/jobs/job.entity.js';
+import { completeJob, removeJobs } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
@@ -14,7 +16,6 @@ import { createPostgresDataSource } from '../../dist/database/data-source.js';
 import { InventoryMovement } from '../../dist/inventory/inventory-movement.entity.js';
 import { InventoryMovementLine } from '../../dist/inventory/inventory-movement-line.entity.js';
 import { Item } from '../../dist/items/item.entity.js';
-import { Job } from '../../dist/jobs/job.entity.js';
 import { Warehouse } from '../../dist/warehouses/warehouse.entity.js';
 
 const roles = ['management', 'finance', 'warehouse', 'supervisor', 'technician', 'reader'];
@@ -52,7 +53,7 @@ const rate = body => request('POST', '/costing/labor-rates', { hourlyRate: '1800
   .then(response => success(response, 201));
 const costs = job => request('GET', `/jobs/${job.id}/costs`).then(response => success(response));
 async function job(status = 'en_proceso') {
-  const row = await db.manager.save(Job, { jobCode: randomUUID().toUpperCase(), name: 'OBR-001 ficticia D12', status });
+  const row = await completeJob(db.manager, { jobCode: randomUUID().toUpperCase(), name: 'OBR-001 ficticia D12', status });
   jobIds.push(row.id); return row;
 }
 async function item(unit = 'UN') {
@@ -132,7 +133,8 @@ after(async () => {
       for (const table of ['job_closures', 'labor_rates', 'inventory_movement_lines', 'inventory_movements']) {
         await manager.query(`ALTER TABLE public.${table} ENABLE TRIGGER ${table}_immutable`);
       }
-      for (const [table, ids] of [['items', itemIds], ['jobs', jobIds], ['warehouses', warehouseIds]]) {
+      await removeJobs(manager, jobIds);
+      for (const [table, ids] of [['items', itemIds], ['warehouses', warehouseIds]]) {
         await manager.query(`DELETE FROM public.${table} WHERE id=ANY($1::int[])`, [ids]);
       }
       for (const [table, column] of [['auth_events', 'account_id'], ['auth_sessions', 'account_id'], ['accounts', 'id']]) {
@@ -501,7 +503,10 @@ test('success persists snapshot/status/outbox atomically without budget or colle
   const [saved] = await db.query('SELECT closed_by, snapshot FROM public.job_closures WHERE job_id=$1', [work.id]);
   assert.equal(saved.closed_by, accounts.management.id);
   assert.deepEqual(saved.snapshot, closed.snapshot);
-  assert.equal((await db.manager.findOneByOrFail(Job, { id: work.id })).status, 'finalizada');
+  const d3After = await db.manager.findOneByOrFail(Job, { id: work.id });
+  assert.equal(d3After.status, 'finalizada');
+  assert.equal(d3After.version, work.version);
+  assert.deepEqual(d3After.updatedAt, work.updatedAt);
   const events = await db.query("SELECT payload FROM public.audit_outbox WHERE payload->>'action'='job.close' AND payload->>'recordId'=$1", [String(work.id)]);
   assert.equal(events.length, 1);
   assert.deepEqual(events[0].payload.details, { status: 'finalizada', snapshotVersion: 1 });
@@ -695,3 +700,57 @@ test('session expiry during a job lock wait rejects closure and does not extend 
   await success(await close(work));
   assert.deepEqual((await db.manager.findOneByOrFail(AuthSession, { id: sessionId })).lastActivityAt, session.lastActivityAt);
 });
+
+for (const method of ['PATCH', 'PUT']) {
+  const mutate = work => method === 'PATCH'
+    ? request('PATCH', `/jobs/${work.id}`, { version: 1, name: 'D3 edición concurrente' })
+    : request('PUT', `/jobs/${work.id}/assignments`, { version: 1, supervisorId: accounts.supervisor.id, technicianIds: [accounts.technician.id] });
+  test(`D12 closure winning lock rejects D3 ${method}, preserving D3 version/timestamp and exposing closedAt`, async () => {
+    const { work } = await closeable();
+    const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+    let closing, updating;
+    observeManager = async (operation, manager) => {
+      if (operation === 'facts') {
+        const [{ pid }] = await manager.query('SELECT pg_backend_pid() AS pid'); entered.resolve(pid); await resume.promise;
+      }
+    };
+    try {
+      closing = close(work); const pid = await reached(entered.promise);
+      updating = mutate(work); await waitBlocked(pid); resume.resolve();
+      const result = await success(await closing);
+      await failure(await updating, 409, 'JOB_CLOSED');
+      const saved = await db.manager.findOneByOrFail(Job, { id: work.id });
+      assert.equal(saved.version, work.version); assert.deepEqual(saved.updatedAt, work.updatedAt);
+      for (const role of ['management', 'finance', 'reader']) {
+        const detail = await success(await request('GET', `/jobs/${work.id}`, undefined, { role }));
+        assert.equal(detail.closedAt, result.closedAt); assert.equal(detail.version, work.version);
+      }
+    } finally { resume.resolve(); await Promise.allSettled([closing, updating]); observeManager = undefined; }
+  });
+  test(`D3 ${method} winning lock commits its version before D12 closes without bumping it`, async () => {
+    const { work } = await closeable();
+    const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+    const outbox = app.get(AuditOutboxService), insert = outbox.insert;
+    let updating, closing;
+    outbox.insert = async (manager, event) => {
+      if (event.action === (method === 'PATCH' ? 'job.update' : 'job.assign')) {
+        const [{ pid }] = await manager.query('SELECT pg_backend_pid() AS pid'); entered.resolve(pid); await resume.promise;
+      }
+      return insert.call(outbox, manager, event);
+    };
+    try {
+      updating = mutate(work); const pid = await reached(entered.promise);
+      closing = close(work); await waitBlocked(pid); resume.resolve();
+      const changed = await success(await updating); assert.equal(changed.version, 2);
+      const result = await success(await closing);
+      const saved = await db.manager.findOneByOrFail(Job, { id: work.id });
+      assert.equal(saved.version, changed.version); assert.equal(saved.updatedAt.toISOString(), changed.updatedAt);
+      const detail = await success(await request('GET', `/jobs/${work.id}`));
+      assert.equal(detail.closedAt, result.closedAt);
+      if (method === 'PUT') for (const role of ['supervisor', 'technician']) {
+        assert.equal((await success(await request('GET', `/jobs/${work.id}`, undefined, { role }))).closedAt, result.closedAt);
+      }
+      await failure(await mutate(work), 409, 'JOB_CLOSED');
+    } finally { resume.resolve(); await Promise.allSettled([closing, updating]); outbox.insert = insert; }
+  });
+}

@@ -1,3 +1,4 @@
+import { completeJob, removeJobs } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
@@ -22,7 +23,6 @@ import { UnconfiguredFilesStorage } from '../../dist/files/storage/unconfigured-
 import { InventoryCount } from '../../dist/inventory/inventory-count.entity.js';
 import { InventoryEvidenceLink } from '../../dist/inventory/inventory-evidence-link.entity.js';
 import { Item } from '../../dist/items/item.entity.js';
-import { Job } from '../../dist/jobs/job.entity.js';
 import { Warehouse } from '../../dist/warehouses/warehouse.entity.js';
 import { image } from '../helpers/files.mjs';
 import { worker } from './helpers/audit-outbox.mjs';
@@ -106,7 +106,7 @@ before(async () => {
   outsider = await db.getRepository(Account).save({ username: randomUUID(), displayName: 'Other Demo', passwordHash, role: 'technician' });
   cookie = '__Host-omega_session=' + (await app.get(AuthService).login(account.username, password, null)).token;
   otherCookie = '__Host-omega_session=' + (await app.get(AuthService).login(outsider.username, password, null)).token;
-  job = await db.getRepository(Job).save({ jobCode: randomUUID().toUpperCase(), name: 'Obra Demo', status: 'en_proceso' });
+  job = await completeJob(db.manager, { jobCode: randomUUID().toUpperCase(), name: 'Obra Demo', status: 'en_proceso' });
   jpeg = await image();
 });
 afterEach(async () => {
@@ -136,7 +136,7 @@ after(async () => {
       await manager.query('ALTER TABLE public.inventory_counts ENABLE TRIGGER inventory_counts_decision_only');
       await manager.query('DELETE FROM public.items WHERE id=ANY($1::int[])', [counts.map(row => row.item_id)]);
       await manager.query('DELETE FROM public.warehouses WHERE id=ANY($1::int[])', [counts.map(row => row.warehouse_id)]);
-      await manager.query('DELETE FROM public.jobs WHERE id=$1', [job.id]);
+      await removeJobs(manager, [job.id]);
       for (const [table, column] of [['auth_events', 'account_id'], ['auth_sessions', 'account_id'], ['accounts', 'id']]) {
         await manager.query(`DELETE FROM public.${table} WHERE ${column}=ANY($1::int[])`, [[account.id, outsider.id]]);
       }

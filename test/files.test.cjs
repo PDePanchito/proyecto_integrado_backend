@@ -85,12 +85,18 @@ test('processing saturation fails promptly and releases its capacity', async () 
   await processFile(bytes, 'before');
 });
 
-test('strict file inputs and provisional work access never infer assignments', async () => {
-  for (const role of ['technician', 'supervisor', 'finance', 'warehouse', 'reader']) {
-    assert.equal(await defaultWorkAccess.canAccessWork({ id: 1, role }, 1, { existsBy() { throw Error('unexpected lookup'); } }), false);
+test('strict file inputs and work access use only the supplied transaction', async () => {
+  for (const role of ['finance', 'warehouse', 'reader']) {
+    assert.equal(await defaultWorkAccess.canAccessWork({ id: 1, role }, 1, { query() { throw Error('unexpected lookup'); } }), false);
   }
-  for (const exists of [true, false]) assert.equal(await defaultWorkAccess.canAccessWork({ id: 1, role: 'management' }, 1,
-    { existsBy: async () => exists }), exists);
+  for (const role of ['management', 'supervisor', 'technician']) for (const allowed of [true, false]) {
+    const manager = { async query(sql, parameters) {
+      assert.match(sql, /job_assignments/);
+      assert.deepEqual(parameters, [7, role, 3]);
+      return [{ allowed }];
+    } };
+    assert.equal(await defaultWorkAccess.canAccessWork({ id: 3, role }, 7, manager), allowed);
+  }
   assert.throws(() => uploadInput({ uploadId: ['a', 'b'], slot: 'before' }), error => error.details.some(detail => detail.code === 'DUPLICATE'));
   assert.throws(() => linkInput({ jobId: 1, sheetId: 2 }), error => error.details.some(detail => detail.code === 'UNEXPECTED_PARAMETER'));
   assert.deepEqual(filesQueryInput({ jobId: '3' }), { jobId: 3, limit: 20, offset: 0 });
