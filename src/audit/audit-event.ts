@@ -53,6 +53,28 @@ const clientEvent = z.strictObject({
   module: z.literal('clients'), entity: z.literal('client'), recordId, outcome: z.literal('success'),
 });
 
+const supplierEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(), actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+  module: z.literal('suppliers'), entity: z.literal('supplier'), recordId, outcome: z.literal('success'),
+});
+// Supplier diffs reuse the client limits for shared fields. Bank data never enters a diff.
+export const supplierAuditTextFields = [
+  'rut', 'legalName', 'businessLine', 'contact.name', 'contact.email', 'contact.phone', 'paymentTerms',
+] as const satisfies readonly ClientAuditField[];
+const paymentDays = z.int().min(0).max(365);
+const supplierChange = z.union([
+  z.strictObject({
+    field: z.enum(supplierAuditTextFields), before: z.string().max(500).nullable(), after: z.string().max(500).nullable(),
+  }).refine(value => value.before !== value.after)
+    .refine(value => [value.before, value.after].every(item => item === null || item.length <= clientAuditFieldLimits[value.field])),
+  z.strictObject({ field: z.literal('paymentDays'), before: paymentDays, after: paymentDays })
+    .refine(value => value.before !== value.after),
+  z.strictObject({ field: z.literal('isActive'), before: z.boolean(), after: z.boolean() })
+    .refine(value => value.before !== value.after),
+]);
+export type SupplierAuditChange = z.infer<typeof supplierChange>;
+const supplierChanges = z.array(supplierChange).max(supplierAuditTextFields.length + 2)
+  .refine(value => new Set(value.map(item => item.field)).size === value.length);
 const inventoryEvent = z.strictObject({
   eventId: auditEventId, occurredAt: z.date(),
   actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
@@ -149,6 +171,20 @@ export const auditEventSchema = z.discriminatedUnion('action', [
   }),
   clientEvent.extend({
     action: z.literal('client.delete'), details: transition.safeExtend({ deletedAt: z.iso.datetime() }),
+  }),
+  supplierEvent.extend({
+    action: z.literal('supplier.create'), details: z.strictObject({ partyId: recordId, version: recordId }),
+  }),
+  supplierEvent.extend({
+    action: z.literal('supplier.update'),
+    details: transition.safeExtend({ changes: supplierChanges, bankAccountChanged: z.boolean() })
+      .refine(value => value.changes.length > 0 || value.bankAccountChanged),
+  }),
+  supplierEvent.extend({
+    action: z.literal('supplier.contact.update'),
+    details: transition.safeExtend({
+      changes: supplierChanges.min(1).refine(value => value.every(item => item.field.startsWith('contact.'))),
+    }),
   }),
 ]);
 

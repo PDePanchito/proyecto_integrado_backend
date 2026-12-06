@@ -170,3 +170,46 @@ test('file successes strictly allow safe metadata and system actors only for orp
     assert.equal(auditEventSchema.safeParse({ ...values[0], details: { ...values[0].details, byteSize } }).success, false);
   }
 });
+
+test('supplier events allow transition metadata and allowlisted diffs, and never bank data', async () => {
+  const { auditEventSchema } = require('../dist/audit/audit-event');
+  const supplier = { ...event, actor: { kind: 'user', userId: 12 }, module: 'suppliers', entity: 'supplier' };
+  const transition = { partyId: 7, versionBefore: 1, versionAfter: 2 };
+  const contact = { field: 'contact.email', before: 'old@demo.example', after: 'new@demo.example' };
+  const update = { ...supplier, action: 'supplier.update', details: { ...transition, changes: [
+    { field: 'legalName', before: 'Old', after: 'New' }, { field: 'paymentTerms', before: null, after: 'Contado' },
+    { field: 'paymentDays', before: 30, after: 0 }, { field: 'isActive', before: true, after: false },
+  ], bankAccountChanged: false } };
+  const created = { ...supplier, action: 'supplier.create', details: { partyId: 7, version: 1 } };
+  const contactUpdate = { ...supplier, action: 'supplier.contact.update', details: { ...transition, changes: [contact] } };
+  for (const value of [created, update, contactUpdate,
+    { ...update, details: { ...transition, changes: [], bankAccountChanged: true } },
+    { ...update, details: { ...transition, changes: [contact], bankAccountChanged: true } },
+  ]) assert.equal(auditEventSchema.safeParse(value).success, true, value.action);
+
+  const bankFields = ['bankAccount', 'bankAccount.bank', 'bankAccount.accountType', 'bankAccount.accountNumber',
+    'bankName', 'bankAccountType', 'bankAccountNumberCiphertext', 'accountNumber'];
+  for (const value of [
+    { ...update, details: { ...transition, changes: [], bankAccountChanged: false } },
+    { ...update, details: { ...transition, changes: update.details.changes } },
+    { ...update, details: { ...update.details, versionAfter: 3 } },
+    { ...contactUpdate, details: { ...contactUpdate.details, bankAccountChanged: true } },
+    { ...contactUpdate, details: { ...transition, changes: [] } },
+    { ...contactUpdate, details: { ...transition, changes: [{ field: 'paymentDays', before: 30, after: 0 }] } },
+    { ...created, details: { partyId: 7, version: 1, supplierCode: 'PRV-01' } },
+    { ...created, details: { partyId: 7, version: 1, bankAccountChanged: true } },
+    ...bankFields.map(field => ({ ...update, details: { ...update.details, [field]: 'DEMO-0000-0001' } })),
+    ...[
+      [{ field: 'paymentDays', before: '30', after: 0 }], [{ field: 'paymentDays', before: 30, after: 366 }],
+      [{ field: 'paymentDays', before: 30, after: 1.5 }], [{ field: 'paymentDays', before: 30, after: 30 }],
+      [{ field: 'isActive', before: 'true', after: false }], [{ field: 'isActive', before: true, after: true }],
+      [{ field: 'legalName', before: 'Old', after: 7 }], [{ field: 'legalName', before: 'Same', after: 'Same' }],
+      [contact, contact], [{ ...contact, after: 'x'.repeat(255) }], [{ ...contact, after: { email: 'private' } }],
+      [{ field: 'supplierCode', before: 'PRV-01', after: 'PRV-02' }], [{ field: 'address.line', before: 'A', after: 'B' }],
+      [{ field: 'representative.name', before: null, after: 'Demo' }],
+      ...bankFields.map(field => [{ field, before: null, after: 'DEMO-0000-0001' }]),
+    ].map(changes => ({ ...update, details: { ...update.details, changes } })),
+    { ...update, actor: { kind: 'system' } }, { ...update, outcome: 'failure' }, { ...update, module: 'clients' },
+    { ...update, entity: 'client' }, { ...update, recordId: 0 }, { ...update, body: { private: 'value' } },
+  ]) await assert.rejects(new AuditService().append(value), { code: 'AUDIT_INVALID_EVENT' });
+});
