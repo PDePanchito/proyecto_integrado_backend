@@ -369,9 +369,9 @@ not signaled by a version change. D3 checks locked status before version, includ
 
 `GET /api/agenda` is a lightweight view of current assignments, not a historical calendar or time-slot scheduler.
 Technician and supervisor requests use their own account and assignment role.
-Default `status=en_proceso`; explicit `status=finalizada` allows reviewing closed assigned jobs.
-The list and agenda defaults intentionally differ. Clients should always send `status` explicitly
-and not rely on defaults, so operational, closed and agenda views stay consistent.
+`status` is required: omission returns 400 `VALIDATION_FAILED` (`query.status/REQUIRED`).
+Use `status=en_proceso` for open jobs or `status=finalizada` for closed assigned jobs.
+GET `/api/jobs` keeps status optional; omission includes both.
 There is no implicit “today” date bound; an overdue open job remains visible.
 
 Accepted parameters are `from`, `to`, `status`, `limit`, `offset`, and management-only `accountId`.
@@ -426,8 +426,7 @@ The management client selector reuses `GET /api/clients`, returning full Client 
 finance/management permissions. The frontend may display only `id`, `legalName` and `rut` from each record.
 Its optional `q`, defined in the [clients contract](clients-api-contract.md), is trimmed, nonblank,
 maximum 100 characters and a case-insensitive literal substring of `legalName` or `rut`,
-with the same limit/offset pagination. It lands with backend D3 (issue #33); until deployed,
-the live clients API rejects `q` as an unknown query parameter.
+with the same limit/offset pagination. It is implemented with backend D3 (issue #33).
 D3 must not add a new lookup endpoint or duplicate client creation.
 An empty account/client selector disables submission with “No hay registros disponibles para seleccionar.”
 
@@ -728,7 +727,7 @@ Historical closed rows may legitimately have no `job_closures` record, as D12 al
 | #20 list states | Exercise populated, empty, filtered-empty, beyond-end, loading and transport/server-error UI states. |
 | CP-10 / B3 #7 | `tecnico.demo` job list includes OBR-001 and OBR-003; swapping detail ID to OBR-002 returns 404. |
 | CP-11 / B3 #7 | `supervisor2.demo` sees only OBR-002; direct OBR-001 request returns 404. |
-| HU-14 agenda | Default technician agenda includes OBR-001, excludes closed OBR-003; explicit closed filter includes OBR-003. |
+| HU-14 agenda | Technician agenda with `status=en_proceso` includes OBR-001 and excludes closed OBR-003; `status=finalizada` includes OBR-003. Missing status gives 400 `VALIDATION_FAILED`. |
 | HU-14 filters | Verify inclusive date overlap, stable tie ordering, scoped totals and rejection of non-management `accountId`. |
 | CP-04, CP-08, CP-09 | Deactivation/expiry removes access; mutation without Origin/marker fails; reads never refresh idle activity. |
 | CP-12 extension | Reader can read the basic register, receives no assignments, and cannot mutate by direct API call. |
@@ -769,7 +768,7 @@ Francisco also approved these evening decisions after Kesia's review of PR #32 o
 | --- | --- | --- |
 | Client selector search | Approved | Add `q` to existing `GET /api/clients` for `legalName`/`rut` with D3 (#33); retain full Client records, permissions and pagination. No new lookup or duplicate creation. |
 | Client ID validation | Approved | Missing/soft-deleted client on create/PATCH gives 400 `VALIDATION_FAILED`, `clientId` / `OUT_OF_RANGE`; map the unchanged helper's `NOT_FOUND`. D3 404 is for job IDs only. |
-| Status defaults | Approved | List includes both statuses; agenda defaults to `en_proceso` and accepts `finalizada`. Clients should always send `status` explicitly. |
+| Status filters | Approved for D3 | List status is optional and omission includes both statuses. Agenda requires explicit `en_proceso` or `finalizada`; omission gives 400 `VALIDATION_FAILED`. |
 | List/agenda order | Approved | Explicit `en_proceso` bucket before `finalizada`, then `start_date ASC, id ASC`; no custom sort. Retain shared pagination and `jobs_status_start_id_idx` support. |
 | Blank text | Approved | Only description clears to null (null/empty/whitespace); omission stores null on create and preserves on PATCH. Null/blank name or location gives `REQUIRED`. |
 | Version and close | Approved | PATCH/PUT always return JobDetail with current version; effective D3 writes increment once, no-ops preserve data/timestamps/version without events. D12 sets status and inserts closure without a D3 version bump; next write detects `JOB_CLOSED`. |
