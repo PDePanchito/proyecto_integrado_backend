@@ -1,29 +1,29 @@
 # MVP-V4 manual backups
 
-**Proposed November 26, 2026.** Moisés owns this procedure and Francisco (MVP-B5) reviews it. FYAG has not validated the frequency or the destination yet. [MVP-V4 #21](https://github.com/PDePanchito/proyecto_integrado_backend/issues/21) · [MVP-B5 #12](https://github.com/PDePanchito/proyecto_integrado_backend/issues/12)
+**Proposed November 26, 2026, and updated December 5, 2026 to include the MVP-B5 private files.** Moisés owns the database copies. Francisco owns the private files copy and reviews this procedure. FYAG has not validated the frequency or the destination yet. [MVP-V4 #21](https://github.com/PDePanchito/proyecto_integrado_backend/issues/21) · [MVP-B5 #12](https://github.com/PDePanchito/proyecto_integrado_backend/issues/12)
 
-This is the MVP's manual alternative to HU-42 (verifiable daily backups). A person copies the PostgreSQL database and the MongoDB audit database with free tools, keeps each copy in a new private folder named by date and records every copy. It does not meet HU-42; see [Differences from HU-42](#differences-from-hu-42).
+This is the MVP's manual alternative to HU-42 (verifiable daily backups). A complete copy has three parts from the same maintenance window: the PostgreSQL database, the MongoDB audit database and the private files in R2. This procedure copies both databases with free tools, keeps each copy in a new private folder named by date and records every copy. The [private files backup](files-backup-v4.md) copies the files. Neither meets HU-42; see [Differences from HU-42](#differences-from-hu-42).
 
 ## What is copied
 
-| Component | Source | Status |
+| Component | Source | Procedure |
 | --- | --- | --- |
-| PostgreSQL | `DATABASE_URL`: the `production` branch of the Neon `fyag` project, or the local development database | Included |
-| MongoDB audit events | `MONGODB_URI`: the Atlas database named in the URI, or the local development database | Included |
-| Private photos and documents | MVP-B5 storage, provider not chosen yet | Pending B5 |
+| PostgreSQL | `DATABASE_URL`: the `production` branch of the Neon `fyag` project, or the local development database | This document |
+| MongoDB audit events | `MONGODB_URI`: the Atlas database named in the URI, or the local development database | This document |
+| Private photos, signatures and PDFs | Every object under the `b5/` prefix of the private R2 bucket, deleted and unreferenced objects included | [Private files backup](files-backup-v4.md), with its own PostgreSQL dump |
 
-The backend stores no files yet. `inventory_evidence_links.attachment_id` is a number with no attachment table or storage behind it. When B5 chooses storage, add its copy step here with the same naming and record. Source code already lives in GitHub and the Render filesystem keeps no data, so neither is copied. Secrets stay in Render, Neon and Atlas.
+PostgreSQL keeps the file metadata, upload receipts, evidence links and pending audit events, but no file bytes; those live only in R2. A database copy without the `b5/` prefix from the same window loses the photos and documents, and objects without the matching database copy lose their metadata. Uploads, deletions and the hourly cleanup worker change both while the backend runs, so production copies use the maintenance window described in step 2. Without R2 configuration, as in local development, the backend stores no files and uploads return 503 `STORAGE_NOT_CONFIGURED`, so a local copy has no private files part. Source code already lives in GitHub and the Render filesystem keeps no data, so neither is copied. Secrets stay in the services that use them: Render, Neon, Atlas and R2.
 
 ## Responsibility, frequency and destination
 
 | Item | Definition |
 | --- | --- |
-| Responsible | Moisés Castillo during the course. After handover, FYAG's Administrador General (Gerencia) or a person Gerencia appoints. |
-| Reviewer | Francisco Martínez (MVP-B5), who also adds the private-file step. |
-| Frequency | Every Friday, and before each migration, deploy, bulk data load or cleanup. Proposed until FYAG validates it. |
-| Destination | A private folder outside every Git repository and shared drive, readable only by the responsible person, with a new subfolder for each copy. Real FYAG data requires an encrypted disk. |
+| Responsible | Database copies: Moisés Castillo during the course; after handover, FYAG's Administrador General (Gerencia) or a person Gerencia appoints. Private files: Francisco Martínez, as the [private files backup](files-backup-v4.md) describes. |
+| Reviewer | Francisco Martínez (MVP-B5). |
+| Frequency | Every Friday, and before each migration, deploy, bulk data load or cleanup. In production, each copy includes the private files in the same maintenance window. Proposed until FYAG validates it. |
+| Destination | Database copies: a private folder outside every Git repository and shared drive, readable only by the responsible person, with a new subfolder for each copy. Real FYAG data requires an encrypted disk. Private files: Francisco's encrypted local volume. |
 | Retention | At least the last four copies. Delete an older copy only after a newer one is recorded as readable. Proposed. |
-| Record | One entry per copy, failed attempts included, in `backup-log.md` inside the destination folder. |
+| Record | One entry per copy, failed attempts included, in `backup-log.md` inside the destination folder. In production, the entry also points to Francisco's private files record from the same window. |
 
 ## Requirements
 
@@ -31,6 +31,7 @@ The backend stores no files yet. `inventory_evidence_links.attachment_id` is a n
 - The official `postgres:18` and `mongo:8.0` images, which provide `pg_dump`, `pg_restore` and `mongodump` without installing anything else. They take about 2 GB of disk. `pg_dump` 18 copies PostgreSQL 18 and older servers, never newer ones.
 - A connection string for each database. For Neon, use the direct (non-pooler) connection string with `sslmode=require`, the same kind as `DATABASE_URL` on Render. For Atlas, use the URI with the database name; Atlas network access must accept the copying computer's IP address.
 - Disk space for the copies. A copy of the fictitious local data takes about 120 KB.
+- For the private files, the tools and encrypted storage listed in [Prepare private access and encrypted storage](files-backup-v4.md#prepare-private-access-and-encrypted-storage).
 
 ## 1. Prepare the folder and the connection file (once)
 
@@ -53,6 +54,8 @@ For the local development databases, copy both values from the backend `.env` an
 Connection strings include the database password. Never type them in the terminal or paste them into chat, issues or pull requests. The connection file stays outside the repository and outside the destination folder, so credentials never travel with the copies.
 
 ## 2. Copy both databases
+
+In production, first agree on the maintenance window with Francisco and stop every backend instance as described in [Freeze the source](files-backup-v4.md#freeze-the-source). Run this step, step 3 and the private files capture while the backend stays stopped, and resume it only as described in [Record the result and resume](files-backup-v4.md#record-the-result-and-resume). If either part fails, record the window as incomplete. A local copy needs no window.
 
 Each time, open a terminal, adjust the first three lines and run the block. `ENVIRONMENT` is `production` or `local`.
 
@@ -105,13 +108,14 @@ Add an entry to `backup-log.md` in the destination folder, also for failed attem
 - PostgreSQL: postgresql.dump, <size>, <N> tables, readable
 - MongoDB: mongodb.archive.gz, <size>, <N> audit documents, readable
 - Fingerprints: checksums.sha256
-- Private files: pending MVP-B5
+- Private files (R2 `b5/`): <window in UTC, object count and PASS or FAIL from Francisco's record>, or none for a local copy
 - Problems: <none, or the error and what was done>
 ```
 
 ## Keep the copies private
 
 - Never put a copy folder, any file in it or the connection file in Git, issues, pull requests, chat or shared drives. Copies hold FYAG data and the connection file holds passwords. As a safeguard, the repository ignores `*.dump`, `*.archive.gz` and `*backup.env` files.
+- The private files recovery set stays in Francisco's encrypted custody, as the [private files backup](files-backup-v4.md) describes. `backup-log.md` records only its result, never object keys or file contents.
 - Real FYAG data needs encryption at rest: FileVault, an encrypted disk image or an encrypted external disk. The computer used for the course copies has FileVault turned off, which is acceptable only for fictitious data.
 - Only the responsible person, and Gerencia after handover, keeps the folder and the connection strings. Keep a connection file with production credentials only on an encrypted disk, or delete it after each copy.
 - Copies made with the application's connection strings also give the responsible person write access. Agree with Francisco on read-only database users for copies before the first production copy.
@@ -122,17 +126,16 @@ HU-42 (Must, Sprint 4) asks for verifiable daily backups. This procedure covers 
 
 | HU-42 acceptance criterion | This manual procedure |
 | --- | --- |
-| Automatic daily full backup, stored outside the application server | Full copies of both databases, stored outside Render, but made by hand every Friday and before changes, not daily. |
+| Automatic daily full backup, stored outside the application server | Full copies of both databases and, with the private files backup, of the R2 `b5/` prefix, stored outside Render, but made by hand every Friday and before changes, not daily. |
 | A failure alerts the Administrador General the same day | No alert. The person making the copy sees the error and records it. A skipped copy goes unnoticed. |
-| Periodic restore test with a record | Not done. The checks read each file without restoring it. |
-| Only the Administrador General accesses the backups | The responsible person keeps the copies until handover. Access depends on folder permissions and custody, not on application roles. |
+| Periodic restore test with a record | Not done for the databases: the checks read each file without restoring it. The private files backup restores its PostgreSQL dump into a disposable local database and opens one photo and one PDF, a partial recovery check rather than a full restore. |
+| Only the Administrador General accesses the backups | The responsible people keep the copies until handover: Moisés the databases and Francisco the private files. Access depends on folder permissions and custody, not on application roles. |
 
 The design documents plan daily automated `pg_dump` copies with GitHub Actions. FYAG has not yet validated weekly manual copies as an interim alternative.
 
 ## Pending
 
-- Neon and Atlas copies wait until the MVP-B6a deployment is running and the responsible person has connection strings for copies. The procedure was run against the local development databases with fictitious data on November 26, 2026, and with the current commands on December 5, 2026.
-- Private photos and documents: MVP-B5.
-- Restore steps and a tested restore: HU-42.
+- The first production copy, with Neon, Atlas and the R2 `b5/` prefix in one maintenance window, has not been made. It waits for the deployed services, including the R2 bucket, and for connection strings for copies. The database steps were run against the local development databases with fictitious data on November 26, 2026, and with the current commands on December 5, 2026.
+- Restore steps and a tested restore of the databases: HU-42.
 - Read-only database users for copies: to agree with Francisco.
 - FYAG validation of the frequency, destination and retention.
