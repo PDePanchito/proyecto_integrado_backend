@@ -1,3 +1,5 @@
+import { AuditOutboxService } from '../../dist/audit/audit-outbox.service.js';
+import { completeJob, removeJobs } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
@@ -38,7 +40,7 @@ async function item(unit = 'UN', extra = {}) {
   return row;
 }
 async function job(status = 'en_proceso', extra = {}) {
-  const row = await db.getRepository(Job).save({ jobCode: code(), name: 'Obra ficticia', status, ...extra });
+  const row = await completeJob(db.manager, { jobCode: code(), name: 'Obra ficticia', status, ...extra });
   jobIds.push(row.id);
   return row;
 }
@@ -149,7 +151,7 @@ after(async () => {
       await manager.query('DELETE FROM public.inventory_job_balances WHERE item_id=ANY($1::int[])', [itemIds]);
       await manager.query('DELETE FROM public.inventory_balances WHERE item_id=ANY($1::int[])', [itemIds]);
       await manager.query('DELETE FROM public.items WHERE id=ANY($1::int[])', [itemIds]);
-      await manager.query('DELETE FROM public.jobs WHERE id=ANY($1::int[])', [jobIds]);
+      await removeJobs(manager, jobIds);
       await manager.query('DELETE FROM public.suppliers WHERE id=ANY($1::int[])', [supplierIds]);
       await manager.query('DELETE FROM public.parties WHERE id=ANY($1::int[])', [partyIds]);
       if (warehouse) await manager.delete(Warehouse, warehouse.id);
@@ -949,4 +951,41 @@ test('all suite ledger deltas reconcile with warehouse and job materialized bala
   FROM ledger l FULL JOIN balances b USING (job_id,item_id)
   WHERE COALESCE(l.quantity,0) <> COALESCE(b.quantity,0)`, [jobIds]);
   assert.deepEqual(delivered, [], 'Net job delivery is the sum of every original and reversal delta');
+});
+
+for (const first of ['inventory', 'client']) test(`D3 client reassignment versus first inventory reference: ${first} commits first`, async () => {
+  const work = await job(), nextClientJob = await job(), entry = await item();
+  await seed(entry);
+  const outbox = app.get(AuditOutboxService), insert = outbox.insert;
+  const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+  const action = first === 'inventory' ? 'movement.create' : 'job.update';
+  let a, b;
+  outbox.insert = async (manager, event) => {
+    await insert.call(outbox, manager, event);
+    if (event.action === action) {
+      const [{ pid }] = await manager.query('SELECT pg_backend_pid() AS pid'); entered.resolve(pid); await resume.promise;
+    }
+  };
+  const movement = () => request('POST', '/movements', ordinary('egreso_obra', [{ itemId: entry.id, quantity: '1' }], { jobId: work.id }));
+  const appUrl = await app.getUrl();
+  const patch = () => fetch(appUrl + `/api/jobs/${work.id}`, { method: 'PATCH', headers: { origin, 'x-omega-request': '1',
+    'content-type': 'application/json', cookie: cookies.management }, body: JSON.stringify({ version: 1, clientId: nextClientJob.clientId }) });
+  try {
+    a = first === 'inventory' ? movement() : patch();
+    const pid = await Promise.race([entered.promise, setTimeout(5000).then(() => { throw Error('Barrier timeout'); })]);
+    b = first === 'inventory' ? patch() : movement();
+    let blocked = false;
+    for (let i = 0; i < 200; i++) {
+      const [row] = await db.query('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS blocked', [pid]);
+      if (row.blocked) { blocked = true; break; }
+      await setTimeout(10);
+    }
+    assert.equal(blocked, true); resume.resolve();
+    await success(await a, first === 'inventory' ? 201 : 200);
+    if (first === 'inventory') await error(await b, 409, 'JOB_CLIENT_LOCKED');
+    else {
+      await success(await b, 201);
+      assert.equal((await db.manager.findOneByOrFail(Job, { id: work.id })).clientId, nextClientJob.clientId);
+    }
+  } finally { resume.resolve(); await Promise.allSettled([a, b]); outbox.insert = insert; }
 });

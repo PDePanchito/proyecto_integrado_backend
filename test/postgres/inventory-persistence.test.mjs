@@ -1,3 +1,5 @@
+import { AddJobsAssignmentsAgenda1796428800000 } from '../../dist/database/migrations/1796428800000-add-jobs-assignments-agenda.js';
+import { completeJob } from '../helpers/jobs.mjs';
 import { CreateJobCosting1796083200000 } from '../../dist/database/migrations/1796083200000-create-job-costing.js';
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -38,6 +40,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
     // All DDL and fictitious fixtures roll back together, preserving existing data/history.
+    await new AddJobsAssignmentsAgenda1796428800000().down(runner);
     await new CreateJobCosting1796083200000().down(runner);
     await filesMigration.down(runner);
     await inventoryMigration.down(runner);
@@ -47,6 +50,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     await filesMigration.up(runner);
     await new FileDeletionReason1795996800000().up(runner);
     await new CreateJobCosting1796083200000().up(runner);
+    await new AddJobsAssignmentsAgenda1796428800000().up(runner);
     const repo = (entity) => runner.manager.getRepository(entity);
     const account = await repo(Account).save({
       username: `inventory-demo-${randomUUID()}`, displayName: 'Inventario Demo', role: 'warehouse',
@@ -58,7 +62,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       rut: `${randomInt(10000000, 100000000)}-K`, legalName: 'Proveedor Ficticio SpA', businessLine: 'Materiales demo',
     });
     const supplier = await repo(Supplier).save({ supplierCode: 'PROV-DEMO', partyId: party.id });
-    const job = await repo(Job).save({ jobCode: 'OBR-DEMO', name: 'Obra Ficticia' });
+    const job = await completeJob(runner.manager, { jobCode: 'OBR-DEMO', name: 'Obra Ficticia' });
     const unitItem = await repo(Item).save({ itemCode: 'ART-UN', name: 'Artículo Demo', unit: 'UN', currentListPrice: '1500.00' });
     const meterItem = await repo(Item).save({ itemCode: 'ART-M', name: 'Cable Demo', unit: 'M', currentListPrice: '850.50' });
     const headerFields = {
@@ -215,7 +219,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       }
       await repo(Item).update(unitItem.id, { minimumStock: '10.125', criticalStock: '10.125' });
       await rejectsConstraint(() => repo(Item).insert({ itemCode: unitItem.itemCode, name: 'Duplicado', unit: 'UN', currentListPrice: '1' }), '23505');
-      await rejectsConstraint(() => repo(Job).insert({ jobCode: job.jobCode, name: 'Duplicada' }), '23505');
+      await rejectsConstraint(() => repo(Job).insert({ ...job, id: undefined, jobCode: job.jobCode, name: 'Duplicada' }), '23505');
       await rejectsConstraint(() => repo(Job).update(job.id, { status: 'closed' }));
       await repo(Job).update(job.id, { status: 'finalizada' });
       await rejectsConstraint(() => repo(Supplier).insert({ supplierCode: 'OTRO', partyId: party.id }), '23505');
@@ -517,6 +521,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
 
     await t.test('down removes populated inventory tables and trigger functions; both migrations can run again', async () => {
       await count(); await request(original.id); await flush();
+      await new AddJobsAssignmentsAgenda1796428800000().down(runner);
       await new CreateJobCosting1796083200000().down(runner);
       await filesMigration.down(runner);
       await inventoryMigration.down(runner);
@@ -532,6 +537,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       await catalogsMigration.up(runner); await inventoryMigration.up(runner); await filesMigration.up(runner);
       await new FileDeletionReason1795996800000().up(runner);
       await new CreateJobCosting1796083200000().up(runner);
+      await new AddJobsAssignmentsAgenda1796428800000().up(runner);
       for (const entity of inventoryEntities) assert.equal(await repo(entity).count(), 0);
     });
   } finally {

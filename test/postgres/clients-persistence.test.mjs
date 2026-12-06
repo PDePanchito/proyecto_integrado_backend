@@ -1,3 +1,4 @@
+import { AddJobsAssignmentsAgenda1796428800000 } from '../../dist/database/migrations/1796428800000-add-jobs-assignments-agenda.js';
 import { CreateJobCosting1796083200000 } from '../../dist/database/migrations/1796083200000-create-job-costing.js';
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -31,6 +32,7 @@ test('the clients migration enforces persistence invariants and supports down/up
     await runner.startTransaction();
     // Roll back all DDL and fixtures, preserving any pre-existing data and migration history.
     // Remove dependent inventory tables before exercising the earlier parties migration.
+    await new AddJobsAssignmentsAgenda1796428800000().down(runner);
     await new CreateJobCosting1796083200000().down(runner);
     await new CreateFiles1795910400000().down(runner);
     await new CreateInventory1795824000000().down(runner);

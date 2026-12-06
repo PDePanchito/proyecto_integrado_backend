@@ -1,3 +1,5 @@
+import { AddJobsAssignmentsAgenda1796428800000 } from '../../dist/database/migrations/1796428800000-add-jobs-assignments-agenda.js';
+import { completeJob } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -26,16 +28,18 @@ test('files migration, entity mappings, receipts and history invariants', async 
     // Leftover committed inventory links from earlier suites would look like
     // orphans after this transaction drops the files FK and tables.
     await runner.query('UPDATE public.inventory_evidence_links SET attachment_id=NULL');
+    await new AddJobsAssignmentsAgenda1796428800000().down(runner);
     await migration.down(runner);
     await migration.up(runner);
     await new FileDeletionReason1795996800000().up(runner);
+    await new AddJobsAssignmentsAgenda1796428800000().up(runner);
     const repo = entity => runner.manager.getRepository(entity);
     const account = await repo(Account).save({
       username: `files-demo-${randomUUID()}`, displayName: 'Archivos Demo', role: 'technician',
       passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$ZGVtb25vbmNl$ZGVtb3RhZw',
     });
-    const job = await repo(Job).save({ jobCode: `OBR-${randomUUID().toUpperCase()}`, name: 'Obra Ficticia' });
-    const otherJob = await repo(Job).save({ jobCode: `OBR-${randomUUID().toUpperCase()}`, name: 'Otra Obra Ficticia' });
+    const job = await completeJob(runner.manager, { jobCode: `OBR-${randomUUID().toUpperCase()}`, name: 'Obra Ficticia' });
+    const otherJob = await completeJob(runner.manager, { jobCode: `OBR-${randomUUID().toUpperCase()}`, name: 'Otra Obra Ficticia' });
     const warehouse = await repo(Warehouse).save({ name: `Archivos Demo ${randomUUID()}` });
     const item = await repo(Item).save({ itemCode: `ART-${randomUUID().toUpperCase()}`, name: 'Artículo Demo', unit: 'UN', currentListPrice: '1.00' });
     const count = await repo(InventoryCount).save({
