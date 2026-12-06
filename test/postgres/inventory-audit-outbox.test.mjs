@@ -110,7 +110,8 @@ before(async () => {
   warehouse = await db.getRepository(Warehouse).save({ name: 'BOD-01 ' + namespace });
   party = await db.getRepository(Party).save({ rut: `${randomInt(10000000, 100000000)}-K`,
     legalName: 'Proveedor ficticio ' + namespace, businessLine: 'Materiales demo' });
-  supplier = await db.getRepository(Supplier).save({ supplierCode: code(), partyId: party.id });
+  supplier = await db.getRepository(Supplier).save({ supplierCode: code(), partyId: party.id,
+    contactName: 'Contacto Demo', contactPhone: '+56900000001', paymentDays: 30 });
 });
 
 after(async () => {

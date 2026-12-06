@@ -1,4 +1,5 @@
 import { AddJobsAssignmentsAgenda1796428800000 } from '../../dist/database/migrations/1796428800000-add-jobs-assignments-agenda.js';
+import { AddSupplierFicha1796515200000 } from '../../dist/database/migrations/1796515200000-add-supplier-ficha.js';
 import { completeJob } from '../helpers/jobs.mjs';
 import { CreateJobCosting1796083200000 } from '../../dist/database/migrations/1796083200000-create-job-costing.js';
 import assert from 'node:assert/strict';
@@ -25,6 +26,7 @@ import { Party } from '../../dist/parties/party.entity.js';
 import { Supplier } from '../../dist/suppliers/supplier.entity.js';
 import { Warehouse } from '../../dist/warehouses/warehouse.entity.js';
 
+const supplierFicha = { contactName: 'Contacto Demo', contactPhone: '+56900000001', paymentDays: 30 };
 const inventoryEntities = [Item, Job, Supplier, InventoryBalance, InventoryJobBalance, InventoryCount,
   InventoryMovement, InventoryMovementLine, InventoryReversalRequest, InventoryIdempotency, InventoryEvidenceLink];
 
@@ -35,11 +37,13 @@ test('inventory migrations, entity mappings and persistence invariants', async (
   const catalogsMigration = new CreateInventoryCatalogs1795737600000();
   const inventoryMigration = new CreateInventory1795824000000();
   const filesMigration = new CreateFiles1795910400000();
+  const supplierMigration = new AddSupplierFicha1796515200000();
   try {
     await db.runMigrations();
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
     // All DDL and fictitious fixtures roll back together, preserving existing data/history.
+    await supplierMigration.down(runner);
     await new AddJobsAssignmentsAgenda1796428800000().down(runner);
     await new CreateJobCosting1796083200000().down(runner);
     await filesMigration.down(runner);
@@ -51,6 +55,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     await new FileDeletionReason1795996800000().up(runner);
     await new CreateJobCosting1796083200000().up(runner);
     await new AddJobsAssignmentsAgenda1796428800000().up(runner);
+    await supplierMigration.up(runner);
     const repo = (entity) => runner.manager.getRepository(entity);
     const account = await repo(Account).save({
       username: `inventory-demo-${randomUUID()}`, displayName: 'Inventario Demo', role: 'warehouse',
@@ -61,7 +66,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     const party = await repo(Party).save({
       rut: `${randomInt(10000000, 100000000)}-K`, legalName: 'Proveedor Ficticio SpA', businessLine: 'Materiales demo',
     });
-    const supplier = await repo(Supplier).save({ supplierCode: 'PROV-DEMO', partyId: party.id });
+    const supplier = await repo(Supplier).save({ supplierCode: 'PROV-DEMO', partyId: party.id, ...supplierFicha });
     const job = await completeJob(runner.manager, { jobCode: 'OBR-DEMO', name: 'Obra Ficticia' });
     const unitItem = await repo(Item).save({ itemCode: 'ART-UN', name: 'Artículo Demo', unit: 'UN', currentListPrice: '1500.00' });
     const meterItem = await repo(Item).save({ itemCode: 'ART-M', name: 'Cable Demo', unit: 'M', currentListPrice: '850.50' });
@@ -222,9 +227,9 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       await rejectsConstraint(() => repo(Job).insert({ ...job, id: undefined, jobCode: job.jobCode, name: 'Duplicada' }), '23505');
       await rejectsConstraint(() => repo(Job).update(job.id, { status: 'closed' }));
       await repo(Job).update(job.id, { status: 'finalizada' });
-      await rejectsConstraint(() => repo(Supplier).insert({ supplierCode: 'OTRO', partyId: party.id }), '23505');
+      await rejectsConstraint(() => repo(Supplier).insert({ supplierCode: 'OTRO', partyId: party.id, ...supplierFicha }), '23505');
       const otherParty = await repo(Party).save({ rut: `${randomInt(10000000, 100000000)}-K`, legalName: 'Otra Demo', businessLine: 'Demo' });
-      await rejectsConstraint(() => repo(Supplier).insert({ supplierCode: supplier.supplierCode, partyId: otherParty.id }), '23505');
+      await rejectsConstraint(() => repo(Supplier).insert({ supplierCode: supplier.supplierCode, partyId: otherParty.id, ...supplierFicha }), '23505');
     });
 
     await t.test('quantities, costs, unit snapshots and UN integer rules are enforced', async () => {
@@ -350,7 +355,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       await rejectsConstraint(() => repo(Supplier).delete(supplier.id), ['23503', '23001']);
       await rejectsConstraint(() => repo(Item).update(unitItem.id, { unit: 'M' }), '23503');
       await rejectsConstraint(() => repo(InventoryBalance).insert({ warehouseId: warehouse.id, itemId: 2147483647 }), '23503');
-      await rejectsConstraint(() => repo(Supplier).insert({ supplierCode: 'MISSING', partyId: 2147483647 }), '23503');
+      await rejectsConstraint(() => repo(Supplier).insert({ supplierCode: 'MISSING', partyId: 2147483647, ...supplierFicha }), '23503');
     });
 
     await t.test('ledger headers and lines forbid all updates and deletes', async () => {
@@ -521,6 +526,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
 
     await t.test('down removes populated inventory tables and trigger functions; both migrations can run again', async () => {
       await count(); await request(original.id); await flush();
+      await supplierMigration.down(runner);
       await new AddJobsAssignmentsAgenda1796428800000().down(runner);
       await new CreateJobCosting1796083200000().down(runner);
       await filesMigration.down(runner);
@@ -538,6 +544,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       await new FileDeletionReason1795996800000().up(runner);
       await new CreateJobCosting1796083200000().up(runner);
       await new AddJobsAssignmentsAgenda1796428800000().up(runner);
+      await supplierMigration.up(runner);
       for (const entity of inventoryEntities) assert.equal(await repo(entity).count(), 0);
     });
   } finally {
