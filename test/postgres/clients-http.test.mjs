@@ -151,6 +151,56 @@ test('list uses legal_name ASC then id ASC; pagination has exact total even past
   assert.deepEqual(empty, { items: [], total: expected.total, limit: 100, offset: 2147483647 });
 });
 
+function dottedRut(value) {
+  return value.replace(/(\d)(?=(\d{3})+-)/g, '$1.');
+}
+
+test('list normalizes complete dotted RUT queries only for rut_key and preserves filtered totals', async () => {
+  const numeric = await create();
+  let withK = randomInt(10000000, 100000000);
+  while (!rut(withK).endsWith('-K')) withK++;
+  const lowerK = await create(fixture({ rut: rut(withK).toLowerCase() }));
+  const dottedNumeric = dottedRut(numeric.rut);
+  const dottedK = dottedRut(lowerK.rut);
+  const dottedName = await create(fixture({ legalName: namespace + ' ' + dottedNumeric }));
+  const undottedName = await create(fixture({ legalName: namespace + ' ' + numeric.rut }));
+  assert.equal((await db.getRepository(Party).findOneByOrFail({ id: numeric.partyId })).rutKey, numeric.rut);
+  assert.equal((await db.getRepository(Party).findOneByOrFail({ id: lowerK.partyId })).rutKey, lowerK.rut);
+  for (const [q, expected] of [
+    [' ' + dottedNumeric + ' ', [numeric.id, dottedName.id]],
+    [dottedK.toLowerCase(), [lowerK.id]], [lowerK.rut.toLowerCase(), [lowerK.id]],
+    [numeric.rut, [numeric.id, undottedName.id]],
+    [dottedNumeric.split('-')[0].split('.').slice(0, 2).join('.'), [dottedName.id]],
+    [dottedNumeric.split('-')[0], [dottedName.id]],
+  ]) {
+    const path = '?q=' + encodeURIComponent(q);
+    const response = await request('GET', path);
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.total, expected.length);
+    assert.deepEqual(result.items.map(item => item.id).sort((a, b) => a - b), expected.toSorted((a, b) => a - b));
+    const empty = await (await request('GET', path + '&offset=100')).json();
+    assert.deepEqual(empty, { items: [], total: expected.length, limit: 20, offset: 100 });
+  }
+});
+
+test('list keeps dotted legal names and SQL wildcard characters literal', async () => {
+  const frio = await create(fixture({ legalName: namespace + ' Frío S.A.' }));
+  const thousand = await create(fixture({ legalName: namespace + ' 1.000' }));
+  const literal = await create(fixture({ legalName: namespace + ' Literal %_\\' }));
+  for (const suffix of ['Frío SA', '1000', 'Literal XXX']) await create(fixture({ legalName: namespace + ' ' + suffix }));
+  for (const [q, id] of [
+    ['Frío S.A.', frio.id], ['1.000', thousand.id],
+    ['%', literal.id], ['_', literal.id], ['\\', literal.id], ['%_\\', literal.id],
+  ]) {
+    const response = await request('GET', '?q=' + encodeURIComponent(q));
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.total, 1);
+    assert.deepEqual(result.items.map(item => item.id), [id]);
+  }
+});
+
 test('query and path parsers reject malformed, repeated, nested and unexpected parameters', async () => {
   for (const [query, field, code] of [
     ['limit=0', 'query.limit', 'OUT_OF_RANGE'], ['limit=101', 'query.limit', 'OUT_OF_RANGE'],

@@ -142,6 +142,7 @@ The order is fixed at `legal_name ASC, id ASC`; there is no custom sort paramete
 
 Optional `q` is trimmed, nonblank text, maximum 100 characters. It matches a case-insensitive literal
 substring of `legalName` or `rut` (OR); escape SQL wildcards so `%` and `_` are literal characters.
+For `rut` matching only, a complete dotted RUT matching `/^\d{1,2}\.\d{3}\.\d{3}-[\dkK]$/` has its dots removed and `k` uppercased; `legalName` still uses the original trimmed `q`, and other values are left unchanged.
 It filters the existing list with the same limit/offset pagination, order, finance/management permissions
 and full Client item shape. No new clients endpoint is introduced.
 Count and items come from one database snapshot, apply the same filter and exclude deleted clients.
