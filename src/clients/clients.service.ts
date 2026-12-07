@@ -11,6 +11,7 @@ import type { SessionIdentity } from '../auth/session-token';
 import { DatabaseService } from '../database/database.service';
 import { literalLike } from '../http/literal-like';
 import { Party } from '../parties/party.entity';
+import { normalizeRutSearch } from '../parties/rut-input';
 import { Client } from './client.entity';
 import { createClientInput, patchClientInput, deleteClientInput, clientsQueryInput, duplicateRut, requireContact } from './client-input';
 import { ClientRelations } from './client-relations';
@@ -78,7 +79,9 @@ export class ClientsService {
     const db = await this.database.get();
     return db.transaction('REPEATABLE READ', async manager => {
       const qb = manager.createQueryBuilder(Client, 'c').innerJoinAndSelect('c.party', 'p').where('c.deleted_at IS NULL');
-      if (q) qb.andWhere('(p.legal_name ILIKE :q OR p.rut_key ILIKE :q)', { q: literalLike(q) });
+      if (q) qb.andWhere('(p.legal_name ILIKE :q OR p.rut_key ILIKE :rutQ)', {
+        q: literalLike(q), rutQ: literalLike(normalizeRutSearch(q)),
+      });
       const [rows, total] = await qb.orderBy('p.legal_name', 'ASC').addOrderBy('c.id', 'ASC').take(limit).skip(offset).getManyAndCount();
       return { items: rows.map(row => clientView(row)), total, limit, offset };
     });

@@ -4,6 +4,10 @@ export function canonicalRut(value: string) {
   return value.replace(/[.\s]/g, '').toUpperCase();
 }
 
+export function normalizeRutSearch(value: string) {
+  return /^\d{1,2}\.\d{3}\.\d{3}-[\dkK]$/.test(value) ? value.replace(/\./g, '').toUpperCase() : value;
+}
+
 export function withoutControls(value: string) {
   return [...value].every(character => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127);
 }
