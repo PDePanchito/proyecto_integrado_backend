@@ -12,6 +12,7 @@ import { requireContact } from '../clients/client-input';
 import { DatabaseService } from '../database/database.service';
 import { literalLike } from '../http/literal-like';
 import { Party } from '../parties/party.entity';
+import { normalizeRutSearch } from '../parties/rut-input';
 import { bankAccountColumns, type BankAccount, readBankAccount, sameBankAccount } from './supplier-bank-account';
 import { createSupplierInput, duplicates, patchSupplierInput, suppliersQueryInput } from './supplier-input';
 import { supplierView } from './supplier-view';
@@ -82,7 +83,9 @@ export class SuppliersService {
     const db = await this.database.get();
     return db.transaction('REPEATABLE READ', async manager => {
       const qb = manager.createQueryBuilder(Supplier, 's').innerJoinAndSelect('s.party', 'p');
-      if (q) qb.andWhere('(p.legal_name ILIKE :q OR p.rut_key ILIKE :q OR s.supplier_code ILIKE :q)', { q: literalLike(q) });
+      if (q) qb.andWhere('(p.legal_name ILIKE :q OR p.rut_key ILIKE :rutQ OR s.supplier_code ILIKE :q)', {
+        q: literalLike(q), rutQ: literalLike(normalizeRutSearch(q)),
+      });
       if (isActive !== undefined) qb.andWhere('s.is_active = :isActive', { isActive });
       const [rows, total] = await qb.orderBy('p.legal_name', 'ASC').addOrderBy('s.id', 'ASC').take(limit).skip(offset).getManyAndCount();
       return { items: rows.map(row => supplierView(row)), total, limit, offset };
