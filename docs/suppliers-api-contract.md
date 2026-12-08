@@ -114,13 +114,23 @@ A party that already has a supplier gives `rut` / `DUPLICATE`; a code already in
 `supplierCode` / `DUPLICATE`. When both happen, both details are returned. Concurrent creates with
 the same RUT produce one party, one supplier and one create event. New suppliers are active.
 
+`POST /api/suppliers` has no `Idempotency-Key` and no replay. Resending a confirmed create repeats
+validation and returns 400 `VALIDATION_FAILED` with `rut` / `DUPLICATE` (and `supplierCode` /
+`DUPLICATE` when the code also repeats), not the original 201. Uniqueness prevents duplicate rows but
+is not idempotent replay, so after an uncertain response look the supplier up by `rut` or
+`supplierCode` before retrying.
+
 `GET /api/suppliers?limit=1&offset=0` returns
 `{"items":[Supplier without bankAccount],"total":1,"limit":1,"offset":0}`-style envelopes with the
 same rules as clients: `limit` 1–100 (default 20), `offset` 0–2147483647 (default 0), a fixed order
 `legal_name ASC, id ASC`, and count and items from one snapshot. Optional `q` (trimmed, nonblank,
 at most 100 characters) is a case-insensitive literal substring of `legalName`, `rut` or
-`supplierCode`. Optional `isActive` is exactly `true` or `false`; without it the list includes
-active and inactive suppliers. D9 can use `?isActive=true&q=...` for its supplier selector.
+`supplierCode`; escape SQL wildcards so `%` and `_` stay literal. For the `rut` match only, a
+complete dotted RUT matching `/^\d{1,2}\.\d{3}\.\d{3}-[\dkK]$/` has its dots removed and `k`
+uppercased, so `66.666.666-6` also finds `66666666-6`; `legalName` and `supplierCode` keep the
+original trimmed `q`, and anything that is not a complete dotted RUT is left unchanged. Optional
+`isActive` is exactly `true` or `false`; without it the list includes active and inactive
+suppliers. D9 can use `?isActive=true&q=...` for its supplier selector.
 
 ## PATCH, versions and deactivation
 
@@ -143,7 +153,10 @@ Identity edits (`rut`, `legalName`, `businessLine`) change the shared party. The
 party first, then the supplier, and advances the version and `updatedAt` of the linked active client
 ficha (TER-05). Client identity edits do the same for the linked supplier. A stale client or
 supplier form therefore receives `VERSION_CONFLICT` instead of overwriting an identity change made
-from the other ficha. A RUT owned by another party gives `rut` / `DUPLICATE`.
+from the other ficha. A RUT owned by another party gives `rut` / `DUPLICATE`; on a PATCH that changes
+the RUT the colliding party may hold only a client ficha (parties are shared, CP-17), so the
+collision does not prove that a supplier already uses that RUT. The detail code is unchanged and the
+edit copy stays neutral.
 
 ## Validation
 
@@ -162,23 +175,36 @@ control characters. Required create fields: `supplierCode`, `rut`, `legalName`, 
 | `bankAccount.accountType` | `corriente`, `vista` or `ahorro`. |
 | `bankAccount.accountNumber` | Spaces removed and uppercased, then `^[0-9A-Z][0-9A-Z-]{3,29}$` (4–30 characters). |
 | `isActive` | PATCH only, JSON boolean. |
-| `q` | Like clients; also matches `supplierCode`. |
+| `q` | Like clients (the complete dotted-RUT normalization applies to the `rut` match); also matches `supplierCode`, which keeps the original `q`. |
 | `isActive` (query) | Exactly `true` or `false`. |
 | `version` | Required for PATCH; positive JSON integer, maximum 2147483647. |
+
+Structural validation runs before any uniqueness check: the API reports every independently
+detectable field error together in `details`, and a create or PATCH whose structure is invalid never
+reaches the `rut` or `supplierCode` duplicate lookup. As in clients, a malformed JSON body is
+rejected by the transport as 400 `BAD_REQUEST` and a wrong content type as 415
+`UNSUPPORTED_MEDIA_TYPE`, both before validation, so neither returns `VALIDATION_FAILED` details.
 
 ## Bank data storage
 
 The model calls the column `numero_cuenta_cifrado`, and the security standard requires sensitive data
 to be encrypted before it reaches the database. The account number is stored only as AES-256-GCM
-ciphertext (`v1:` prefix, random 96-bit IV, 128-bit tag), bound to the supplier's party ID as
-associated data so a value copied to another row does not decrypt. Bank name and account type are
-stored in plain text. The key is `SUPPLIER_BANK_DATA_KEY`: 32 random bytes as 43-character unpadded
-base64url, shared by all API instances, kept in backend secrets like `SESSION_SIGNING_KEY`.
+ciphertext: the persisted string is `v1:` followed by the base64url of the IV, the 128-bit tag and
+the ciphertext concatenated in that order. Each save uses a fresh random 96-bit IV, and the UTF-8
+string `omega:supplier-bank-account:<partyId>` is the additional authenticated data, so a ciphertext
+copied to another supplier's row fails to decrypt. `v1:` is a storage-format version, not a key
+identifier. Bank name and account type are stored in plain text. The key is `SUPPLIER_BANK_DATA_KEY`:
+32 random bytes as 43-character unpadded base64url, shared by all API instances and held in backend
+secrets. It is a separate secret from `SESSION_SIGNING_KEY`; changing it without re-encrypting the
+stored rows makes every saved number unreadable, and restoring a backup needs the key that wrote it.
 
 Without a valid key, suppliers without bank data still work; creating or editing an account, or a
-finance detail or edit of a supplier that has one, returns 500 `INTERNAL_ERROR` and saves nothing.
-Management and warehouse reads and management contact edits never use the key. Rotating
-the key requires re-encrypting existing rows; the `v1:` prefix leaves room for that, but rotation is
+finance detail or edit of a supplier that has one, returns 500 `INTERNAL_ERROR` and saves nothing. A
+missing, malformed or wrong key, a corrupt ciphertext and any GCM authentication failure all fail the
+same closed way, and a decrypt failure is never masked as `bankAccount: null`. Finance receives the
+full number, including in create and PATCH responses; management and warehouse never receive the
+number or the key, and their reads and management contact edits never touch it. Rotating the key
+requires re-encrypting existing rows; the `v1:` prefix leaves room for that, but automated rotation is
 outside the MVP. Bank values never appear in logs, errors or audit events.
 
 ## Failures and Spanish UI behavior
@@ -189,7 +215,8 @@ Error bodies, status codes and detail codes are the same as for clients. Supplie
 | --- | --- |
 | 404 `NOT_FOUND` | “El proveedor no está disponible. Vuelve a la lista y selecciona otro registro.” |
 | 409 `VERSION_CONFLICT` | “Este proveedor cambió mientras lo editabas. Actualiza los datos y revisa los cambios antes de guardar.” |
-| `rut` / `DUPLICATE` | “Este RUT ya está registrado como proveedor. Revisa el proveedor existente.” |
+| `rut` / `DUPLICATE` on create | “Este RUT ya está registrado como proveedor. Revisa el proveedor existente.” |
+| `rut` / `DUPLICATE` on PATCH | “Este RUT pertenece a otro registro. Revisa el RUT antes de guardar.” |
 | `supplierCode` / `DUPLICATE` | “Este código ya está asignado a otro proveedor.” |
 | `supplierCode` / `INVALID_FORMAT` | “Usa letras, números, guion o guion bajo, sin espacios (por ejemplo PRV-01).” |
 | `paymentDays` / `OUT_OF_RANGE` | “Ingresa un número entero de días entre 0 y 365.” |
@@ -223,9 +250,15 @@ of #28 and this change merges second adds the `suppliers` module and these three
 ## Migration
 
 The migration adds the ficha columns to `public.suppliers` with database checks matching these
-rules. Like D3, it refuses to run if `public.suppliers` already has rows, because it cannot invent
-contacts or payment days; production has no supplier API yet, so the table is expected to be empty.
-Existing D4 test fixtures are updated to create complete suppliers.
+rules. It takes an `ACCESS EXCLUSIVE` lock and aborts if `public.suppliers` already holds any row,
+because it cannot invent contacts or payment days for existing records. That table is not new to D1:
+the D4 inventory migrations create it and reference it (inventory rows carry a foreign key to
+`public.suppliers`), so the absence of a supplier HTTP API does not prove it is empty. Before
+deploying, run `SELECT count(*) FROM public.suppliers` on production; if it returns more than zero,
+stop and agree on a data migration that fills the new columns while preserving the existing IDs and
+references, rather than letting this migration fail. The guard rejects the migration only; it does not
+restrict the HTTP creates that run afterward. Existing D4 test fixtures are updated to create complete
+suppliers.
 
 ## Points to confirm with Francisco
 
