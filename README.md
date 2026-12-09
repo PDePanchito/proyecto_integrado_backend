@@ -265,7 +265,7 @@ remain deployment tasks for Francisco.
 The [MVP-D15 audit history API contract](docs/audit-api-contract.md) covers the read-only
 `/api/audit` routes: event list and detail, filters by date range, actor, module, action, entity,
 record and movement type, pagination, the actor list, Spanish error copy and the events still
-pending. It shows the events of the inventory, clients, jobs, costing and files modules. Only
+pending. It shows the events of the inventory, clients, suppliers, jobs, costing and files modules. Only
 Gerencia reads the history; other roles receive 403 and write methods receive 405. History reads
 never extend the idle session.
 
