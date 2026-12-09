@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { isHttpError } from 'http-errors';
+import { AuditHistoryError } from '../audit/audit-history.error';
 import { AuthError } from '../auth/auth.error';
 import { CostingError, jobCloseConditions } from '../costing/costing.error';
 import { ClientsError } from '../clients/clients.error';
@@ -39,7 +40,8 @@ export class ApiErrorFilter implements ExceptionFilter {
         conditions: jobCloseConditions.filter(condition => error.conditions?.includes(condition)) });
       return;
     }
-    if (error instanceof JobsError || error instanceof CostingError || error instanceof AuthError || error instanceof ClientsError || error instanceof InventoryError || error instanceof FilesError) {
+    if (error instanceof JobsError || error instanceof CostingError || error instanceof AuthError || error instanceof ClientsError
+      || error instanceof InventoryError || error instanceof FilesError || error instanceof AuditHistoryError) {
       response.status(error.getStatus()).json(auth ? error.getResponse() : { code: error.code });
       return;
     }

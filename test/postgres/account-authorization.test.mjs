@@ -43,6 +43,8 @@ const history = (id, outcome) => db.query(
 before(async () => {
   assert.ok(process.env.TEST_DATABASE_URL);
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+  // PostgreSQL-only suite: never start the audit worker against the MongoDB configured in .env.
+  delete process.env.MONGODB_URI;
   process.env.FRONTEND_ORIGIN = origin;
   process.env.SESSION_SIGNING_KEY = randomBytes(32).toString('base64url');
   db = await createPostgresDataSource(process.env.TEST_DATABASE_URL).initialize();

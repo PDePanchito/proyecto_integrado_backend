@@ -104,6 +104,8 @@ after(async () => {
     const ids = [...partyIds, ...ownParties.map(row => row.id)];
     await db.query('DELETE FROM public.clients WHERE party_id = ANY($1::int[])', [ids]);
     await db.query('DELETE FROM public.parties WHERE id = ANY($1::int[])', [ids]);
+    // Queued events would otherwise be delivered by the next suite whose worker reaches a MongoDB.
+    await db.query(`DELETE FROM public.audit_outbox WHERE payload #>> '{actor,userId}' = ANY($1::text[])`, [accountIds.map(String)]);
     for (const [table, column] of [['auth_events', 'account_id'], ['auth_sessions', 'account_id'], ['accounts', 'id']]) {
       await db.query(`DELETE FROM public.${table} WHERE ${column} = ANY($1::int[])`, [accountIds]);
     }
