@@ -62,6 +62,11 @@ test('history filter values cover exactly the events the audit schema accepts', 
   assert.deepEqual(values('action'), [...auditActions].sort());
   assert.deepEqual(values('module'), [...auditModules].sort());
   assert.deepEqual(values('entity'), [...auditEntities].sort());
+  assert.equal(new Set(auditActions).size, 23);
+  for (const action of ['supplier.create', 'supplier.update', 'supplier.contact.update']) {
+    assert.deepEqual(auditEventsQuery({ module: 'suppliers', action, entity: 'supplier', recordId: '8' }),
+      { limit: 20, offset: 0, module: 'suppliers', action, entity: 'supplier', recordId: 8 });
+  }
   const movement = options.find(option => option.shape.action.value === 'movement.create');
   assert.deepEqual([...movement.shape.details.shape.type.options].sort(), [...auditMovementTypes].sort());
 });
@@ -137,6 +142,44 @@ test('history views name their references and keep private values out', async ()
   queries.length = 0;
   assert.equal((await auditViews(manager, [rejected]))[0].record, null);
   assert.equal(queries.length, 0);
+});
+
+test('supplier views expose changed field names and the bank change flag without private values', async () => {
+  const event = (action, details) => ({ eventId: randomUUID(), occurredAt: new Date('2026-12-05T13:00:00Z'),
+    actor: { kind: 'user', userId: 1 }, module: 'suppliers', entity: 'supplier', recordId: 8, outcome: 'success', action, details });
+  const transition = { partyId: 2, versionBefore: 1, versionAfter: 2 };
+  const events = [
+    event('supplier.create', { partyId: 2, version: 1 }),
+    event('supplier.update', { ...transition, bankAccountChanged: false, changes: [
+      { field: 'legalName', before: 'Proveedor privado anterior', after: 'Proveedor privado nuevo' },
+      { field: 'paymentDays', before: 15, after: 30 }, { field: 'isActive', before: true, after: false },
+    ] }),
+    event('supplier.contact.update', { ...transition, changes: [
+      { field: 'contact.email', before: 'privado@demo.example', after: 'nuevo@demo.example' },
+      { field: 'contact.phone', before: null, after: '+56911112222' },
+    ] }),
+    event('supplier.update', { ...transition, changes: [], bankAccountChanged: true }),
+  ];
+  for (const item of events) assert.equal(auditEventSchema.safeParse(item).success, true, item.action);
+  const manager = { async query(sql) {
+    assert.ok(sql.includes('FROM public.accounts WHERE'));
+    return [{ id: 1, label: 'Gerente Demo' }];
+  } };
+  const views = await auditViews(manager, events);
+  assert.deepEqual(views.map(view => view.details), [
+    { partyId: 2, version: 1 },
+    { ...transition, bankAccountChanged: false, changedFields: ['legalName', 'paymentDays', 'isActive'] },
+    { ...transition, changedFields: ['contact.email', 'contact.phone'] },
+    { ...transition, bankAccountChanged: true, changedFields: [] },
+  ]);
+  for (const [index, view] of views.entries()) {
+    assert.deepEqual(view, { id: events[index].eventId, occurredAt: events[index].occurredAt.toISOString(),
+      actor: { kind: 'user', id: 1, displayName: 'Gerente Demo' }, module: 'suppliers', action: events[index].action,
+      entity: 'supplier', outcome: 'success', record: { kind: 'supplier', id: 8, label: null }, related: [], details: view.details });
+  }
+  const text = JSON.stringify(views);
+  for (const value of ['Proveedor privado', 'privado@demo.example', 'nuevo@demo.example', '+56911112222',
+    '"before"', '"after"', '"changes"', '"bankAccount"', 'accountNumber', 'ciphertext']) assert.ok(!text.includes(value), value);
 });
 
 test('job, costing and file events name their job, client and accounts without private values', async () => {

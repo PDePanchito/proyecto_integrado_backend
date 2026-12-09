@@ -1,7 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import type { AuditEvent } from './audit-event';
 
-type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client' | 'account' | 'labor_rate' | 'file';
+type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client' | 'supplier' | 'account' | 'labor_rate' | 'file';
 type Target = { kind: Kind; id: number };
 export type AuditReference = Target & { label: string | null };
 type Lookup = 'account' | 'warehouse' | 'movement' | 'job' | 'item';
@@ -51,6 +51,10 @@ function targets(event: AuditEvent): { record: Target | null; related: Target[] 
     case 'client.contact.update':
     case 'client.delete':
       return { record: { kind: 'client', id: event.recordId }, related: [] };
+    case 'supplier.create':
+    case 'supplier.update':
+    case 'supplier.contact.update':
+      return { record: { kind: 'supplier', id: event.recordId }, related: [] };
     case 'job.create':
       return { record: { kind: 'job', id: event.recordId }, related: distinct([...target('client', event.details.clientId),
         ...accounts([event.details.supervisorId, ...event.details.technicianIds])]) };
@@ -77,7 +81,9 @@ function targets(event: AuditEvent): { record: Target | null; related: Target[] 
 function details(event: AuditEvent) {
   switch (event.action) {
     case 'client.update':
-    case 'client.contact.update': {
+    case 'client.contact.update':
+    case 'supplier.update':
+    case 'supplier.contact.update': {
       const { changes, ...transition } = event.details;
       // Before/after values can hold personal or contact data; the history names only the changed fields.
       return { ...transition, changedFields: changes.map(change => change.field) };
@@ -91,6 +97,7 @@ function details(event: AuditEvent) {
     case 'count.authorize':
     case 'count.reject':
     case 'client.create':
+    case 'supplier.create':
     case 'client.delete':
     case 'job.create':
     case 'job.update':

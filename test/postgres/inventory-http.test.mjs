@@ -48,7 +48,7 @@ async function supplierFixture(supplierCode = code(), identity = {}) {
   const owner = await db.getRepository(Party).save({ rut: `${randomInt(10000000, 100000000)}-K`,
     legalName: 'Proveedor ficticio ' + namespace, businessLine: 'Materiales demo', ...identity });
   partyIds.push(owner.id);
-  const row = await db.getRepository(Supplier).save({ supplierCode, partyId: owner.id });
+  const row = await db.getRepository(Supplier).save({ supplierCode, partyId: owner.id, contactName: 'Contacto Demo', contactPhone: '+56900000001', paymentDays: 30 });
   supplierIds.push(row.id);
   return { supplier: row, party: owner };
 }

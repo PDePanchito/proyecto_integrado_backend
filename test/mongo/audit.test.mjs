@@ -110,3 +110,33 @@ test('D3 create/update/assignment audit actions round trip with Mongo deduplicat
     assert.equal(await reader.findById(invalidId), null);
   } finally { await reader.onModuleDestroy(); }
 });
+
+test('supplier audit actions round trip with Mongo deduplication and no bank data', async t => {
+  const uri = process.env.TEST_MONGODB_URI;
+  assert.ok(uri); assert.match(new URL(uri).pathname, /^\/[^/]+_test$/);
+  const inspect = new MongoClient(uri), collection = inspect.db().collection('audit_events');
+  const writer = new AuditService(uri);
+  const base = { occurredAt: new Date(), actor: { kind: 'user', userId: 12 }, module: 'suppliers', entity: 'supplier', recordId: 21, outcome: 'success' };
+  const transition = { partyId: 17, versionBefore: 1, versionAfter: 2 };
+  const events = [
+    { ...base, eventId: randomUUID(), action: 'supplier.create', details: { partyId: 17, version: 1 } },
+    { ...base, eventId: randomUUID(), action: 'supplier.update', details: { ...transition, bankAccountChanged: true,
+      changes: [{ field: 'paymentDays', before: 30, after: 45 }, { field: 'isActive', before: true, after: false }] } },
+    { ...base, eventId: randomUUID(), action: 'supplier.contact.update', details: { ...transition,
+      changes: [{ field: 'contact.email', before: 'old@demo.example', after: 'new@demo.example' }] } },
+  ];
+  const invalidId = randomUUID();
+  t.after(async () => { await writer.onModuleDestroy(); await collection.deleteMany({ _id: { $in: [...events.map(e => e.eventId), invalidId] } }); await inspect.close(); });
+  for (const event of events) {
+    await Promise.all(Array.from({ length: 6 }, () => writer.append(event)));
+    await assert.rejects(writer.append({ ...event, actor: { kind: 'user', userId: 99 } }), { code: 'AUDIT_ID_CONFLICT' });
+    await assert.rejects(writer.append({ ...event, eventId: invalidId, details: { ...event.details, accountNumber: 'DEMO-0000-0001' } }), { code: 'AUDIT_INVALID_EVENT' });
+  }
+  await writer.onModuleDestroy();
+  const reader = new AuditService(uri);
+  try {
+    for (const event of events) assert.deepEqual(await reader.findById(event.eventId), event);
+    assert.equal(await collection.countDocuments({ _id: { $in: events.map(e => e.eventId) } }), 3);
+    assert.equal(await reader.findById(invalidId), null);
+  } finally { await reader.onModuleDestroy(); }
+});

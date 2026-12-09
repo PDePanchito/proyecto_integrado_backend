@@ -3,7 +3,7 @@
 Reference for the management-only operation history required by
 [backend #18](https://github.com/PDePanchito/proyecto_integrado_backend/issues/18) (HU-40).
 Authentication follows the [login/session contract](login-session-contract.md). The
-[clients](clients-api-contract.md), [inventory](inventory-api-contract.md),
+[clients](clients-api-contract.md), [suppliers](suppliers-api-contract.md), [inventory](inventory-api-contract.md),
 [jobs](jobs-assignments-agenda-api-contract.md), [job costing](job-costing-api-contract.md) and
 [files](files-api-contract.md) modules write the events through the B4 outbox; this API only reads
 them from the MongoDB `audit_events` collection.
@@ -139,7 +139,7 @@ Client updates list the changed field paths, never their values:
 | `outcome` | `success`, or `failure` for a rejected warehouse creation attempt (the only failure shape today). |
 | `record` | Reference to the affected record, or null when a failed attempt created no row. |
 | `related` | Other references, in the order given per action below. |
-| `details` | The event’s allowlisted details; client changes are reduced to `changedFields`. |
+| `details` | The event’s allowlisted details; client and supplier changes are reduced to `changedFields`. |
 
 | Action | `record` | `related` | `details` |
 | --- | --- | --- | --- |
@@ -152,6 +152,9 @@ Client updates list the changed field paths, never their values:
 | `client.create` | Client | None | `partyId`, `version` |
 | `client.update`, `client.contact.update` | Client | None | `partyId`, `versionBefore`, `versionAfter`, `changedFields` |
 | `client.delete` | Client | None | `partyId`, `versionBefore`, `versionAfter`, `deletedAt` |
+| `supplier.create` | Supplier | None | `partyId`, `version` |
+| `supplier.update` | Supplier | None | `partyId`, `versionBefore`, `versionAfter`, `changedFields`, `bankAccountChanged` |
+| `supplier.contact.update` | Supplier | None | `partyId`, `versionBefore`, `versionAfter`, `changedFields` |
 | `job.create` | Job | Client, supervisor account, technician accounts | `clientId`, `supervisorId`, `technicianIds` |
 | `job.update` | Job | Client before and after (once when equal) | `clientIdBefore`, `clientIdAfter` |
 | `job.assign` | Job | Supervisor before and after (once when equal), added technicians, removed technicians | `supervisorIdBefore`, `supervisorIdAfter`, `addedTechnicianIds`, `removedTechnicianIds` |
@@ -160,6 +163,11 @@ Client updates list the changed field paths, never their values:
 | `file.upload` | File | Job, when linked | `jobId`, `sheetId`, `kind`, `slot`, `contentType`, `byteSize` |
 | `file.attach` | File | Job | `jobId`, `sheetId`, `slot` |
 | `file.delete` | File | Job, when linked | `jobId`, `sheetId`, `reason`: `author` or `orphan_expired` |
+
+Supplier `changedFields` can contain only `rut`, `legalName`, `businessLine`, `contact.name`,
+`contact.email`, `contact.phone`, `paymentTerms`, `paymentDays` and `isActive`. Contact updates
+include only the three `contact.*` fields. A bank-only update has `changedFields: []` and
+`bankAccountChanged: true`; no bank field names or values are returned.
 
 Each reference is `{"kind","id","label"}`:
 
@@ -170,7 +178,7 @@ Each reference is `{"kind","id","label"}`:
 | `job` | Job code, e.g. `OBR-001` |
 | `item` | Item code, e.g. `ART-001` |
 | `account` | Account display name, the same one shown for actors |
-| `client`, `reversal_request`, `count`, `labor_rate`, `file` | Always null; show the type and ID, e.g. “Cliente 41” |
+| `client`, `supplier`, `reversal_request`, `count`, `labor_rate`, `file` | Always null; show the type and ID, e.g. “Cliente 41” |
 
 Labels are read from PostgreSQL when the page is served, in one REPEATABLE READ snapshot. They are
 current values, not copies stored in the event: a renamed warehouse or account shows its new name.
@@ -182,14 +190,15 @@ Suggested Spanish labels:
 
 | Code | UI label |
 | --- | --- |
-| `inventory`, `clients`, `jobs`, `costing`, `files` | Inventario, Clientes, Obras, Costeo, Archivos |
-| `warehouse`, `movement`, `reversal_request`, `count`, `client`, `job`, `labor_rate`, `file` | Bodega, Movimiento, Solicitud de reversa, Conteo, Cliente, Obra, Tarifa de mano de obra, Archivo |
+| `inventory`, `clients`, `suppliers`, `jobs`, `costing`, `files` | Inventario, Clientes, Proveedores, Obras, Costeo, Archivos |
+| `warehouse`, `movement`, `reversal_request`, `count`, `client`, `supplier`, `job`, `labor_rate`, `file` | Bodega, Movimiento, Solicitud de reversa, Conteo, Cliente, Proveedor, Obra, Tarifa de mano de obra, Archivo |
 | `item`, `account` references | Artículo, Cuenta |
 | `warehouse.create` | Creación de bodega |
 | `movement.create` | Movimiento de inventario; by `details.type`: Ingreso por compra, Salida a obra, Devolución de obra, Merma, Reversa, Ajuste por conteo |
 | `reversal.request`, `reversal.authorize`, `reversal.reject` | Solicitud de reversa, Reversa autorizada, Reversa rechazada |
 | `count.create`, `count.authorize`, `count.reject` | Conteo registrado, Conteo autorizado, Conteo rechazado |
 | `client.create`, `client.update`, `client.contact.update`, `client.delete` | Cliente creado, Cliente actualizado, Contacto de cliente actualizado, Cliente eliminado |
+| `supplier.create`, `supplier.update`, `supplier.contact.update` | Proveedor creado, Proveedor actualizado, Contacto de proveedor actualizado |
 | `job.create`, `job.update`, `job.assign`, `job.close` | Obra creada, Obra actualizada, Asignación de obra actualizada, Obra finalizada |
 | `labor_rate.create` | Tarifa de mano de obra registrada |
 | `file.upload`, `file.attach`, `file.delete` | Archivo subido, Archivo asociado a una obra, Archivo eliminado |
@@ -210,9 +219,9 @@ order across pages.
 | `from` | ISO 8601 datetime with seconds and `Z` or `±HH:MM`; inclusive (`occurredAt >= from`). |
 | `to` | Same format; exclusive (`occurredAt < to`). With `from`, it must be later than `from`. |
 | `actor` | `system`, or a positive account ID from `GET /actors`. |
-| `module` | `inventory`, `clients`, `jobs`, `costing` or `files`. |
-| `action` | One of the twenty action codes above. |
-| `entity` | `warehouse`, `movement`, `reversal_request`, `count`, `client`, `job`, `labor_rate` or `file`. |
+| `module` | `inventory`, `clients`, `suppliers`, `jobs`, `costing` or `files`. |
+| `action` | One of the 23 action codes above. |
+| `entity` | `warehouse`, `movement`, `reversal_request`, `count`, `client`, `supplier`, `job`, `labor_rate` or `file`. |
 | `recordId` | Positive integer; requires `entity`, because record IDs repeat across entities. |
 | `movementType` | `ingreso_compra`, `egreso_obra`, `devolucion_obra`, `merma`, `reversa` or `ajuste_conteo`; requires `action=movement.create`. |
 
@@ -300,9 +309,11 @@ description or location; labor-rate events carry no rate or reason; file events 
 name, checksum, storage key or URL. Actor and account reference names are account display names;
 usernames and roles are not returned.
 
-Client update events store each changed field’s before and after values in MongoDB. Those values
-can contain personal or contact data, so the API returns only `changedFields`. Client, reversal
-request, count, labor rate and file references carry no label.
+Client and supplier update events store each changed field’s before and after values in MongoDB.
+Those values can contain personal or contact data, so the API returns only `changedFields`, along
+with the IDs and versions above and `bankAccountChanged` for `supplier.update`. Supplier bank data
+never enters the audit event or history: only that boolean indicates a bank account change. Client,
+supplier, reversal request, count, labor rate and file references carry no label.
 
 The application has no route that edits or deletes audit events: write methods answer 405, only
 the backend writer inserts events, and an event ID cannot be reused for a different payload.
@@ -335,6 +346,7 @@ The history shows the events that modules emit today:
 | --- | --- |
 | Inventory (D4/D5) | `movement.create` (all six types), `reversal.request`, `reversal.authorize`, `reversal.reject`, `count.create`, `count.authorize`, `count.reject` |
 | Clients (B4) | `client.create`, `client.update`, `client.contact.update`, `client.delete` |
+| Suppliers (D1) | `supplier.create`, `supplier.update`, `supplier.contact.update` |
 | Jobs (D3) | `job.create`, `job.update`, `job.assign` |
 | Costing (D12) | `job.close`, `labor_rate.create` |
 | Files (B5) | `file.upload`, `file.attach`, `file.delete`; the hourly cleanup deletes expired unattached files with the system actor |
@@ -347,7 +359,7 @@ decision with the reviewer or the owning module:
   deactivations in `account_deactivation_events`. Neither reaches MongoDB or this API.
 - Automatic approvals: D6 must emit its service-sheet approval with `actor: {"kind":"system"}`.
   Today only the files cleanup (`file.delete` with `reason: orphan_expired`) uses a system actor.
-- Service sheets (D6), payments, suppliers (D1) and catalogs (D2) emit no audit events yet. Until
+- Service sheets (D6), payments and catalogs (D2) emit no audit events yet. Until
   D6 defines its sheet record, file events keep `sheetId` as a plain number in `details`.
 - PDF/Excel export of the filtered history is not implemented.
 - Showing client legal names or before/after values requires a decision on personal data.

@@ -19,10 +19,12 @@ import { FilesModule, type FilesProviders } from './files/files.module';
 import { FILES_CLEANUP_OPTIONS, FilesCleanupWorker, type FilesCleanupWorkerOptions } from './files/files-cleanup.worker';
 import { FilesStorage } from './files/storage/files-storage';
 import { InventoryService } from './inventory/inventory.service';
+import { SuppliersController } from './suppliers/suppliers.controller';
+import { SuppliersService } from './suppliers/suppliers.service';
 
 @Module({ imports: [JobsModule, HealthModule, AuditModule, DatabaseModule],
-  controllers: [AuthController, ClientsController, InventoryController, AuditController],
-  providers: [AuthService, ClientsService, InventoryService, AuditHistoryService, {
+  controllers: [AuthController, ClientsController, SuppliersController, InventoryController, AuditController],
+  providers: [AuthService, ClientsService, SuppliersService, InventoryService, AuditHistoryService, {
     // Stop workers before the imported database/storage modules close their resources.
     provide: FilesCleanupWorker, inject: [DatabaseService, FilesStorage, AuditOutboxService, FILES_CLEANUP_OPTIONS],
     useFactory: (database: DatabaseService, storage: FilesStorage, outbox: AuditOutboxService, options: FilesCleanupWorkerOptions) =>

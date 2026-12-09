@@ -81,7 +81,8 @@ before(async () => {
   warehouse = await db.getRepository(Warehouse).save({ name: 'Bodega Prueba ' + namespace });
   party = await db.getRepository(Party).save({ rut: `${randomInt(10000000, 100000000)}-K`,
     legalName: 'Proveedor ficticio ' + namespace, businessLine: 'Materiales demo' });
-  supplier = await db.getRepository(Supplier).save({ supplierCode: code(), partyId: party.id });
+  supplier = await db.getRepository(Supplier).save({ supplierCode: code(), partyId: party.id,
+    contactName: 'Contacto Demo', contactPhone: '+56900000001', paymentDays: 30 });
   item = await db.getRepository(Item).save({ itemCode: code(), name: 'Artículo ficticio', unit: 'UN', currentListPrice: '125.50' });
   job = await completeJob(db.manager, {}, { supervisorId: accounts.supervisor.id, technicianIds: [accounts.technician.id] });
   jobIds.push(job.id);
@@ -245,6 +246,49 @@ test('system and user actors are filtered apart, newest first, with stable pagin
   const missing = await call('GET', '/api/audit/events/' + randomUUID());
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { code: 'NOT_FOUND' });
+});
+
+test('supplier history filters and detail reads expose field names without private or bank data', async () => {
+  const day = Date.UTC(2001, 0, 1) + randomInt(0, 15 * 365) * 86400000;
+  const at = minutes => new Date(day + minutes * 60000);
+  const window = { from: at(0).toISOString(), to: at(60).toISOString(), module: 'suppliers', entity: 'supplier', recordId: supplier.id };
+  const transition = { partyId: party.id, versionBefore: 1, versionAfter: 2 };
+  const event = (minutes, action, details) => ({ eventId: randomUUID(), occurredAt: at(minutes),
+    actor: { kind: 'user', userId: accounts.finance.id }, module: 'suppliers', entity: 'supplier', recordId: supplier.id,
+    outcome: 'success', action, details });
+  const injected = [
+    event(1, 'supplier.create', { partyId: party.id, version: 1 }),
+    event(2, 'supplier.update', { ...transition, bankAccountChanged: true, changes: [
+      { field: 'legalName', before: 'Proveedor privado anterior', after: 'Proveedor privado nuevo' },
+      { field: 'paymentDays', before: 15, after: 30 }, { field: 'isActive', before: true, after: false },
+    ] }),
+    event(3, 'supplier.contact.update', { ...transition, changes: [
+      { field: 'contact.email', before: null, after: 'privado@demo.example' },
+      { field: 'contact.phone', before: null, after: '+56911112222' },
+    ] }),
+  ];
+  eventIds.push(...injected.map(entry => entry.eventId));
+  for (const entry of injected) await app.get(AuditService).append(entry);
+  const listed = await history(window);
+  assert.equal(listed.value.total, 3);
+  assert.deepEqual(ids(listed), injected.toReversed().map(entry => entry.eventId));
+  const expected = [
+    { partyId: party.id, version: 1 },
+    { ...transition, bankAccountChanged: true, changedFields: ['legalName', 'paymentDays', 'isActive'] },
+    { ...transition, changedFields: ['contact.email', 'contact.phone'] },
+  ];
+  for (const [index, entry] of injected.entries()) {
+    const filtered = await history({ ...window, action: entry.action });
+    assert.equal(filtered.value.total, 1);
+    const [view] = filtered.value.items;
+    assert.deepEqual(view, { id: entry.eventId, occurredAt: entry.occurredAt.toISOString(),
+      actor: { kind: 'user', id: accounts.finance.id, displayName: people.finance }, module: 'suppliers', action: entry.action,
+      entity: 'supplier', outcome: 'success', record: { kind: 'supplier', id: supplier.id, label: null },
+      related: [], details: expected[index] });
+    assert.deepEqual(await detail(entry.eventId), view);
+  }
+  for (const value of ['Proveedor privado', 'privado@demo.example', '+56911112222', party.legalName,
+    '"before"', '"after"', '"changes"', '"bankAccount"', 'accountNumber', 'ciphertext']) assert.ok(!listed.text.includes(value), value);
 });
 
 test('job, costing and file events reach the history with job codes and account names', async () => {

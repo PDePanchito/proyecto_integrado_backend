@@ -91,6 +91,8 @@ test('management queries are validated first and then report the missing audit s
   const id = randomUUID();
   for (const path of ['/events', '/events?actor=system&module=inventory&action=movement.create&movementType=egreso_obra&limit=100&offset=5',
     `/events?from=2026-12-01T00:00:00-03:00&to=2026-12-02T00:00:00-03:00&actor=${accounts.warehouse.id}&entity=movement&recordId=1`,
+    ...['supplier.create', 'supplier.update', 'supplier.contact.update'].map(action =>
+      `/events?module=suppliers&entity=supplier&recordId=1&action=${action}`),
     '/events/' + id, '/events/' + id.toUpperCase()]) {
     await error(await request('GET', path), 503, 'AUDIT_UNAVAILABLE');
   }
