@@ -1,3 +1,5 @@
+import { ItemsController } from './items/items.controller';
+import { ItemsService } from './items/items.service';
 import { JobsModule } from './jobs/jobs.module';
 import { CostingModule, type CostingProviders } from './costing/costing.module';
 import { Module, type DynamicModule } from '@nestjs/common';
@@ -23,8 +25,8 @@ import { SuppliersController } from './suppliers/suppliers.controller';
 import { SuppliersService } from './suppliers/suppliers.service';
 
 @Module({ imports: [JobsModule, HealthModule, AuditModule, DatabaseModule],
-  controllers: [AuthController, ClientsController, SuppliersController, InventoryController, AuditController],
-  providers: [AuthService, ClientsService, SuppliersService, InventoryService, AuditHistoryService, {
+  controllers: [ItemsController, AuthController, ClientsController, SuppliersController, InventoryController, AuditController],
+  providers: [ItemsService, AuthService, ClientsService, SuppliersService, InventoryService, AuditHistoryService, {
     // Stop workers before the imported database/storage modules close their resources.
     provide: FilesCleanupWorker, inject: [DatabaseService, FilesStorage, AuditOutboxService, FILES_CLEANUP_OPTIONS],
     useFactory: (database: DatabaseService, storage: FilesStorage, outbox: AuditOutboxService, options: FilesCleanupWorkerOptions) =>

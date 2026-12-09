@@ -75,6 +75,19 @@ const supplierChange = z.union([
 export type SupplierAuditChange = z.infer<typeof supplierChange>;
 const supplierChanges = z.array(supplierChange).max(supplierAuditTextFields.length + 2)
   .refine(value => new Set(value.map(item => item.field)).size === value.length);
+// Item catalog events never store field values, including price values.
+export const itemAuditFields = [
+  'name', 'unit', 'currentListPrice', 'minimumStock', 'criticalStock', 'location', 'description', 'isActive',
+] as const;
+const itemEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(), actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+  module: z.literal('items'), entity: z.literal('item'), recordId, outcome: z.literal('success'),
+});
+const itemTransition = z.strictObject({
+  versionBefore: recordId, versionAfter: recordId,
+  changedFields: z.array(z.enum(itemAuditFields)).min(1).max(itemAuditFields.length)
+    .refine(value => new Set(value).size === value.length),
+}).refine(value => value.versionAfter === value.versionBefore + 1);
 const inventoryEvent = z.strictObject({
   eventId: auditEventId, occurredAt: z.date(),
   actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
@@ -98,6 +111,8 @@ const jobEvent = z.strictObject({
 const jobIds = z.array(recordId).max(100).refine(ids => ids.every((id, i) => i === 0 || id > ids[i - 1]));
 
 export const auditEventSchema = z.discriminatedUnion('action', [
+  itemEvent.extend({ action: z.literal('item.create'), details: z.strictObject({ version: recordId }) }),
+  itemEvent.extend({ action: z.literal('item.update'), details: itemTransition }),
   jobEvent.extend({ action: z.literal('job.create'), details: z.strictObject({ clientId: recordId, supervisorId: recordId, technicianIds: jobIds }) }),
   jobEvent.extend({ action: z.literal('job.update'), details: z.strictObject({ clientIdBefore: recordId, clientIdAfter: recordId }) }),
   jobEvent.extend({ action: z.literal('job.assign'), details: z.strictObject({ supervisorIdBefore: recordId,

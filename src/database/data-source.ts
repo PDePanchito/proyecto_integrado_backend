@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { AddItemFicha1796601600000 } from './migrations/1796601600000-add-item-ficha';
 import { AddJobsAssignmentsAgenda1796428800000 } from './migrations/1796428800000-add-jobs-assignments-agenda';
 import { AddSupplierFicha1796515200000 } from './migrations/1796515200000-add-supplier-ficha';
 import { JobAssignment } from '../jobs/job-assignment.entity';
@@ -54,7 +55,7 @@ export function createPostgresDataSource(url: string): DataSource {
       AuthTransitions1794873600000, AccountDeactivationEvents1794960000000,
       CreatePartiesAndClients1795651200000,
       CreateInventoryCatalogs1795737600000, CreateInventory1795824000000, CreateFiles1795910400000, FileDeletionReason1795996800000, CreateJobCosting1796083200000, AddJobsAssignmentsAgenda1796428800000,
-      AddSupplierFicha1796515200000,
+      AddSupplierFicha1796515200000, AddItemFicha1796601600000,
     ],
     synchronize: false,
     migrationsRun: false,

@@ -1,3 +1,4 @@
+import { AddItemFicha1796601600000 } from '../../dist/database/migrations/1796601600000-add-item-ficha.js';
 import { AddJobsAssignmentsAgenda1796428800000 } from '../../dist/database/migrations/1796428800000-add-jobs-assignments-agenda.js';
 import { AddSupplierFicha1796515200000 } from '../../dist/database/migrations/1796515200000-add-supplier-ficha.js';
 import { completeJob } from '../helpers/jobs.mjs';
@@ -43,6 +44,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
     // All DDL and fictitious fixtures roll back together, preserving existing data/history.
+    await new AddItemFicha1796601600000().down(runner);
     await supplierMigration.down(runner);
     await new AddJobsAssignmentsAgenda1796428800000().down(runner);
     await new CreateJobCosting1796083200000().down(runner);
@@ -56,6 +58,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     await new CreateJobCosting1796083200000().up(runner);
     await new AddJobsAssignmentsAgenda1796428800000().up(runner);
     await supplierMigration.up(runner);
+    await new AddItemFicha1796601600000().up(runner);
     const repo = (entity) => runner.manager.getRepository(entity);
     const account = await repo(Account).save({
       username: `inventory-demo-${randomUUID()}`, displayName: 'Inventario Demo', role: 'warehouse',
@@ -213,15 +216,16 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       await flush();
     });
 
-    await t.test('catalog units, canonical codes, positive prices, thresholds, statuses and uniqueness are constrained', async () => {
+    await t.test('catalog units, canonical codes, nonnegative prices, thresholds, statuses and uniqueness are constrained', async () => {
       for (const unit of ['KG', '', 'un']) await rejectsConstraint(() => repo(Item).update(unitItem.id, { unit }));
       for (const itemCode of ['', '-A', 'a', 'A A', 'A'.repeat(41)]) {
         await rejectsConstraint(() => repo(Item).update(unitItem.id, { itemCode }));
       }
-      for (const change of [{ currentListPrice: '0' }, { currentListPrice: '-1' }, { currentListPrice: 'NaN' },
+      for (const change of [{ currentListPrice: '-1' }, { currentListPrice: 'NaN' },
         { minimumStock: '-1' }, { minimumStock: 'NaN' }, { criticalStock: '-1' }, { criticalStock: '0.001' }, { criticalStock: 'NaN' }]) {
         await rejectsConstraint(() => repo(Item).update(unitItem.id, change));
       }
+      await repo(Item).update(unitItem.id, { currentListPrice: '0' });
       await repo(Item).update(unitItem.id, { minimumStock: '10.125', criticalStock: '10.125' });
       await rejectsConstraint(() => repo(Item).insert({ itemCode: unitItem.itemCode, name: 'Duplicado', unit: 'UN', currentListPrice: '1' }), '23505');
       await rejectsConstraint(() => repo(Job).insert({ ...job, id: undefined, jobCode: job.jobCode, name: 'Duplicada' }), '23505');
@@ -526,6 +530,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
 
     await t.test('down removes populated inventory tables and trigger functions; both migrations can run again', async () => {
       await count(); await request(original.id); await flush();
+      await new AddItemFicha1796601600000().down(runner);
       await supplierMigration.down(runner);
       await new AddJobsAssignmentsAgenda1796428800000().down(runner);
       await new CreateJobCosting1796083200000().down(runner);
@@ -545,6 +550,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
       await new CreateJobCosting1796083200000().up(runner);
       await new AddJobsAssignmentsAgenda1796428800000().up(runner);
       await supplierMigration.up(runner);
+      await new AddItemFicha1796601600000().up(runner);
       for (const entity of inventoryEntities) assert.equal(await repo(entity).count(), 0);
     });
   } finally {

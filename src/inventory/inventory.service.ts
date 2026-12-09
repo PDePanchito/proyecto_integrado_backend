@@ -252,6 +252,7 @@ export class InventoryService {
     const lines: Line[] = value.lines.map((line, index) => {
       const item = items.get(line.itemId)!;
       integerQuantity(item.unit, line.quantity, `lines.${index}.quantity`);
+      if (!('unitCost' in line) && !/[1-9]/.test(item.currentListPrice)) input.invalid(`lines.${index}.itemId`, 'OUT_OF_RANGE');
       return { itemId: item.id, unit: item.unit, quantity: line.quantity,
         unitCost: 'unitCost' in line ? line.unitCost : item.currentListPrice,
         stockSign: ['ingreso_compra', 'devolucion_obra'].includes(value.type) ? 1 : -1,
@@ -260,7 +261,8 @@ export class InventoryService {
     await this.lockBalances(manager, value.warehouseId, ids, jobId);
     await this.applyBalances(manager, value.warehouseId, jobId, lines);
     if (value.type === 'ingreso_compra') for (const line of lines) await manager.query(
-      'UPDATE public.items SET current_list_price=$2::numeric WHERE id=$1', [line.itemId, line.unitCost]);
+      `UPDATE public.items SET current_list_price=$2::numeric, version=version+1
+        WHERE id=$1 AND current_list_price IS DISTINCT FROM $2::numeric`, [line.itemId, line.unitCost]);
     const id = await this.insertMovement(manager, { type: value.type, warehouseId: value.warehouseId, authorId: actorId,
       occurredAt: new Date(value.occurredAt), jobId, supplierId: value.type === 'ingreso_compra' ? value.supplierId : null,
       documentNumber: value.type === 'ingreso_compra' ? value.documentNumber : null,
@@ -342,6 +344,7 @@ export class InventoryService {
       const balance = await manager.findOneByOrFail(InventoryBalance, { warehouseId: count.warehouseId, itemId: count.itemId });
       if (balance.version !== count.expectedVersion) throw new InventoryError('VERSION_CONFLICT');
       const [diff] = await manager.query('SELECT abs(difference)::text AS quantity, sign(difference)::integer AS sign FROM public.inventory_counts WHERE id=$1', [id]);
+      if (!/[1-9]/.test(items.get(count.itemId)!.currentListPrice)) input.invalid('itemId', 'OUT_OF_RANGE');
       const lines: Line[] = [{ itemId: count.itemId, unit: count.unit, quantity: diff.quantity, stockSign: diff.sign,
         deliveredSign: 0, unitCost: items.get(count.itemId)!.currentListPrice }];
       await this.applyBalances(manager, count.warehouseId, null, lines);

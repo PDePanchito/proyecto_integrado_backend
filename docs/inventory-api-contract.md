@@ -427,7 +427,8 @@ Gerencia’s item has the additional field `"currentListPrice":"85000.00"`. The 
 Lookups include inactive items/suppliers and closed jobs for history display. New ordinary
 movements reject inactive items/suppliers with `OUT_OF_RANGE`; outputs/returns require
 `en_proceso`, otherwise `JOB_CLOSED`. Job statuses remain `en_proceso` / `finalizada`
-(UI: En curso / Cerrada). This delivery has no catalog create/edit API.
+(UI: En curso / Cerrada). Item catalog create/edit is provided by the [MVP-D2 items API](items-api-contract.md);
+its form never modifies stock.
 
 ## Validation
 
@@ -484,8 +485,14 @@ A new intended operation needs a new key. Do not reuse a successful count key to
 new physical count or a successful decision key for a different decision.
 
 Each purchase line stores its immutable `unitCost` and updates `items.current_list_price` in
-the same transaction. Output, return, loss and count adjustment copy the current locked item
-price. Concurrent purchases serialize price updates; later movements see a consistent price.
+the same transaction. Since D2, an effective price change also advances the item catalog version;
+a stale catalog PATCH then receives `VERSION_CONFLICT`. This is covered by the movement event,
+without an additional catalog event or price values in audit. Output, return, loss and count adjustment copy the current locked item
+price. D2 permits a zero catalog price, but D4 still requires positive movement costs: an
+output/return/loss that would copy zero fails with `lines.<index>.itemId` / `OUT_OF_RANGE`, and
+a count authorization with zero price fails with `itemId` / `OUT_OF_RANGE`, without changing stock
+or recording a movement. Management can set a positive catalog price, or a purchase with a positive
+unit cost can update it. Concurrent purchases serialize price updates; later movements see a consistent price.
 A reversal uses the **original** line cost, even if the current list price changed. Reversing
 a purchase does not restore the previous list price. Calculations use PostgreSQL numeric.
 
