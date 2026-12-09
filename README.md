@@ -386,3 +386,7 @@ The client can switch on the top-level `code`, then on each validation detail's 
 | 500 | INTERNAL_ERROR | Unexpected server exception | No pudimos completar la solicitud. Inténtalo más tarde. |
 
 Clients should allow for additional codes and use a Spanish fallback when a code is unknown. The API omits exception messages, stack traces, submitted values and request URLs from these errors.
+
+## Manual backups
+
+A complete manual copy has three parts from the same maintenance window: PostgreSQL, the MongoDB audit database and the private files under the R2 `b5/` prefix. [MVP-V4 manual backups](docs/manual-backups.md) describes how to copy both databases with Docker into a new private folder per copy, check them and record them. The [private files backup](docs/files-backup-v4.md) copies the R2 objects with their own PostgreSQL dump while the backend is stopped. Copies and connection files never go into the repository. These procedures are an interim manual alternative to HU-42, without automatic scheduling, alerts or a full restore test.
