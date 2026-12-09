@@ -1,3 +1,4 @@
+import { ItemsError } from '../items/items.error';
 import { JobsError } from '../jobs/jobs.error';
 import {
   ArgumentsHost, Catch, ExceptionFilter, HttpException,
@@ -42,7 +43,7 @@ export class ApiErrorFilter implements ExceptionFilter {
       return;
     }
     if (error instanceof JobsError || error instanceof CostingError || error instanceof AuthError || error instanceof ClientsError
-      || error instanceof SuppliersError || error instanceof InventoryError || error instanceof FilesError || error instanceof AuditHistoryError) {
+      || error instanceof ItemsError || error instanceof SuppliersError || error instanceof InventoryError || error instanceof FilesError || error instanceof AuditHistoryError) {
       response.status(error.getStatus()).json(auth ? error.getResponse() : { code: error.code });
       return;
     }

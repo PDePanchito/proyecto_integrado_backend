@@ -370,3 +370,25 @@ test('audit storage failures answer 503 and unexpected failures stay generic', a
     assert.deepEqual(await response.json(), { code: 'INTERNAL_ERROR' });
   }
 });
+
+test('item catalog events are filterable in management history without price values', async () => {
+  const at = new Date('2000-01-01T00:00:00.000Z');
+  const injected = [
+    { action: 'item.create', details: { version: 1 } },
+    { action: 'item.update', details: { versionBefore: 1, versionAfter: 2, changedFields: ['currentListPrice', 'location'] } },
+  ].map((value, index) => ({ ...value, eventId: randomUUID(), occurredAt: new Date(at.getTime() + index * 1000),
+    actor: { kind: 'user', userId: accounts.management.id }, module: 'items', entity: 'item', recordId: item.id, outcome: 'success' }));
+  eventIds.push(...injected.map(entry => entry.eventId));
+  for (const entry of injected) await app.get(AuditService).append(entry);
+  const listed = await history({ module: 'items', entity: 'item', recordId: item.id });
+  assert.equal(listed.value.total, 2);
+  assert.deepEqual(ids(listed), injected.toReversed().map(entry => entry.eventId));
+  for (const entry of injected) {
+    const filtered = await history({ module: 'items', action: entry.action, entity: 'item', recordId: item.id });
+    const [view] = filtered.value.items;
+    assert.deepEqual(view.record, { kind: 'item', id: item.id, label: item.itemCode });
+    assert.deepEqual(view.details, entry.details);
+    assert.deepEqual(await detail(entry.eventId), view);
+    assert.equal(Object.hasOwn(view.details, 'currentListPrice'), false);
+  }
+});

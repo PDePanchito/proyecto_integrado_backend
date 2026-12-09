@@ -989,3 +989,30 @@ for (const first of ['inventory', 'client']) test(`D3 client reassignment versus
     }
   } finally { resume.resolve(); await Promise.allSettled([a, b]); outbox.insert = insert; }
 });
+
+test('D2 prices advance catalog versions on purchase and zero prices fail D4 validation atomically', async () => {
+  const entry = await item('M');
+  const catalog = base.replace('/inventory', '/items') + '/' + entry.id;
+  const catalogRequest = (method, body) => fetch(catalog, { method,
+    headers: { origin, 'x-omega-request': '1', 'content-type': 'application/json', cookie: cookies.management },
+    ...(body && { body: JSON.stringify(body) }) });
+  await seed(entry, '10', '200.00');
+  const afterPurchase = await success(await catalogRequest('GET'), 200);
+  assert.equal(afterPurchase.version, entry.version + 1);
+  await error(await catalogRequest('PATCH', { expectedVersion: entry.version, currentListPrice: '1' }), 409, 'VERSION_CONFLICT');
+  await seed(entry, '1', '200.00');
+  assert.equal((await success(await catalogRequest('GET'), 200)).version, afterPurchase.version, 'Same price does not advance catalog version');
+  const zero = await success(await catalogRequest('PATCH', { expectedVersion: afterPurchase.version, currentListPrice: '0' }), 200);
+  const before = await balance(entry);
+  const response = await request('POST', '/movements', ordinary('merma', [{ itemId: entry.id, quantity: '1' }], { reason: 'Demo' }));
+  noCosts(await error(response, 400, 'VALIDATION_FAILED', 'lines.0.itemId', 'OUT_OF_RANGE'));
+  assert.deepEqual(await balance(entry), before);
+  const pending = await count(entry, '12');
+  await error(await decision('counts', pending.id), 400, 'VALIDATION_FAILED', 'itemId', 'OUT_OF_RANGE');
+  assert.deepEqual(await balance(entry), before);
+  await error(await catalogRequest('PATCH', { expectedVersion: zero.version, unit: 'UN' }),
+    400, 'VALIDATION_FAILED', 'unit', 'OUT_OF_RANGE');
+  const restored = await success(await catalogRequest('PATCH', { expectedVersion: zero.version, currentListPrice: '1' }), 200);
+  assert.equal(restored.version, zero.version + 1);
+  await create(ordinary('merma', [{ itemId: entry.id, quantity: '1' }], { reason: 'Demo' }));
+});

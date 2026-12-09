@@ -140,3 +140,27 @@ test('supplier audit actions round trip with Mongo deduplication and no bank dat
     assert.equal(await reader.findById(invalidId), null);
   } finally { await reader.onModuleDestroy(); }
 });
+
+test('item audit actions deduplicate exactly and reject field values at ingestion', async t => {
+  const uri = process.env.TEST_MONGODB_URI;
+  assert.ok(uri); assert.match(new URL(uri).pathname, /^\/[^/]+_test$/);
+  const inspect = new MongoClient(uri), collection = inspect.db().collection('audit_events');
+  const writer = new AuditService(uri);
+  const base = { occurredAt: new Date(), actor: { kind: 'user', userId: 12 }, module: 'items', entity: 'item', recordId: 21, outcome: 'success' };
+  const events = [
+    { ...base, eventId: randomUUID(), action: 'item.create', details: { version: 1 } },
+    { ...base, eventId: randomUUID(), action: 'item.update', details: { versionBefore: 1, versionAfter: 2,
+      changedFields: ['currentListPrice', 'isActive'] } },
+  ];
+  t.after(async () => {
+    try { await writer.onModuleDestroy(); await collection.deleteMany({ _id: { $in: events.map(event => event.eventId) } }); }
+    finally { await inspect.close(); }
+  });
+  for (const event of events) {
+    await Promise.all(Array.from({ length: 4 }, () => writer.append(event)));
+    assert.deepEqual(await writer.findById(event.eventId), event);
+    await assert.rejects(writer.append({ ...event, actor: { kind: 'user', userId: 99 } }), { code: 'AUDIT_ID_CONFLICT' });
+    await assert.rejects(writer.append({ ...event, details: { ...event.details, currentListPrice: '987654321.12' } }), { code: 'AUDIT_INVALID_EVENT' });
+  }
+  assert.equal(await collection.countDocuments({ _id: { $in: events.map(event => event.eventId) } }), 2);
+});

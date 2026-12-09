@@ -51,6 +51,9 @@ function targets(event: AuditEvent): { record: Target | null; related: Target[] 
     case 'client.contact.update':
     case 'client.delete':
       return { record: { kind: 'client', id: event.recordId }, related: [] };
+    case 'item.create':
+    case 'item.update':
+      return { record: { kind: 'item', id: event.recordId }, related: [] };
     case 'supplier.create':
     case 'supplier.update':
     case 'supplier.contact.update':
@@ -88,6 +91,8 @@ function details(event: AuditEvent) {
       // Before/after values can hold personal or contact data; the history names only the changed fields.
       return { ...transition, changedFields: changes.map(change => change.field) };
     }
+    case 'item.create':
+    case 'item.update':
     case 'warehouse.create':
     case 'movement.create':
     case 'reversal.request':

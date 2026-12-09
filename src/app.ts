@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { configureItemsHttp } from './items/items-http';
 import { configureJobsHttp } from './jobs/jobs-http';
 import { NestFactory } from '@nestjs/core';
 import { configureCostingHttp } from './costing/costing-http';
@@ -18,6 +19,7 @@ export async function createApp(files: FilesProviders = {}, costing: CostingProv
   configureAuthHttp(app);
   configureClientsHttp(app);
   configureSuppliersHttp(app);
+  configureItemsHttp(app);
   configureInventoryHttp(app);
   configureFilesHttp(app);
   configureCostingHttp(app);

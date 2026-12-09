@@ -1,6 +1,6 @@
 # Omega FYAG backend
 
-A modular NestJS application for Omega with process liveness, stable HTTP errors, PostgreSQL warehouses and sessions, the MVP-B4 clients, MVP-D3 jobs/assignments/agenda and MVP-D4/D5 inventory APIs with transactional audit delivery to MongoDB, and the MVP-D15 audit history for management.
+A modular NestJS application for Omega with process liveness, stable HTTP errors, PostgreSQL warehouses and sessions, the MVP-B4 clients, MVP-D2 items, MVP-D3 jobs/assignments/agenda and MVP-D4/D5 inventory APIs with transactional audit delivery to MongoDB, and the MVP-D15 audit history for management.
 
 ## Run locally
 
@@ -150,6 +150,14 @@ the PII allowlist.
 
 ## Suppliers API
 
+The [items API contract](docs/items-api-contract.md) (D2) defines `GET /api/items`,
+`GET /api/items/:id`, `POST /api/items` and `PATCH /api/items/:id`. Management manages the catalog;
+warehouse reads it without prices. PATCH uses `expectedVersion`, and items are deactivated with
+`isActive` rather than deleted. Stock remains per warehouse through inventory lookups/balances;
+the catalog form cannot change it. Apply the D2 migration to add location/description/version and
+allow zero list prices. Existing item data is preserved; rollback caveats are in the contract.
+Effective changes use the transactional audit outbox with `item.create` / `item.update`.
+
 The [suppliers API contract](docs/suppliers-api-contract.md) (D1) is the
 reference for frontend #18 and the supplier selector of D9 and D11. Finance manages suppliers;
 management reads the ficha and edits contacts; warehouse reads it. Only finance receives bank
@@ -265,7 +273,7 @@ remain deployment tasks for Francisco.
 The [MVP-D15 audit history API contract](docs/audit-api-contract.md) covers the read-only
 `/api/audit` routes: event list and detail, filters by date range, actor, module, action, entity,
 record and movement type, pagination, the actor list, Spanish error copy and the events still
-pending. It shows the events of the inventory, clients, suppliers, jobs, costing and files modules. Only
+pending. It shows the events of the inventory, items, clients, suppliers, jobs, costing and files modules. Only
 Gerencia reads the history; other roles receive 403 and write methods receive 405. History reads
 never extend the idle session.
 

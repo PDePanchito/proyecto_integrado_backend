@@ -16,8 +16,7 @@ test('costing migration has no seed, is append-only, enforces constraints and su
   try {
     await db.runMigrations();
     assert.deepEqual(await db.runMigrations(), []);
-    const timestamps = db.migrations.map(migration => Number(migration.constructor.name.slice(-13)));
-    assert.equal(Math.max(...timestamps), 1796515200000);
+    assert.ok(db.migrations.some(migration => migration instanceof CreateJobCosting1796083200000));
     await runner.startTransaction();
     const migration = new CreateJobCosting1796083200000();
     await migration.down(runner);
