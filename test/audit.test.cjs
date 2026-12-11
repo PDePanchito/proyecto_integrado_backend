@@ -9,6 +9,19 @@ const event = {
   outcome: 'success', recordId: 42, details: {},
 };
 
+test('D5 audit requires a user submission and a linked System approval without free text', () => {
+  const { auditEventSchema } = require('../dist/audit/audit-event');
+  const base = { ...event, module: 'service_sheets', entity: 'service_sheet', details: { jobId: 1, versionId: 2 } };
+  const submit = { ...base, action: 'service_sheet.submit', actor: { kind: 'user', userId: 3 } };
+  const approve = { ...base, action: 'service_sheet.approve', details: { ...base.details, submissionEventId: randomUUID() } };
+  assert.equal(auditEventSchema.safeParse(submit).success, true);
+  assert.equal(auditEventSchema.safeParse(approve).success, true);
+  for (const invalid of [{ ...submit, actor: { kind: 'system' } }, { ...approve, actor: submit.actor },
+    { ...approve, details: base.details }, { ...approve, details: { ...approve.details, hours: '3.000' } }]) {
+    assert.equal(auditEventSchema.safeParse(invalid).success, false);
+  }
+});
+
 test('rejects invalid events and identifiers before connecting and omits submitted data from errors', async () => {
   const audit = new AuditService();
   for (const change of [

@@ -20,7 +20,7 @@ import { emptyQuery } from '../audit/audit-input';
 import { ServiceSheet, ServiceSheetMaterial, ServiceSheetPhoto, ServiceSheetVersion } from './service-sheet.entity';
 import { ServiceSheetsError } from './service-sheets.error';
 import { ServiceSheetsRepository } from './service-sheets.repository';
-import { draftInput, mergeDraft, optionsQuery, patchSheetInput, sheetsPage } from './service-sheets-input';
+import { draftInput, mergeDraft, optionsQuery, patchSheetInput, sheetsPage, submissionInput, submitSheetInput } from './service-sheets-input';
 import { serviceSheetCatalog } from './service-sheet-catalog';
 import { sheetSummary, sheetView, versionView } from './service-sheets-view';
 
@@ -62,8 +62,8 @@ export class ServiceSheetsService {
     await this.job(manager, actor, sheet.job_id);
     return sheet;
   }
-  private async saveDraft(manager: EntityManager, actor: WorkActor & { identity: SessionIdentity }, jobId: number,
-    versionId: number, input: ReturnType<typeof draftInput>, noOp = false) {
+  private async validateDraft(manager: EntityManager, actor: WorkActor & { identity: SessionIdentity }, jobId: number,
+    versionId: number, input: ReturnType<typeof draftInput>, submitting = false) {
     for (const line of [...input.materials].sort((a, b) => a.itemId - b.itemId)) {
       const item = await manager.findOne(Item, { where: { id: line.itemId }, lock: { mode: 'pessimistic_read' } });
       const index = input.materials.indexOf(line);
@@ -82,9 +82,15 @@ export class ServiceSheetsService {
     await this.job(manager, actor, jobId);
     for (const file of files) {
       const photo = input.photoFileIds.indexOf(file.id), field = photo < 0 ? 'signatureFileId' : `photoFileIds.${photo}`;
-      if ((file.sheetId !== null && file.sheetId !== versionId) || (photo >= 0 && (file.kind !== 'photo' || !['before', 'during', 'after'].includes(file.slot)))) invalid(field);
+      if ((submitting ? file.sheetId !== versionId : file.sheetId !== null && file.sheetId !== versionId)
+        || (photo >= 0 && (file.kind !== 'photo' || !['before', 'during', 'after'].includes(file.slot)))) invalid(field);
       if (file.id === input.signatureFileId && (file.kind !== 'signature' || file.slot !== 'signature')) invalid('signatureFileId');
     }
+    return files;
+  }
+  private async saveDraft(manager: EntityManager, actor: WorkActor & { identity: SessionIdentity }, jobId: number,
+    versionId: number, input: ReturnType<typeof draftInput>, noOp = false) {
+    const files = await this.validateDraft(manager, actor, jobId, versionId, input);
     if (noOp) return;
     for (const file of files.filter(file => file.sheetId === null)) {
       await manager.update(File, file.id, { sheetId: versionId });
@@ -166,6 +172,60 @@ export class ServiceSheetsService {
       await this.held(manager, actor.identity, true);
       await this.job(manager, actor, job.id);
       return sheetView(manager, sheetId);
+    });
+  }
+  async submit(identity: SessionIdentity | null, rawId: string, body: unknown, rawKey: unknown, query: unknown) {
+    const actor = await this.authorize(identity, true), sheetId = id(rawId);
+    emptyQuery(query);
+    const key = jobKeyInput(rawKey), operation = `POST /api/service-sheets/${sheetId}/submit`;
+    const hash = createHash('sha256').update(operation + '\n' + canonical(body)).digest('hex');
+    return (await this.database.get()).transaction(async manager => {
+      await this.access.lockAccounts(manager, actor.id);
+      await this.held(manager, actor.identity, true);
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext('service_sheets:' || $1::text),hashtext($2))", [actor.id, key]);
+      const [receipt] = await manager.query('SELECT * FROM public.service_sheet_receipts WHERE actor_id=$1 AND key=$2', [actor.id, key]);
+      if (receipt) {
+        await this.job(manager, actor, receipt.response_body.jobId, true);
+        await this.sheet(manager, actor, receipt.sheet_id);
+        await this.held(manager, actor.identity, true);
+        if (receipt.operation !== operation || receipt.request_hash !== hash) throw new JobsError('IDEMPOTENCY_KEY_REUSED');
+        return receipt.response_body;
+      }
+      const scoped = await this.sheet(manager, actor, sheetId);
+      const job = await this.job(manager, actor, scoped.job_id, true);
+      await this.held(manager, actor.identity, true);
+      if (job.status === 'finalizada') throw new JobsError('JOB_CLOSED');
+      const sheet = await manager.findOneOrFail(ServiceSheet, { where: { id: sheetId }, lock: { mode: 'pessimistic_write' } });
+      await manager.findOneOrFail(ServiceSheetVersion, { where: { id: sheet.currentVersionId }, lock: { mode: 'pessimistic_write' } });
+      await this.held(manager, actor.identity, true);
+      const { expectedVersion } = submitSheetInput(body);
+      if (expectedVersion !== sheet.version) throw new JobsError('VERSION_CONFLICT');
+      const current = await versionView(manager, sheetId, sheet.currentVersionId);
+      if (current.status !== 'draft') throw new ServiceSheetsError('SHEET_IMMUTABLE');
+      const input = submissionInput(current), fileIds = [...input.photoFileIds, input.signatureFileId!];
+      await this.validateDraft(manager, actor, job.id, sheet.currentVersionId, input, true);
+      await manager.query('SELECT pg_advisory_xact_lock(1796083200, 1)');
+      await this.held(manager, actor.identity, true);
+      await this.job(manager, actor, job.id);
+      const [{ at }] = await manager.query("SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS at");
+      const [rate] = await manager.query('SELECT id FROM public.labor_rates WHERE effective_from<=$1::timestamptz ORDER BY effective_from DESC LIMIT 1', [at]);
+      if (!rate) throw new ServiceSheetsError('LABOR_RATE_NOT_CONFIGURED');
+      await this.files.markFilesImmutable(manager, fileIds, at);
+      await manager.query(`UPDATE public.service_sheet_versions SET status='approved',submitted_at=$1,approved_at=$1,
+        updated_at=$1,approval_origin='automatic' WHERE id=$2`, [at, sheet.currentVersionId]);
+      await manager.query('UPDATE public.service_sheets SET version=version+1,updated_at=$1 WHERE id=$2', [at, sheetId]);
+      const submissionEventId = randomUUID(), details = { jobId: job.id, versionId: sheet.currentVersionId };
+      await this.outbox.insert(manager, { eventId: submissionEventId, occurredAt: new Date(at), actor: { kind: 'user', userId: actor.id },
+        module: 'service_sheets', entity: 'service_sheet', recordId: sheetId, outcome: 'success', action: 'service_sheet.submit', details });
+      await this.outbox.insert(manager, { eventId: randomUUID(), occurredAt: new Date(at), actor: { kind: 'system' },
+        module: 'service_sheets', entity: 'service_sheet', recordId: sheetId, outcome: 'success', action: 'service_sheet.approve',
+        details: { ...details, submissionEventId } });
+      const view = await sheetView(manager, sheetId);
+      await manager.query(`INSERT INTO public.service_sheet_receipts(actor_id,key,sheet_id,operation,request_hash,http_status,response_body)
+        VALUES($1,$2,$3,$4,$5,200,$6::jsonb)`, [actor.id, key, sheetId, operation, hash, JSON.stringify(view)]);
+      await this.held(manager, actor.identity, true);
+      await this.job(manager, actor, job.id);
+      return view;
     });
   }
   async options(identity: SessionIdentity | null, query: unknown) {

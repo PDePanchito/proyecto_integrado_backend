@@ -1,8 +1,8 @@
 # Service sheets API contract (MVP-D6)
 
-Status: D1–D4 implement persistence, draft create/read/PATCH/options, evidence validation/binding,
-Files privacy and freezing hooks (11 Dec 2026). Submit/corrections and D12 adapter registration
-remain subsequent slices. Francisco owns backend delivery; Kesia reviews this
+Status: D1–D5 implement persistence, draft create/read/PATCH/options, evidence validation/binding,
+Files privacy/freezing and idempotent submit/automatic approval (11 Dec 2026).
+Corrections and D12 adapter registration remain subsequent slices. Francisco owns backend delivery; Kesia reviews this
 contract and integrates frontend #21. FE PR #53 prepares B5 uploads/metadata with simulated
 HTTP; it does not implement or demonstrate this workflow against the real API.
 
@@ -78,11 +78,14 @@ Materials use rows to retain item FKs and declared units/quantities without pric
 links. Checklist answers use strict JSONB (exact keys/types, known IDs, no duplicates): this
 keeps the small fixed checklist simple without sacrificing validation. Catalog/checklist
 versions are retained per version. Triggers protect approved payloads and child rows and reject
-physical sheet/version deletion. Subsequent mutation slices own submission validation and atomic evidence freezing;
+physical sheet/version deletion. D5 owns submission validation and atomic evidence freezing;
 C1 will register the D12 adapters over the caller-manager repository queries.
 D2 implements draft creation and scoped list/detail/history reads, with actor/key receipts in
-`service_sheet_receipts`. The placeholder remains disabled for API writes in every environment;
+`service_sheet_receipts`; D5 reuses that table for submit's 200 body (null Location).
+The placeholder remains disabled for API writes in every environment;
 minimal drafts can be captured without a service/checklist pair until the real catalog is approved.
+Approval integration tests replace the exported catalog only inside their test process;
+there is no environment flag or production override enabling the placeholder.
 Material/photo arrays in returned versions are ordered by item/file ID ascending.
 
 ## Fixed versioned catalog and material selector
