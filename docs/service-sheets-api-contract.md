@@ -2,7 +2,7 @@
 
 Status: D1–D6 implement persistence, draft create/read/PATCH/options, evidence validation/binding,
 Files privacy/freezing, idempotent submit/automatic approval and immutable corrections (11 Dec 2026).
-D12 adapter registration remains C1. Francisco owns backend delivery; Kesia reviews this
+C1 registers the persisted current-version D12 adapters in production. Francisco owns backend delivery; Kesia reviews this
 contract and integrates frontend #21. FE PR #53 prepares B5 uploads/metadata with simulated
 HTTP; it does not implement or demonstrate this workflow against the real API.
 

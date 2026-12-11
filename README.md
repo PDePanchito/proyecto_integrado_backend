@@ -192,8 +192,8 @@ Create requires a UUID `Idempotency-Key`; same actor/key/raw payload replays the
 and exact `/api/jobs/<id>` Location, including after later edits/closure. PATCH/PUT share an integer
 version, preserve normalized no-ops and reject closed jobs before version checks. Inventory history
 and all associated files block client reassignment. D12 owns closure, changes neither D3 version
-nor update timestamp, and supplies detail's nullable `closedAt`. D6 prerequisites continue to block
-closure on the deployed default providers. Annulment is outside D3.
+nor update timestamp, and supplies detail's nullable `closedAt`. Production D6 providers read
+persisted current versions; drafts/corrections block closure. Annulment is outside D3.
 
 Verification is local against real PostgreSQL and MongoDB, followed by production verification
 after merge; this phase has no staging environment. Run `yarn lint`, `yarn build`, `yarn test`,
@@ -242,8 +242,10 @@ modules. D7 owns alert UI, B5 owns evidence uploads, and D6 service sheets must 
 ## Private files API
 
 The [MVP-D6 service sheets contract](docs/service-sheets-api-contract.md) defines the new draft,
-automatic submission, immutable corrections, evidence privacy and D12 adapters. It is a
-documentation proposal for implementation; these D6 APIs are not present in master `4a65452`.
+automatic submission, immutable corrections, evidence privacy and D12 adapters, implemented by
+D1–D6/C1. Costing consumes only current approved versions and frozen signatures using the caller's
+transaction; a pending correction contributes zero hours. D8 budgets and D10 collections remain
+`NOT_INTEGRATED`; estimated margin/collections are unavailable, never fabricated as zero.
 
 The [MVP-B5 files contract](docs/files-api-contract.md) covers photo, signature and PDF uploads,
 authenticated content streams, job links, deletion, limits, idempotency and the D3/D6 hooks.

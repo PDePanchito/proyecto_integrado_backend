@@ -66,7 +66,8 @@ approved sheet version. No applicable rate makes labor unavailable, never zero.
 ## Current job costs
 
 `GET /jobs/:id/costs` accepts no query or body, and returns 200. Example with a fictional
-delivery of two units followed by a return of one unit, before D6/D8/D10 integration:
+delivery of two units followed by a return of one unit and a current approved 3-hour sheet
+(fictional IDs, approval instant and applicable rate); D8/D10 remain unavailable:
 
 ```json
 {
@@ -79,9 +80,12 @@ delivery of two units followed by a return of one unit, before D6/D8/D10 integra
      "reversedReturns":{"quantityDelta":"0.000","amountDelta":"0.00000"},
      "netQuantity":"1.000","netAmount":"85000.00000"}
   ]},
-  "labor":{"status":"unavailable","reason":"NOT_INTEGRATED","hours":null,"amount":null,"contributions":null},
+  "labor":{"status":"available","hours":"3.000","amount":"54000.00000","contributions":[
+    {"sheetKey":"71","versionKey":"501","approvedAt":"2026-12-11T12:10:00.654321Z",
+     "hours":"3.000","rateId":4,"hourlyRate":"18000.00","amount":"54000.00000"}
+  ]},
   "budget":{"status":"unavailable","reason":"NOT_INTEGRATED","amount":null},
-  "realCost":{"amount":null,"partial":true,"knownAmount":"85000.00000"},
+  "realCost":{"amount":"139000.00000","partial":false,"knownAmount":"139000.00000"},
   "estimatedMargin":{"status":"unavailable","amount":null},
   "collected":{"status":"unavailable","reason":"NOT_INTEGRATED","amount":null},
   "closure":null
@@ -172,7 +176,7 @@ Failures return 409 with only safe condition codes, in the following fixed order
 
 Unknown sheet facts suppress the three derived sheet-count conditions. Unavailable labor
 suppresses its nonpositive condition. All known failing conditions are reported together.
-Budget and collected values never block closure. With default D6 ports, closure always fails.
+Budget and collected values never block closure. Production D6 ports read persisted current versions.
 Unexpected provider errors are internal failures, not silently converted to missing information.
 
 Success inserts `job_closures` (one row per job, FKs to job/account), sets only
@@ -194,8 +198,9 @@ If a reversal request gets the job lock first, closure waits and then sees its p
 If closure gets the lock first, a later reversal request is still permitted on the closed job.
 Reversal authorization/rejection also serializes with closure. Normal outputs/returns after
 closure fail with D5's `JOB_CLOSED`. Authorized reversals after closure remain allowed; they
-change current costs, preserve the historical snapshot and do not reopen the job. D6's real
-integration must separately enforce the prohibition on new services for closed jobs.
+change current costs, preserve the historical snapshot and do not reopen the job. D6 mutations
+lock jobs first and reject closed jobs with `JOB_CLOSED`, including new sheets/corrections,
+PATCH no-ops and submit. Authorized idempotent replays retain D6's original-result semantics.
 
 Audit uses `module:"costing"`, user actors and success events:
 
@@ -217,8 +222,9 @@ Symbol tokens: `APPROVED_LABOR_PORT`, `SHEET_CLOSURE_FACTS_PORT`, `APPROVED_BUDG
 that exact caller transaction/manager for all database reads.
 
 All ports return a strict discriminated source: `{status:"available",data:T}` or
-`{status:"unavailable",reason:"NOT_INTEGRATED"}`. Defaults explicitly return unavailable,
-never zero. A real zero requires an available source. Malformed/contradictory data fails
+`{status:"unavailable",reason:"NOT_INTEGRATED"}`. D8/D10 defaults return unavailable;
+D6 defaults read the repository with exactly the supplied manager, without their own connection
+or transaction. No sheets yields available empty labor and zero counts. Malformed/contradictory data fails
 internally; it is never silently deduplicated, coerced or partially summed.
 
 | Owner/port | Method and data | Required semantics |
@@ -228,11 +234,15 @@ internally; it is never silently deduplicated, coerced or partially summed.
 | D8 `ApprovedBudgetPort` | `total`: `{budgetKey,versionKey,amount}` | Current approved budget/version only, stable opaque keys, nonnegative decimal string (max 16 integer/2 fractional digits). |
 | D10 `CollectedAmountPort` | `total`: `{amount}` | Independently collected amount for the job, nonnegative decimal string (max 16 integer/2 fractional digits). |
 
-D6 must lock `jobs` before creating/correcting/approving sheets, reject `finalizada`, and preserve
+D6 locks `jobs` before creating/correcting/approving sheets, rejects `finalizada`, and preserves
 approved version identity, hours and approval time. Labor valuation uses immutable nonretroactive
 rates effective at that version's `approvedAt`; no per-sheet labor snapshot table or approval
-capture hook exists in D12. D3 must reserve the transition to `finalizada` to D12 rather than
-exposing a bypassing PATCH. These D3/D6 endpoints are outside this delivery.
+capture hook exists in D12. D3 reserves the transition to `finalizada` to D12 without a bypassing PATCH.
+The D6 adapters retain PostgreSQL microseconds and three-decimal hours; `sheetKey`/`versionKey`
+are decimal IDs as strings. Signed facts require the current version's active author-owned,
+same-job signature frozen at `approvedAt`; current drafts count as pending and observed is zero.
+CostingModule's Symbol providers register these defaults without importing ServiceSheetsModule;
+`register(...)`/`createApp(...)` can still override each port independently in tests.
 
 D13 dashboards and D14 reports should consume this contract or `JobCostsService` through their
 authorized server flow. Preserve decimal strings, distinguish incomplete real costs from known
@@ -243,13 +253,16 @@ no global aggregation/report endpoints and grants no extra roles to consumers.
 
 ## Integration status and dashboard guidance (D13/D14)
 
-At master `4a65452`, PR #31 provides persisted rates, ledger material costs, per-job
+PR #31 and D6/C1 provide persisted rates, ledger material costs, current approved labor, per-job
 `GET /api/jobs/:id/costs` and guarded closure/snapshots. Cristopher can consume these now as
 **management only**; no global dashboard aggregation endpoint or extra consumer role exists.
-All four default ports remain `NOT_INTEGRATED`: D6 labor and sheet facts, D8 budget and D10
-collections. Closure cannot succeed with the default D6 ports. This changes only when the
-[D6 adapters](service-sheets-api-contract.md#audit-and-d12-integration) read persisted current
-versions and are registered in production; D8/D10 still need their own integrations.
+The production [D6 adapters](service-sheets-api-contract.md#audit-and-d12-integration) read
+persisted current versions for labor and closure facts. Approval → pending correction → approved
+correction contributes 1 → 0 → 1 rows, never both versions. Approval alone never closes a job.
+Real cost is complete when labor is available, including a real zero for no approved sheets;
+closure still requires all conditions above. Only D8 budget and D10 collections remain
+`NOT_INTEGRATED`, so estimated margin and collected money remain unavailable. Their backends and
+adapters, frontend/proxy acceptance and D13/D14 dashboard/report acceptance remain separate work.
 
 Show `partial:true`/`amount:null` as incomplete real cost and `knownAmount` as a known subtotal
 (UI: “Costo parcial”), never a complete total. Missing budget/margin/collections display

@@ -32,7 +32,9 @@ export class JobClosuresService {
       await this.access.revalidate(manager, actor);
       if (!job) throw new AuthError('NOT_FOUND');
       if (job.status === 'finalizada') throw new CostingError('JOB_ALREADY_CLOSED');
-      // Inventory takes movement -> request -> job; do not lock movements/requests after the job.
+      // D6 locks job -> sheet -> version. Read current facts only after this job lock,
+      // without locking sheets/files. Inventory takes movement -> request -> job;
+      // do not lock movements/requests after the job either.
       const facts = sheetClosureFactsSourceInput(await this.sheets.facts(job.id, manager));
       const costs = await this.costs.current(manager, job);
       const [checks] = await manager.query<{ positiveLabor: boolean; positiveMaterials: boolean; pendingReversals: boolean }[]>(`
