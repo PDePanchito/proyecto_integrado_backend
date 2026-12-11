@@ -7,7 +7,7 @@ export function configureServiceSheetsHttp(app: INestApplication) {
   const middleware = (req: Request, res: Response, next: NextFunction) => {
     res.set('Cache-Control', 'no-store');
     try {
-      if (req.method === 'POST') {
+      if (['POST', 'PATCH'].includes(req.method)) {
         origin(req);
         if (req.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new UnsupportedMediaTypeException();
       }
@@ -15,9 +15,9 @@ export function configureServiceSheetsHttp(app: INestApplication) {
         throw new RequestValidationError([{ field: 'body', code: 'UNEXPECTED_PARAMETER' }]);
       }
     } catch (error) { return next(error); }
-    if (req.method === 'POST') return parse(req, res, next);
+    if (['POST', 'PATCH'].includes(req.method)) return parse(req, res, next);
     next();
   };
   // Match the D2 router's case-insensitive paths and optional trailing slash, as in costing.
-  app.use(/^\/api\/(?:jobs\/[^/]+\/service-sheets|service-sheets\/[^/]+(?:\/versions\/[^/]+)?)\/?$/i, middleware);
+  app.use(/^\/api\/(?:service-sheet-options|jobs\/[^/]+\/service-sheets|service-sheets\/[^/]+(?:\/versions\/[^/]+)?)\/?$/i, middleware);
 }

@@ -13,7 +13,7 @@ export const auditActions = [
   'item.create', 'item.update',
   'supplier.create', 'supplier.update', 'supplier.contact.update',
   'job.create', 'job.update', 'job.assign', 'job.close', 'labor_rate.create',
-  'file.upload', 'file.attach', 'file.delete', 'service_sheet.create',
+  'file.upload', 'file.attach', 'file.delete', 'service_sheet.create', 'service_sheet.update',
 ] as const satisfies readonly AuditEvent['action'][];
 type MovementType = Extract<AuditEvent, { action: 'movement.create' }>['details']['type'];
 export const auditMovementTypes = [

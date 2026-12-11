@@ -29,6 +29,7 @@ function unhandled(event: never): never {
 function targets(event: AuditEvent): { record: Target | null; related: Target[] } {
   switch (event.action) {
     case 'service_sheet.create':
+    case 'service_sheet.update':
       return { record: { kind: 'service_sheet', id: event.recordId }, related: target('job', event.details.jobId) };
     case 'warehouse.create':
       return { record: target('warehouse', event.recordId)[0] ?? null, related: [] };
@@ -94,6 +95,7 @@ function details(event: AuditEvent) {
       return { ...transition, changedFields: changes.map(change => change.field) };
     }
     case 'service_sheet.create':
+    case 'service_sheet.update':
     case 'item.create':
     case 'item.update':
     case 'warehouse.create':

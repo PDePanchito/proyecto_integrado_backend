@@ -17,9 +17,11 @@ import type { WorkActor } from '../jobs/work-access.port';
 import { JobsError } from '../jobs/jobs.error';
 import { jobId, jobKeyInput } from '../jobs/jobs-input';
 import { emptyQuery } from '../audit/audit-input';
-import { ServiceSheetMaterial, ServiceSheetPhoto, ServiceSheetVersion } from './service-sheet.entity';
+import { ServiceSheet, ServiceSheetMaterial, ServiceSheetPhoto, ServiceSheetVersion } from './service-sheet.entity';
+import { ServiceSheetsError } from './service-sheets.error';
 import { ServiceSheetsRepository } from './service-sheets.repository';
-import { draftInput, sheetsPage } from './service-sheets-input';
+import { draftInput, mergeDraft, optionsQuery, patchSheetInput, sheetsPage } from './service-sheets-input';
+import { serviceSheetCatalog } from './service-sheet-catalog';
 import { sheetSummary, sheetView, versionView } from './service-sheets-view';
 
 function canonical(value: unknown): string {
@@ -60,6 +62,42 @@ export class ServiceSheetsService {
     await this.job(manager, actor, sheet.job_id);
     return sheet;
   }
+  private async saveDraft(manager: EntityManager, actor: WorkActor & { identity: SessionIdentity }, jobId: number,
+    versionId: number, input: ReturnType<typeof draftInput>, noOp = false) {
+    for (const line of [...input.materials].sort((a, b) => a.itemId - b.itemId)) {
+      const item = await manager.findOne(Item, { where: { id: line.itemId }, lock: { mode: 'pessimistic_read' } });
+      const index = input.materials.indexOf(line);
+      if (!item?.isActive) invalid(`materials.${index}.itemId`);
+      if (item.unit !== line.unit) invalid(`materials.${index}.unit`);
+    }
+    const fileIds = [...input.photoFileIds, ...(input.signatureFileId === null ? [] : [input.signatureFileId])];
+    const files = await this.files.requireUsableFiles(manager, actor, jobId, fileIds).catch(error => {
+      if (error instanceof RequestValidationError) throw new RequestValidationError(error.details.map(d => {
+        const index = Number(d.field.split('.')[1]);
+        return { ...d, field: index < input.photoFileIds.length ? `photoFileIds.${index}` : 'signatureFileId' };
+      }));
+      throw error;
+    });
+    await this.held(manager, actor.identity, true);
+    await this.job(manager, actor, jobId);
+    for (const file of files) {
+      const photo = input.photoFileIds.indexOf(file.id), field = photo < 0 ? 'signatureFileId' : `photoFileIds.${photo}`;
+      if ((file.sheetId !== null && file.sheetId !== versionId) || (photo >= 0 && (file.kind !== 'photo' || !['before', 'during', 'after'].includes(file.slot)))) invalid(field);
+      if (file.id === input.signatureFileId && (file.kind !== 'signature' || file.slot !== 'signature')) invalid('signatureFileId');
+    }
+    if (noOp) return;
+    for (const file of files.filter(file => file.sheetId === null)) {
+      await manager.update(File, file.id, { sheetId: versionId });
+      await this.outbox.insert(manager, { eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user', userId: actor.id },
+        module: 'files', entity: 'file', recordId: file.id, outcome: 'success', action: 'file.attach', details: { jobId, sheetId: versionId, slot: file.slot } });
+    }
+    const { materials, photoFileIds, ...fields } = input;
+    await manager.update(ServiceSheetVersion, versionId, fields);
+    await manager.delete(ServiceSheetMaterial, { versionId });
+    await manager.delete(ServiceSheetPhoto, { versionId });
+    if (materials.length) await manager.insert(ServiceSheetMaterial, materials.map(line => ({ ...line, versionId })));
+    if (photoFileIds.length) await manager.insert(ServiceSheetPhoto, photoFileIds.map(fileId => ({ versionId, jobId, fileId })));
+  }
   async create(identity: SessionIdentity | null, rawId: string, body: unknown, rawKey: unknown, query: unknown) {
     const actor = await this.authorize(identity, true), jobId = id(rawId);
     emptyQuery(query);
@@ -82,34 +120,7 @@ export class ServiceSheetsService {
       if (job.status === 'finalizada') throw new JobsError('JOB_CLOSED');
       const input = draftInput(body);
       const sheet = await this.repository.createDraft(jobId, actor.id, manager), versionId = sheet.current_version_id;
-      for (const line of [...input.materials].sort((a, b) => a.itemId - b.itemId)) {
-        const item = await manager.findOne(Item, { where: { id: line.itemId }, lock: { mode: 'pessimistic_read' } });
-        const index = input.materials.indexOf(line);
-        if (!item?.isActive) invalid(`materials.${index}.itemId`);
-        if (item.unit !== line.unit) invalid(`materials.${index}.unit`);
-      }
-      const fileIds = [...input.photoFileIds, ...(input.signatureFileId === null ? [] : [input.signatureFileId])];
-      const files = await this.files.requireUsableFiles(manager, actor, jobId, fileIds).catch(error => {
-        if (error instanceof RequestValidationError) throw new RequestValidationError(error.details.map(d => {
-          const index = Number(d.field.split('.')[1]);
-          return { ...d, field: index < input.photoFileIds.length ? `photoFileIds.${index}` : 'signatureFileId' };
-        }));
-        throw error;
-      });
-      await this.held(manager, actor.identity, true);
-      await this.job(manager, actor, jobId);
-      for (const file of files) {
-        const photo = input.photoFileIds.indexOf(file.id), field = photo < 0 ? 'signatureFileId' : `photoFileIds.${photo}`;
-        if (file.sheetId !== null || (photo >= 0 && (file.kind !== 'photo' || !['before', 'during', 'after'].includes(file.slot)))) invalid(field);
-        if (file.id === input.signatureFileId && (file.kind !== 'signature' || file.slot !== 'signature')) invalid('signatureFileId');
-        await manager.update(File, file.id, { sheetId: versionId });
-        await this.outbox.insert(manager, { eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user', userId: actor.id },
-          module: 'files', entity: 'file', recordId: file.id, outcome: 'success', action: 'file.attach', details: { jobId, sheetId: versionId, slot: file.slot } });
-      }
-      const { materials, photoFileIds, ...fields } = input;
-      await manager.update(ServiceSheetVersion, versionId, fields);
-      if (materials.length) await manager.insert(ServiceSheetMaterial, materials.map(line => ({ ...line, versionId })));
-      if (photoFileIds.length) await manager.insert(ServiceSheetPhoto, photoFileIds.map(fileId => ({ versionId, jobId, fileId })));
+      await this.saveDraft(manager, actor, jobId, versionId, input);
       const view = await sheetView(manager, sheet.id), location = `/api/service-sheets/${sheet.id}`;
       await this.outbox.insert(manager, { eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user', userId: actor.id },
         module: 'service_sheets', entity: 'service_sheet', recordId: sheet.id, outcome: 'success', action: 'service_sheet.create', details: { jobId, versionId } });
@@ -118,6 +129,54 @@ export class ServiceSheetsService {
       await this.held(manager, actor.identity, true);
       await this.job(manager, actor, jobId);
       return { status: 201, body: view, location };
+    });
+  }
+  async patch(identity: SessionIdentity | null, rawId: string, body: unknown, query: unknown) {
+    const actor = await this.authorize(identity, true), sheetId = id(rawId);
+    emptyQuery(query);
+    return (await this.database.get()).transaction(async manager => {
+      await this.access.lockAccounts(manager, actor.id);
+      await this.held(manager, actor.identity, true);
+      // Discover only the job first; acquire business locks in job -> sheet -> version order.
+      const scoped = await this.sheet(manager, actor, sheetId);
+      const job = await this.job(manager, actor, scoped.job_id, true);
+      await this.held(manager, actor.identity, true);
+      if (job.status === 'finalizada') throw new JobsError('JOB_CLOSED');
+      const sheet = await manager.findOneOrFail(ServiceSheet, { where: { id: sheetId }, lock: { mode: 'pessimistic_write' } });
+      await manager.findOneOrFail(ServiceSheetVersion, { where: { id: sheet.currentVersionId }, lock: { mode: 'pessimistic_write' } });
+      await this.held(manager, actor.identity, true);
+      const patch = patchSheetInput(body);
+      if (patch.expectedVersion !== sheet.version) throw new JobsError('VERSION_CONFLICT');
+      const current = await versionView(manager, sheetId, sheet.currentVersionId);
+      if (current.status !== 'draft') throw new ServiceSheetsError('SHEET_IMMUTABLE');
+      const input = mergeDraft(patch, current);
+      const normalized = (v: typeof input) => canonical({ ...v, materials: [...v.materials].sort((a, b) => a.itemId - b.itemId),
+        photoFileIds: [...v.photoFileIds].sort((a, b) => a - b) });
+      const stored = Object.fromEntries(Object.keys(input).map(key => [key, current[key]])) as typeof input;
+      const noOp = normalized(input) === normalized(stored);
+      await this.saveDraft(manager, actor, job.id, sheet.currentVersionId, input, noOp);
+      if (!noOp) {
+        const [{ at }] = await manager.query("SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS at");
+        await manager.query('UPDATE public.service_sheets SET version=version+1,updated_at=$1 WHERE id=$2', [at, sheetId]);
+        await manager.query('UPDATE public.service_sheet_versions SET updated_at=$1 WHERE id=$2', [at, sheet.currentVersionId]);
+        await this.outbox.insert(manager, { eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user', userId: actor.id },
+          module: 'service_sheets', entity: 'service_sheet', recordId: sheetId, outcome: 'success', action: 'service_sheet.update',
+          details: { jobId: job.id, versionId: sheet.currentVersionId, versionBefore: sheet.version, versionAfter: sheet.version + 1 } });
+      }
+      await this.held(manager, actor.identity, true);
+      await this.job(manager, actor, job.id);
+      return sheetView(manager, sheetId);
+    });
+  }
+  async options(identity: SessionIdentity | null, query: unknown) {
+    const actor = await this.authorize(identity, false), { limit, offset, q = '' } = optionsQuery(query);
+    return (await this.database.get()).transaction('REPEATABLE READ', async manager => {
+      await this.held(manager, actor.identity, false);
+      const scope = 'is_active AND (strpos(lower(item_code),lower($1))>0 OR strpos(lower(name),lower($1))>0)';
+      const [{ total }] = await manager.query(`SELECT count(*)::int AS total FROM public.items WHERE ${scope}`, [q]);
+      const items = await manager.query(`SELECT id,item_code AS "itemCode",name,unit FROM public.items WHERE ${scope}
+        ORDER BY name ASC,id ASC LIMIT $2 OFFSET $3`, [q, limit, offset]);
+      return { ...serviceSheetCatalog, units: ['UN', 'M'], materials: { items, total, limit, offset } };
     });
   }
   async read(identity: SessionIdentity | null, rawId: string, query: unknown, kind: 'list' | 'detail' | 'version', rawVersion?: string) {

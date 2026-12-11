@@ -58,3 +58,28 @@ test('D2 strict pagination accepts defaults/bounds and rejects repeated/nested/u
     assert.throws(() => sheetsPage(value), RequestValidationError);
   }
 });
+const { patchSheetInput, mergeDraft, optionsQuery } = require('../dist/service-sheets/service-sheets-input.js');
+test('D3 PATCH preserves omissions, normalizes clearing and requires revision, fields and explicit catalog pair', () => {
+  const current = draftInput({ hours: '2', description: 'Texto' });
+  assert.deepEqual(patchSheetInput({ expectedVersion: 1, hours: null }), { expectedVersion: 1, hours: null });
+  const next = mergeDraft(patchSheetInput({ expectedVersion: 1, description: ' \n ' }), current);
+  assert.equal(next.description, null); assert.equal(next.hours, '2.000');
+  for (const body of [{}, { hours: '1' }, { expectedVersion: 1 }, { expectedVersion: 0, hours: '1' },
+    { expectedVersion: '1', hours: '1' }, { expectedVersion: 2147483648, hours: '1' },
+    { expectedVersion: 1, serviceTypeId: null }, { expectedVersion: 1, checklistVersion: null },
+    { expectedVersion: 1, materials: null }, { expectedVersion: 1, answers: null }, { expectedVersion: 1, authorId: 1 }]) {
+    assert.throws(() => patchSheetInput(body), RequestValidationError);
+  }
+  const previous = { ...current, serviceTypeId: 'RETIRED', checklistVersion: 1, answers: [{ itemId: 'safety', checked: true }] };
+  assert.throws(() => mergeDraft(patchSheetInput({ expectedVersion: 1, serviceTypeId: null, checklistVersion: null }), previous),
+    e => e.details.some(d => d.field === 'answers' && d.code === 'REQUIRED'));
+  assert.throws(() => mergeDraft(patchSheetInput({ expectedVersion: 1, serviceTypeId: null, checklistVersion: null, answers: previous.answers }), previous), RequestValidationError);
+  assert.deepEqual(mergeDraft(patchSheetInput({ expectedVersion: 1, serviceTypeId: null, checklistVersion: null, answers: [] }), previous), current);
+});
+test('D3 options query keeps literal search, trims text and rejects unknown/repeated/nested inputs', () => {
+  assert.deepEqual(optionsQuery({}), { limit: 20, offset: 0 });
+  assert.equal(optionsQuery({ q: '  %_\\  ' }).q, '%_\\');
+  for (const body of [{ q: '' }, { q: ' ' }, { q: 'x'.repeat(101) }, { q: ['a', 'b'] }, { q: { x: 'a' } }, { price: '1' }, { limit: '101' }]) {
+    assert.throws(() => optionsQuery(body), RequestValidationError);
+  }
+});

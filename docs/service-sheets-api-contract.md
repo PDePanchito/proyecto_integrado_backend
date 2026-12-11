@@ -122,6 +122,8 @@ Illustrative options response (one matching active, fictitious item):
 }
 ```
 
+Options additionally expose `units:["UN","M"]` and `enabledInProduction:false` on the
+placeholder service type; it remains unavailable for API writes in every environment.
 Only the materials subcollection is paginated; types/checklists are always complete.
 Defaults/ranges: `limit=20` (1–100), `offset=0` (0–2147483647), decimal digit strings, single occurrence.
 Materials are active items ordered by `name ASC,id ASC`, with count/rows in one snapshot.
