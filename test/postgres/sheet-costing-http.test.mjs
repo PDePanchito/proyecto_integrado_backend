@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 import { before, after, test } from 'node:test';
 import { harness } from '../helpers/jobs-http.mjs';
 import { image } from '../helpers/files.mjs';
+import { EntityManager } from 'typeorm';
+import { Job } from '../../dist/jobs/job.entity.js';
 import { AuditOutboxService } from '../../dist/audit/audit-outbox.service.js';
 import { Item } from '../../dist/items/item.entity.js';
 import { Warehouse } from '../../dist/warehouses/warehouse.entity.js';
@@ -33,6 +35,7 @@ after(async () => {
     }
     await m.query('ALTER TABLE public.service_sheet_versions DISABLE TRIGGER service_sheet_versions_history');
     await m.query('ALTER TABLE public.service_sheet_photos DISABLE TRIGGER service_sheet_photos_history');
+    await m.query('ALTER TABLE public.service_sheet_materials DISABLE TRIGGER service_sheet_materials_history');
     await m.query(`DELETE FROM public.audit_outbox WHERE payload->>'action'='service_sheet.approve'
       AND payload #>> '{details,jobId}' IN (SELECT job_id::text FROM public.service_sheets WHERE author_id=ANY($1::int[]))`, [ids]);
     await m.query('DELETE FROM public.job_closures WHERE closed_by=ANY($1::int[])', [ids]);
@@ -42,6 +45,7 @@ after(async () => {
     await m.query('DELETE FROM public.inventory_job_balances WHERE item_id=$1', [item.id]);
     await m.query('DELETE FROM public.inventory_balances WHERE item_id=$1', [item.id]);
     await m.query('DELETE FROM public.service_sheet_photos WHERE version_id IN (SELECT id FROM public.service_sheet_versions WHERE job_id IN (SELECT job_id FROM public.service_sheets WHERE author_id=ANY($1::int[])))', [ids]);
+    await m.query('DELETE FROM public.service_sheet_materials WHERE version_id IN (SELECT id FROM public.service_sheet_versions WHERE sheet_id IN (SELECT id FROM public.service_sheets WHERE author_id=ANY($1::int[])))', [ids]);
     await m.query('UPDATE public.service_sheet_versions SET signature_file_id=NULL WHERE sheet_id IN (SELECT id FROM public.service_sheets WHERE author_id=ANY($1::int[]))', [ids]);
     await m.query('SET CONSTRAINTS ALL IMMEDIATE');
     for (const table of ['labor_rates', 'job_closures', 'inventory_movements', 'inventory_movement_lines']) {
@@ -49,6 +53,7 @@ after(async () => {
     }
     await m.query('ALTER TABLE public.service_sheet_versions ENABLE TRIGGER service_sheet_versions_history');
     await m.query('ALTER TABLE public.service_sheet_photos ENABLE TRIGGER service_sheet_photos_history');
+    await m.query('ALTER TABLE public.service_sheet_materials ENABLE TRIGGER service_sheet_materials_history');
     await m.delete(Item, item.id); await m.delete(Warehouse, warehouse.id);
   });
   await h.cleanup();
@@ -128,7 +133,9 @@ test('real HTTP closure stores exact current labor/rate/material snapshot and fo
   await materials(job); await rate('99.99'); // Later rates must not revalue either approval.
   const before = await costs(job);
   const contributions = [sheet, signed].map(s => contribution(s, applied, '3.125', '38.56250'));
-  assert.deepEqual(before.labor, { status: 'available', hours: '6.250', amount: '77.12500', contributions });
+  const bySheetKey = (a, b) => Number(a.sheetKey) - Number(b.sheetKey);
+  assert.deepEqual({ ...before.labor, contributions: [...before.labor.contributions].sort(bySheetKey) },
+    { status: 'available', hours: '6.250', amount: '77.12500', contributions: [...contributions].sort(bySheetKey) });
   assert.equal(before.status, 'en_proceso'); // Automatic approval never closes the job.
   const closed = await h.success(await close(job));
   assert.deepEqual(closed.snapshot, { schemaVersion: 1,
@@ -136,7 +143,7 @@ test('real HTTP closure stores exact current labor/rate/material snapshot and fo
       delivered: { quantity: '2.000', amount: '5.00000' }, returned: { quantity: '0.000', amount: '0.00000' },
       reversedDeliveries: { quantityDelta: '0.000', amountDelta: '0.00000' },
       reversedReturns: { quantityDelta: '0.000', amountDelta: '0.00000' }, netQuantity: '2.000', netAmount: '5.00000' }] },
-    labor: { hours: '6.250', amount: '77.12500', contributions }, budget: unavailable, realCost: '82.12500',
+    labor: { hours: '6.250', amount: '77.12500', contributions: before.labor.contributions }, budget: unavailable, realCost: '82.12500',
     sheetFacts: { ...goodFacts, approvedSignedCount: 2 } });
   assert.deepEqual(await h.db.query('SELECT status FROM public.jobs WHERE id=$1', [job.id]), [{ status: 'finalizada' }]);
   assert.deepEqual(await h.db.query('SELECT snapshot FROM public.job_closures WHERE job_id=$1', [job.id]), [{ snapshot: closed.snapshot }]);
@@ -169,24 +176,66 @@ test('HTTP costing follows approval → pending correction → approved correcti
   assert.equal(closed.snapshot.realCost, '85.00000'); assert.deepEqual(closed.snapshot.sheetFacts, goodFacts);
 });
 
+// Capture complete persisted rows, retaining PostgreSQL timestamp precision through JSONB.
+// With the second request paused just after acquiring its real job lock, afterFirst contains
+// the first transaction's committed receipts/events too. A rejected second must leave it exact.
+async function state(sheet) {
+  const jobId = sheet.jobId, rows = {};
+  for (const [name, sql] of Object.entries({
+    job: 'SELECT to_jsonb(j) AS row FROM public.jobs j WHERE id=$1',
+    sheets: 'SELECT to_jsonb(s) AS row FROM public.service_sheets s WHERE job_id=$1 ORDER BY id',
+    versions: 'SELECT to_jsonb(v) AS row FROM public.service_sheet_versions v WHERE job_id=$1 ORDER BY id',
+    materials: `SELECT to_jsonb(m) AS row FROM public.service_sheet_materials m
+      JOIN public.service_sheet_versions v ON v.id=m.version_id WHERE v.job_id=$1 ORDER BY m.version_id,m.item_id`,
+    photos: 'SELECT to_jsonb(p) AS row FROM public.service_sheet_photos p WHERE job_id=$1 ORDER BY version_id,file_id',
+    files: 'SELECT to_jsonb(f) AS row FROM public.files f WHERE job_id=$1 ORDER BY id',
+    receipts: `SELECT to_jsonb(r) AS row FROM public.service_sheet_receipts r
+      JOIN public.service_sheets s ON s.id=r.sheet_id WHERE s.job_id=$1 ORDER BY r.actor_id,r.key`,
+    outbox: `SELECT to_jsonb(o) AS row FROM public.audit_outbox o WHERE payload #>> '{details,jobId}'=$1::text
+      OR (payload->>'entity'='job' AND payload->>'recordId'=$1::text) ORDER BY event_id`,
+    closures: 'SELECT to_jsonb(c) AS row FROM public.job_closures c WHERE job_id=$1',
+    movements: 'SELECT to_jsonb(m) AS row FROM public.inventory_movements m WHERE job_id=$1 ORDER BY id',
+  })) rows[name] = await h.db.query(sql, [jobId]);
+  return rows;
+}
 async function barrier(promise) {
   let timer;
-  try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(Error('C1 lock barrier timeout')), 5000); })]); }
+  try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(Error('D7 lock barrier timeout (5s)')), 5000); })]); }
   finally { clearTimeout(timer); }
 }
-async function waitForJobLock(pid) {
-  for (let i = 0; i < 150; i++) {
-    const rows = await h.db.query(`SELECT query FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))`, [pid]);
-    if (rows.some(r => /FROM "public"\."jobs"/.test(r.query))) return;
-    await new Promise(resolve => setTimeout(resolve, 10));
-  }
-  assert.fail('Expected a real jobs lock wait');
+async function waitForLock(pid, statement) {
+  let stopped = false;
+  try { await barrier((async () => {
+    while (!stopped) {
+      const rows = await h.db.query(`SELECT a.query,l.locktype FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid
+        WHERE NOT l.granted AND $1=ANY(pg_blocking_pids(a.pid))`, [pid]);
+      const row = rows.find(r => statement.test(r.query));
+      if (row) { assert.ok(['transactionid', 'advisory', 'tuple'].includes(row.locktype)); return; }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+  })()); } finally { stopped = true; }
 }
-// Pause after a real domain write, holding its jobs lock; the second request must wait on it.
-async function race(t, action, first, second) {
-  const reached = Promise.withResolvers(), resume = Promise.withResolvers(), outbox = h.app.get(AuditOutboxService), insert = outbox.insert;
-  let a, b;
-  const pause = async m => { const [{ pid }] = await m.query('SELECT pg_backend_pid() AS pid'); reached.resolve(pid); await barrier(resume.promise); };
+// Hooks delegate to the real implementation. First holds its real job lock; second must
+// demonstrably wait, then pauses before validation/writes so we can isolate either rollback.
+async function race(t, sheet, action, first, second, statement = /FROM "public"\."jobs"/) {
+  const reached = Promise.withResolvers(), resume = Promise.withResolvers(), secondReached = Promise.withResolvers(),
+    secondResume = Promise.withResolvers(), outbox = h.app.get(AuditOutboxService), insert = outbox.insert;
+  let a, b, firstManager, secondManager;
+  const pause = async m => {
+    firstManager = m;
+    const [{ pid }] = await m.query('SELECT pg_backend_pid() AS pid'); reached.resolve(pid); await barrier(resume.promise);
+  };
+  const findOne = EntityManager.prototype.findOne;
+  const lockMock = t.mock.method(EntityManager.prototype, 'findOne', async function (target, options) {
+    const result = await findOne.call(this, target, options);
+    if (target === Job && options.where.id === sheet.jobId && options.lock?.mode === 'pessimistic_write') {
+      if (action === 'job.lock' && !firstManager) await pause(this);
+      else if (firstManager && this !== firstManager && !secondManager) {
+        secondManager = this; secondReached.resolve(); await barrier(secondResume.promise);
+      }
+    }
+    return result;
+  });
   const facts = ServiceSheetsRepository.prototype.facts;
   const mock = action === 'sheet.facts' ? t.mock.method(ServiceSheetsRepository.prototype, 'facts', async function (id, m) {
     const result = await facts.call(this, id, m); await pause(m); return result;
@@ -195,27 +244,42 @@ async function race(t, action, first, second) {
     if (event.action === action) await pause(m);
   });
   try {
-    a = first(); const pid = await barrier(reached.promise); b = second(); await waitForJobLock(pid); resume.resolve();
-    return await barrier(Promise.all([a, b]));
-  } finally { resume.resolve(); await Promise.allSettled([a, b]); mock.mock.restore(); }
+    a = first(); const pid = await barrier(reached.promise); b = second(); await waitForLock(pid, statement); resume.resolve();
+    const firstResponse = await barrier(a); await barrier(secondReached.promise);
+    const afterFirst = await state(sheet); secondResume.resolve();
+    return [firstResponse, await barrier(b), afterFirst];
+  } finally {
+    resume.resolve(); secondResume.resolve(); await Promise.allSettled([a, b]); mock.mock.restore(); lockMock.mock.restore();
+  }
 }
 test('submit wins the job lock: real closure waits and includes its newly approved contribution', async t => {
   const applied = await rate('10.00'), sheet = await ready(), job = jobOf(sheet); await materials(job);
-  const [submitted, closing] = await race(t, 'service_sheet.submit', () => submit(sheet), () => close(job));
+  const [submitted, closing] = await race(t, sheet, 'service_sheet.submit', () => submit(sheet), () => close(job));
   const next = await h.success(submitted), closed = await h.success(closing);
-  assert.deepEqual(closed.snapshot.labor.contributions, [contribution(next, applied, '3.125', '31.25000')]);
+  const current = await costs(job);
+  assert.deepEqual(closed.snapshot, { schemaVersion: 1,
+    materials: { amount: '5.00000', movementCount: 1, items: current.materials.items },
+    labor: { hours: '3.125', amount: '31.25000', contributions: [contribution(next, applied, '3.125', '31.25000')] },
+    budget: unavailable, realCost: '36.25000', sheetFacts: goodFacts });
 });
 test('pending correction wins the job lock: real closure waits then rejects PENDING_SHEETS', async t => {
   const sheet = await approved(), job = jobOf(sheet); await materials(job);
-  const [corrected, closing] = await race(t, 'service_sheet.correct', () => correct(sheet), () => close(job));
-  await h.success(corrected, 201);
+  const before = await state(sheet);
+  const [corrected, closing, afterFirst] = await race(t, sheet, 'service_sheet.correct', () => correct(sheet), () => close(job));
+  const next = await h.success(corrected, 201);
+  assert.equal(next.version, sheet.version + 1);
+  assert.deepEqual(afterFirst.versions[0], before.versions[0]);
+  assert.deepEqual(afterFirst.files, before.files);
+  assert.deepEqual(await state(sheet), afterFirst);
   await conditions(closing, ['NO_APPROVED_SIGNED_SHEET', 'PENDING_SHEETS', 'NON_POSITIVE_LABOR_COST']);
   assert.equal((await costs(job)).closure, null);
 });
 test('closure reads a pending draft first: it rejects, releases jobs and the waiting submit approves without closing', async t => {
   const sheet = await ready(), job = jobOf(sheet); await materials(job);
-  const [closing, submitted] = await race(t, 'sheet.facts', () => close(job), () => submit(sheet));
+  const before = await state(sheet);
+  const [closing, submitted, afterFirst] = await race(t, sheet, 'sheet.facts', () => close(job), () => submit(sheet));
   await conditions(closing, ['NO_APPROVED_SIGNED_SHEET', 'PENDING_SHEETS', 'NON_POSITIVE_LABOR_COST']);
+  assert.deepEqual(afterFirst, before); // Rejected real closure has no persisted side effects.
   const next = await h.success(submitted), current = await costs(job);
   assert.equal(current.status, 'en_proceso'); assert.equal(current.closure, null);
   assert.equal(current.labor.contributions[0].versionKey, String(next.currentVersionId));
@@ -223,8 +287,65 @@ test('closure reads a pending draft first: it rejects, releases jobs and the wai
 for (const operation of ['submit', 'correction']) test(`real closure wins the job lock: waiting ${operation} rejects JOB_CLOSED`, async t => {
   const sheet = await approved(), job = jobOf(sheet); await materials(job);
   const mutate = operation === 'submit' ? submit : correct;
-  const [closed, denied] = await race(t, 'job.close', () => close(job), () => mutate(sheet));
+  const [closed, denied, afterFirst] = await race(t, sheet, 'job.close', () => close(job), () => mutate(sheet));
   await h.success(closed); await h.error(denied, 409, 'JOB_CLOSED');
+  assert.deepEqual(await state(sheet), afterFirst);
   const current = await h.success(await h.request('GET', `/service-sheets/${sheet.id}`, undefined, tech));
   assert.deepEqual(current, sheet);
+});
+
+// Same revision on both requests. Corrections require approved state; PATCH/submit require
+// draft state, so also exercise an invalid first participant releasing the lock cleanly.
+for (const operation of ['PATCH', 'submit']) for (const isApproved of [true, false]) {
+  for (const correctFirst of [true, false]) test(`D7 correction/${operation}: ${isApproved ? 'approved' : 'draft'}, ${correctFirst ? 'correction' : operation} locks first`, async t => {
+    let sheet = await ready();
+    sheet = await h.success(await patch(sheet, { materials: [{ itemId: item.id, unit: 'UN', quantity: '2' }] }));
+    if (isApproved) sheet = await h.success(await submit(sheet));
+    const before = await state(sheet);
+    const edit = () => operation === 'submit' ? submit(sheet) : patch(sheet, {
+      description: 'Cambio concurrente', hours: '9', materials: [{ itemId: item.id, unit: 'UN', quantity: '7' }],
+      photoFileIds: [], signatureFileId: null,
+    });
+    const [a, b, afterFirst] = await race(t, sheet, 'job.lock',
+      correctFirst ? () => correct(sheet) : edit, correctFirst ? edit : () => correct(sheet));
+    const firstWins = isApproved === correctFirst;
+    const winnerIsCorrection = isApproved;
+    const winner = await h.success(firstWins ? a : b, winnerIsCorrection ? 201 : 200);
+    await h.error(firstWins ? b : a, 409, firstWins ? 'VERSION_CONFLICT'
+      : correctFirst ? 'SHEET_NOT_APPROVED' : 'SHEET_IMMUTABLE');
+    const after = await state(sheet);
+    if (firstWins) assert.deepEqual(after, afterFirst); else assert.deepEqual(afterFirst, before);
+    assert.equal(winner.version, sheet.version + 1);
+    assert.deepEqual(await h.success(await h.request('GET', `/service-sheets/${sheet.id}`, undefined, tech)), winner);
+    assert.equal(winner.versionIds.length, sheet.versionIds.length + (winnerIsCorrection ? 1 : 0));
+    assert.equal(after.receipts.length, before.receipts.length + (winnerIsCorrection || operation === 'submit' ? 1 : 0));
+    assert.equal(after.outbox.length, before.outbox.length + (!winnerIsCorrection && operation === 'submit' ? 2 : 1));
+    assert.deepEqual(after.movements, before.movements); assert.deepEqual(after.closures, []);
+    if (isApproved) {
+      assert.deepEqual(after.versions[0], before.versions[0]);
+      assert.deepEqual(after.files, before.files); assert.deepEqual(winner.currentVersion.photoFileIds, []);
+      assert.equal(winner.currentVersion.signatureFileId, null);
+      assert.deepEqual(winner.currentVersion.materials, sheet.currentVersion.materials);
+    }
+  });
+}
+for (const first of ['submit', 'DELETE']) test(`D7 ${first} vs evidence mutation: real account lock wait and atomic loser`, async t => {
+  const sheet = await ready(), before = await state(sheet), fileId = sheet.currentVersion.photoFileIds[0];
+  const remove = () => h.request('DELETE', `/files/${fileId}`, {}, tech);
+  // Files writes lock the same author account exclusively, before job/key/file locks.
+  const [a, b, afterFirst] = await race(t, sheet, first === 'submit' ? 'service_sheet.submit' : 'file.delete',
+    first === 'submit' ? () => submit(sheet) : remove, first === 'submit' ? remove : () => submit(sheet), /FROM "public"\."accounts"/);
+  if (first === 'submit') {
+    const next = await h.success(a); await h.error(b, 409, 'FILE_IMMUTABLE');
+    assert.equal(next.version, sheet.version + 1); assert.equal(next.currentVersion.status, 'approved');
+    assert.ok(afterFirst.files.every(f => f.row.immutable_at !== null && f.row.deleted_at === null));
+    assert.equal(afterFirst.receipts.length, before.receipts.length + 1);
+    assert.equal(afterFirst.outbox.length, before.outbox.length + 2);
+  } else {
+    assert.equal(a.status, 204); await h.error(b, 400, 'VALIDATION_FAILED', 'photoFileIds.0');
+    for (const key of ['sheets', 'versions', 'materials', 'photos', 'receipts']) assert.deepEqual(afterFirst[key], before[key]);
+    assert.ok(afterFirst.files.find(f => f.row.id === fileId).row.deleted_at);
+    assert.equal(afterFirst.outbox.length, before.outbox.length + 1);
+  }
+  assert.deepEqual(await state(sheet), afterFirst);
 });
