@@ -241,6 +241,10 @@ modules. D7 owns alert UI, B5 owns evidence uploads, and D6 service sheets must 
 
 ## Private files API
 
+The [MVP-D6 service sheets contract](docs/service-sheets-api-contract.md) defines the new draft,
+automatic submission, immutable corrections, evidence privacy and D12 adapters. It is a
+documentation proposal for implementation; these D6 APIs are not present in master `4a65452`.
+
 The [MVP-B5 files contract](docs/files-api-contract.md) covers photo, signature and PDF uploads,
 authenticated content streams, job links, deletion, limits, idempotency and the D3/D6 hooks.
 Only technicians upload and manage their own drafts. Management reads associated files globally;

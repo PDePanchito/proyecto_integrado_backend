@@ -98,4 +98,19 @@ Use the role identifiers already consumed by frontend navigation. The API owns t
 2. **Frontend, Kesia.** Build the Spanish HeroUI login and root session loader against test-only examples from this contract. Follow with expiry, protected navigation and logout. Test failure, retry and keyboard focus at mobile and desktop widths. Keep the production login connected to the real API when enabled.
 3. **Joint acceptance.** Use two distinct synthetic technicians plus fixtures for the other five roles. Verify login and reload, attempt 6, one admin alert, lock expiry, multi-tab logout, idle expiry with a partially filled form, the 8-hour boundary during activity, role change on next login and immediate deactivation across devices. Exercise direct forbidden requests and swapped record IDs with the real guards. Record live browser/API results separately from fixture-based checks on the story.
 
-Password recovery is tracked separately. The team will decide whether Gerencia authorizes recovery and how to verify the requester’s identity in [the recovery story](https://github.com/PDePanchito/ev3_frontend/issues/28).
+## MVP-B3 status (issue #11)
+
+At master `4a65452`, PRs #5/#6 deliver the contract and account/session persistence; #8 adds
+Argon2id login, signed JWT/cookie, session/activity/logout, lockout and 30-minute idle/8-hour
+absolute expiry. #9 adds role authorization, deactivation and immediate session revocation;
+#35 supplies real job assignment scope, also consumed by Files. These are backend results,
+not evidence of deployment or real frontend acceptance. Consolidate backend #7's remaining
+acceptance checks into #11; administrative closure of #7 must not imply all B3 work is complete.
+
+Still pending: the approved **management-only reactivation endpoint**, requiring a fresh login
+without restoring revoked sessions; real frontend/proxy validation of login, reload, cookies,
+expiry and form/tab clearing; and [D6](service-sheets-api-contract.md) sheet/attachment authorship
+scope. Auth/deactivation events exist in PostgreSQL; delivery to Mongo, unattended expiry events,
+restricted lock notifications and broader role-change/denial audit coverage remain pending and
+may be deferred explicitly. Issue #11 remains partial until its agreed acceptance is complete.
+Password recovery (#22) is **outside the MVP**; no recovery workflow is promised here.
