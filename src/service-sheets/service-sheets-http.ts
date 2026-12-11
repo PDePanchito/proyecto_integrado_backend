@@ -19,5 +19,5 @@ export function configureServiceSheetsHttp(app: INestApplication) {
     next();
   };
   // Match the D2 router's case-insensitive paths and optional trailing slash, as in costing.
-  app.use(/^\/api\/(?:service-sheet-options|jobs\/[^/]+\/service-sheets|service-sheets\/[^/]+(?:\/versions\/[^/]+|\/submit|\/corrections)?)\/?$/i, middleware);
+  app.use(/^\/api\/(?:service-sheet-options|jobs\/[^/]+\/service-sheets|service-sheets\/[^/]+(?:\/versions\/[^/]+(?:\/evidence)?|\/submit|\/corrections)?)\/?$/i, middleware);
 }

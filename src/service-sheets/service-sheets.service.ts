@@ -22,7 +22,7 @@ import { ServiceSheetsError } from './service-sheets.error';
 import { ServiceSheetsRepository } from './service-sheets.repository';
 import { draftInput, mergeDraft, optionsQuery, patchSheetInput, sheetsPage, submissionInput, submitSheetInput } from './service-sheets-input';
 import { serviceSheetCatalog } from './service-sheet-catalog';
-import { sheetSummary, sheetView, versionView } from './service-sheets-view';
+import { sheetSummary, sheetView, type ScopedSheet, versionEvidenceView, versionView } from './service-sheets-view';
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
@@ -56,7 +56,7 @@ export class ServiceSheetsService {
     return row;
   }
   private async sheet(manager: EntityManager, actor: WorkActor, sheetId: number) {
-    const [sheet] = await manager.query(`SELECT id,job_id FROM public.service_sheets WHERE id=$1
+    const [sheet]: ScopedSheet[] = await manager.query(`SELECT id,job_id,author_id,version FROM public.service_sheets WHERE id=$1
       AND ($2::text<>'technician' OR author_id=$3)`, [sheetId, actor.role, actor.id]);
     if (!sheet) throw new AuthError('NOT_FOUND');
     await this.job(manager, actor, sheet.job_id);
@@ -284,10 +284,10 @@ export class ServiceSheetsService {
       return { ...serviceSheetCatalog, units: ['UN', 'M'], materials: { items, total, limit, offset } };
     });
   }
-  async read(identity: SessionIdentity | null, rawId: string, query: unknown, kind: 'list' | 'detail' | 'version', rawVersion?: string) {
+  async read(identity: SessionIdentity | null, rawId: string, query: unknown, kind: 'list' | 'detail' | 'version' | 'evidence', rawVersion?: string) {
     const actor = await this.authorize(identity, false), resourceId = id(rawId);
     const page = kind === 'list' ? sheetsPage(query) : (emptyQuery(query), null);
-    const versionId = kind === 'version' ? id(rawVersion!) : null;
+    const versionId = kind === 'version' || kind === 'evidence' ? id(rawVersion!) : null;
     return (await this.database.get()).transaction('REPEATABLE READ', async manager => {
       await this.held(manager, actor.identity, false);
       if (page) {
@@ -297,8 +297,9 @@ export class ServiceSheetsService {
         const items = await manager.query(`${sheetSummary} WHERE ${scope} ORDER BY s.created_at DESC,s.id DESC LIMIT $4 OFFSET $5`, [...args, page.limit, page.offset]);
         return { items, total, ...page };
       }
-      await this.sheet(manager, actor, resourceId);
+      const sheet = await this.sheet(manager, actor, resourceId);
       if (versionId !== null) {
+        if (kind === 'evidence') return versionEvidenceView(manager, sheet, versionId);
         const version = await versionView(manager, resourceId, versionId);
         if (!version) throw new AuthError('NOT_FOUND');
         return version;

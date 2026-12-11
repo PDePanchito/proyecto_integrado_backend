@@ -35,6 +35,7 @@ after(async () => {
 const post = (job, body = {}, options = {}) => h.request('POST', `/jobs/${job.id}/service-sheets`, body, { role: 'technician', ...options });
 const create = async (job, body, options) => h.success(await post(job, body, options), 201);
 const get = (sheet, role = 'technician', path = '') => h.request('GET', `/service-sheets/${sheet.id}${path}`, undefined, { role });
+const evidence = (sheet, role = 'technician', version = sheet.currentVersionId) => get(sheet, role, `/versions/${version}/evidence`);
 const list = (job, role = 'technician', query = '') => h.request('GET', `/jobs/${job.id}/service-sheets${query}`, undefined, { role });
 async function team() { return h.create({ technicianIds: [h.accounts.technician.id, h.accounts.technician2.id] }); }
 async function upload(job, slot, role = 'technician') {
@@ -53,7 +54,8 @@ test('D2 role/session matrix precedes input/lookup, including expired/revoked/in
   const job = await team(), sheet = await create(job);
   for (const role of roles) {
     if (role !== 'technician') await h.error(await post({ id: 'bad' }, { unexpected: true }, { role }), 403, 'FORBIDDEN');
-    for (const path of [`/service-sheets/${sheet.id}`, `/service-sheets/${sheet.id}/versions/${sheet.currentVersionId}`, `/jobs/${job.id}/service-sheets`]) {
+    for (const path of [`/service-sheets/${sheet.id}`, `/service-sheets/${sheet.id}/versions/${sheet.currentVersionId}`,
+      `/service-sheets/${sheet.id}/versions/${sheet.currentVersionId}/evidence`, `/jobs/${job.id}/service-sheets`]) {
       const response = await h.request('GET', path, undefined, { role });
       if (['management', 'supervisor', 'technician'].includes(role)) await h.success(response);
       else await h.error(response, 403, 'FORBIDDEN');
@@ -375,6 +377,38 @@ test('D2 history returns preserved predecessors with exact instants, not only th
   const current = await h.success(await get(sheet)), original = await h.success(await get(sheet, 'technician', `/versions/${sheet.currentVersionId}`));
   assert.deepEqual(current.versionIds, [sheet.currentVersionId, next.id]); assert.equal(current.currentVersion.id, next.id);
   assert.equal(original.hours, '3.000'); assert.equal(original.approvedAt, at); assert.equal(original.status, 'approved');
+});
+
+test('version evidence returns only its saved live selection, with File metadata and the existing read scope', async t => {
+  const { FilesStorage } = await import('../../dist/files/storage/files-storage.js');
+  const job = await team();
+  const removed = (await upload(job, 'before')).file;
+  const first = (await upload(job, 'during')).file;
+  const second = (await upload(job, 'after')).file;
+  const signature = (await upload(job, 'signature')).file;
+  const sheet = await create(job, { photoFileIds: [removed.id], signatureFileId: signature.id });
+  const edited = await h.success(await h.request('PATCH', `/service-sheets/${sheet.id}`,
+    { expectedVersion: sheet.version, photoFileIds: [second.id, first.id] }, { role: 'technician' }));
+  const ids = edited.currentVersion;
+  const scoped = file => ({ ...file, sheetId: ids.id });
+  const expected = { sheetId: sheet.id, versionId: ids.id, revision: edited.version,
+    photos: [scoped(first), scoped(second)], signature: scoped(signature) };
+  const storage = t.mock.method(h.app.get(FilesStorage), 'get', async () => { throw new Error('metadata must not read object storage'); });
+  try {
+    for (const role of ['technician', 'management', 'supervisor']) assert.deepEqual(await h.success(await evidence(edited, role)), expected);
+    assert.equal(storage.mock.callCount(), 0);
+  } finally { storage.mock.restore(); }
+
+  await h.error(await evidence(edited, 'technician2'), 404, 'NOT_FOUND');
+  await h.error(await evidence(edited, 'supervisor2'), 404, 'NOT_FOUND');
+  const empty = await create(job);
+  assert.deepEqual(await h.success(await evidence(empty)), { sheetId: empty.id, versionId: empty.currentVersionId,
+    revision: empty.version, photos: [], signature: null });
+  await h.error(await evidence(edited, 'technician', empty.currentVersionId), 404, 'NOT_FOUND');
+  await h.error(await get(edited, 'technician', `/versions/${ids.id}/evidence?extra=1`), 400, 'VALIDATION_FAILED', 'query', 'UNEXPECTED_PARAMETER');
+  assert.equal((await h.request('DELETE', `/files/${first.id}`, {}, { role: 'technician' })).status, 204);
+  assert.equal((await h.request('DELETE', `/files/${signature.id}`, {}, { role: 'technician' })).status, 204);
+  assert.deepEqual(await h.success(await evidence(edited)), { ...expected, photos: [scoped(second)], signature: null });
 });
 
 const patch = (sheet, body = {}, options = {}) => h.request('PATCH', `/service-sheets/${sheet.id}`, body, { role: 'technician', ...options });
@@ -1123,6 +1157,13 @@ describe('D5 submit / D6 corrections', () => {
     for (const role of ['technician', 'management', 'supervisor']) {
       assert.deepEqual(await h.success(await get(draft, role, `/versions/${v1.id}`)), v1);
       assert.deepEqual(await h.success(await get(draft, role, `/versions/${v2.id}`)), next.currentVersion);
+    }
+    for (const version of [v1, next.currentVersion]) {
+      const metadata = await h.success(await evidence(draft, 'management', version.id));
+      assert.equal(metadata.revision, next.version);
+      assert.deepEqual(metadata.photos.map(photo => photo.id), version.photoFileIds);
+      assert.equal(metadata.signature.id, version.signatureFileId);
+      assert.ok(metadata.photos.every(photo => photo.sheetId === version.id && photo.immutableAt));
     }
     for (const sql of ["UPDATE public.service_sheet_versions SET hours=9 WHERE id=$1", 'DELETE FROM public.service_sheet_versions WHERE id=$1']) {
       await assert.rejects(() => h.db.query(sql, [v1.id]), e => e.driverError?.code === '23514');
