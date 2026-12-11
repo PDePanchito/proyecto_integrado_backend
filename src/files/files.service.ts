@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { AuditOutboxService } from '../audit/audit-outbox.service';
-import { type EntityManager, IsNull } from 'typeorm';
+import { type EntityManager, In, IsNull } from 'typeorm';
 import { Account } from '../auth/account.entity';
 import { activeSession } from '../auth/active-session';
 import { AuthError } from '../auth/auth.error';
@@ -13,7 +13,7 @@ import { Job } from '../jobs/job.entity';
 import { WORK_ACCESS_PORT, type WorkAccessPort, type WorkActor } from '../jobs/work-access.port';
 import { File } from './file.entity';
 import { FileUploadReceipt } from './file-upload-receipt.entity';
-import { checksum, processFile } from './file-processing';
+import { checksum, MAX_FILE_BYTES, processFile } from './file-processing';
 import { FilesError } from './files.error';
 import * as input from './files-input';
 import { lockFileKey, lockUpload } from './files-idempotency';
@@ -93,7 +93,53 @@ export class FilesService {
     if (row.jobId === null) {
       if (row.uploadedBy !== actor.id) throw new AuthError('NOT_FOUND');
     } else await this.job(manager, actor, row.jobId);
+    if (row.sheetId !== null) {
+      const [sheet] = await manager.query(`SELECT 1 FROM public.service_sheet_versions v JOIN public.service_sheets s ON s.id=v.sheet_id
+        WHERE v.id=$1 AND s.job_id=$2 AND ($3::text<>'technician' OR s.author_id=$4)`, [row.sheetId, row.jobId, actor.role, actor.id]);
+      if (!sheet) throw new AuthError('NOT_FOUND');
+    }
     return row;
+  }
+  // Caller owns authorization and the job lock. Key locks precede sorted file row locks.
+  async requireUsableFiles(manager: EntityManager, actor: WorkActor, jobId: number, fileIds: number[]) {
+    if (!fileIds.length) return [];
+    const invalid = (id: number): never => input.invalidFile(`fileIds.${fileIds.indexOf(id)}`, 'OUT_OF_RANGE');
+    const snapshots = await manager.findBy(File, { id: In(fileIds) });
+    for (const id of fileIds) {
+      const row = snapshots.find(f => f.id === id);
+      if (!row || row.deletedAt || row.uploadedBy !== actor.id || row.jobId !== jobId) invalid(id);
+    }
+    for (const key of snapshots.map(f => f.storageKey).sort()) await lockFileKey(manager, key);
+    const rows = await manager.find(File, { where: { id: In(fileIds) }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' } });
+    this.configured();
+    for (const row of rows) {
+      if (row.deletedAt || row.uploadedBy !== actor.id || row.jobId !== jobId || row.immutableAt) invalid(row.id);
+      try { await this.accessible(manager, actor, row); } catch (error) {
+        if (error instanceof AuthError && error.code === 'NOT_FOUND') invalid(row.id);
+        throw error;
+      }
+      await this.objectOperation(async signal => {
+        const object = await this.storage.get(row.storageKey, { signal });
+        if (!object || object.byteSize !== row.byteSize || object.contentType !== row.contentType) {
+          object?.body.destroy(); throw new FilesError('STORAGE_UNAVAILABLE');
+        }
+        const abort = () => object.body.destroy();
+        signal.addEventListener('abort', abort, { once: true });
+        try {
+          signal.throwIfAborted();
+          const chunks: Buffer[] = []; let size = 0;
+          for await (const chunk of object.body) {
+            const bytes = Buffer.from(chunk); size += bytes.length;
+            if (size > MAX_FILE_BYTES) throw new FilesError('STORAGE_UNAVAILABLE');
+            chunks.push(bytes);
+          }
+          const bytes = Buffer.concat(chunks), processed = await processFile(bytes, row.slot);
+          if (bytes.length !== row.byteSize || checksum(bytes) !== row.checksumSha256 || processed.kind !== row.kind
+            || processed.contentType !== row.contentType || !processed.bytes.equals(bytes)) throw new FilesError('STORAGE_UNAVAILABLE');
+        } finally { signal.removeEventListener('abort', abort); object.body.destroy(); }
+      });
+    }
+    return rows;
   }
   private async capacity(manager: EntityManager, actorId: number, jobId: number | null) {
     const total = await manager.countBy(File, { deletedAt: IsNull(), sheetId: IsNull(),
@@ -105,8 +151,10 @@ export class FilesService {
     const { jobId, limit, offset } = input.filesQueryInput(query);
     return this.transaction(session, 'read', async (manager, actor) => {
       await this.job(manager, actor, jobId);
-      const [rows, total] = await manager.findAndCount(File, { where: { jobId, deletedAt: IsNull() },
-        order: { createdAt: 'DESC', id: 'DESC' }, take: limit, skip: offset });
+      const qb = manager.createQueryBuilder(File, 'f').where('f.job_id=:jobId AND f.deleted_at IS NULL', { jobId });
+      if (actor.role === 'technician') qb.andWhere(`(f.sheet_id IS NULL OR EXISTS(SELECT 1 FROM public.service_sheet_versions v
+        JOIN public.service_sheets s ON s.id=v.sheet_id WHERE v.id=f.sheet_id AND s.author_id=:authorId))`, { authorId: actor.id });
+      const [rows, total] = await qb.orderBy('f.created_at', 'DESC').addOrderBy('f.id', 'DESC').take(limit).skip(offset).getManyAndCount();
       return { items: rows.map(fileView), total, limit, offset };
     });
   }

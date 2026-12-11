@@ -111,6 +111,11 @@ const jobEvent = z.strictObject({
 const jobIds = z.array(recordId).max(100).refine(ids => ids.every((id, i) => i === 0 || id > ids[i - 1]));
 
 export const auditEventSchema = z.discriminatedUnion('action', [
+  z.strictObject({ eventId: auditEventId, occurredAt: z.date(),
+    actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+    module: z.literal('service_sheets'), action: z.literal('service_sheet.create'), entity: z.literal('service_sheet'),
+    recordId, outcome: z.literal('success'), details: z.strictObject({ jobId: recordId, versionId: recordId }),
+  }),
   itemEvent.extend({ action: z.literal('item.create'), details: z.strictObject({ version: recordId }) }),
   itemEvent.extend({ action: z.literal('item.update'), details: itemTransition }),
   jobEvent.extend({ action: z.literal('job.create'), details: z.strictObject({ clientId: recordId, supervisorId: recordId, technicianIds: jobIds }) }),

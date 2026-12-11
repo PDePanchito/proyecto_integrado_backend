@@ -1,3 +1,4 @@
+import { CreateServiceSheetReceipts1796774400000 } from '../../dist/database/migrations/1796774400000-create-service-sheet-receipts.js';
 import { CreateServiceSheets1796688000000 } from '../../dist/database/migrations/1796688000000-create-service-sheets.js';
 import { AddJobsAssignmentsAgenda1796428800000 } from '../../dist/database/migrations/1796428800000-add-jobs-assignments-agenda.js';
 import { completeJob } from '../helpers/jobs.mjs';
@@ -26,6 +27,7 @@ test('files migration, entity mappings, receipts and history invariants', async 
     await db.runMigrations();
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
+    await new CreateServiceSheetReceipts1796774400000().down(runner);
     await new CreateServiceSheets1796688000000().down(runner);
     // Leftover committed inventory links from earlier suites would look like
     // orphans after this transaction drops the files FK and tables.

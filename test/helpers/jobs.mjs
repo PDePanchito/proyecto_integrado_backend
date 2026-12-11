@@ -47,6 +47,7 @@ export async function removeJobs(manager, ids) {
   }
   const accounts = await manager.query(`SELECT DISTINCT a.id FROM public.accounts a JOIN public.job_assignments t ON t.account_id=a.id
     WHERE t.job_id=ANY($1::int[]) AND a.username LIKE 'd3-fixture-%'`, [ids]);
+  await manager.query('DELETE FROM public.service_sheet_receipts WHERE sheet_id IN (SELECT id FROM public.service_sheets WHERE job_id=ANY($1::int[]))', [ids]);
   await manager.query('DELETE FROM public.job_create_receipts WHERE job_id=ANY($1::int[])', [ids]);
   await manager.query('ALTER TABLE public.job_assignments DISABLE TRIGGER job_assignment_history');
   await manager.query('DELETE FROM public.job_assignments WHERE job_id=ANY($1::int[])', [ids]);

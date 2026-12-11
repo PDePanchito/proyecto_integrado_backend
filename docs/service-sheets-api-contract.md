@@ -78,8 +78,12 @@ Materials use rows to retain item FKs and declared units/quantities without pric
 links. Checklist answers use strict JSONB (exact keys/types, known IDs, no duplicates): this
 keeps the small fixed checklist simple without sacrificing validation. Catalog/checklist
 versions are retained per version. Triggers protect approved payloads and child rows and reject
-physical sheet/version deletion. D2 owns submission validation and atomic evidence freezing;
+physical sheet/version deletion. Subsequent mutation slices own submission validation and atomic evidence freezing;
 C1 will register the D12 adapters over the caller-manager repository queries.
+D2 implements draft creation and scoped list/detail/history reads, with actor/key receipts in
+`service_sheet_receipts`. The placeholder remains disabled for API writes in every environment;
+minimal drafts can be captured without a service/checklist pair until the real catalog is approved.
+Material/photo arrays in returned versions are ordered by item/file ID ascending.
 
 ## Fixed versioned catalog and material selector
 

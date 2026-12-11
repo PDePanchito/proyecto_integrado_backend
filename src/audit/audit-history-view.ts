@@ -1,7 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import type { AuditEvent } from './audit-event';
 
-type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client' | 'supplier' | 'account' | 'labor_rate' | 'file';
+type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client' | 'supplier' | 'account' | 'labor_rate' | 'file' | 'service_sheet';
 type Target = { kind: Kind; id: number };
 export type AuditReference = Target & { label: string | null };
 type Lookup = 'account' | 'warehouse' | 'movement' | 'job' | 'item';
@@ -28,6 +28,8 @@ function unhandled(event: never): never {
 
 function targets(event: AuditEvent): { record: Target | null; related: Target[] } {
   switch (event.action) {
+    case 'service_sheet.create':
+      return { record: { kind: 'service_sheet', id: event.recordId }, related: target('job', event.details.jobId) };
     case 'warehouse.create':
       return { record: target('warehouse', event.recordId)[0] ?? null, related: [] };
     case 'movement.create':
@@ -91,6 +93,7 @@ function details(event: AuditEvent) {
       // Before/after values can hold personal or contact data; the history names only the changed fields.
       return { ...transition, changedFields: changes.map(change => change.field) };
     }
+    case 'service_sheet.create':
     case 'item.create':
     case 'item.update':
     case 'warehouse.create':

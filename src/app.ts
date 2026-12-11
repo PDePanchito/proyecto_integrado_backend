@@ -1,3 +1,4 @@
+import { configureServiceSheetsHttp } from './service-sheets/service-sheets-http';
 import 'reflect-metadata';
 import { configureItemsHttp } from './items/items-http';
 import { configureJobsHttp } from './jobs/jobs-http';
@@ -24,6 +25,7 @@ export async function createApp(files: FilesProviders = {}, costing: CostingProv
   configureFilesHttp(app);
   configureCostingHttp(app);
   configureJobsHttp(app);
+  configureServiceSheetsHttp(app);
   configureAuditHttp(app);
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new ApiErrorFilter());
