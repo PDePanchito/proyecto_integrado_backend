@@ -116,6 +116,24 @@ test('D1 schema, immutable history, caller-manager queries and populated up/down
       assert.deepEqual(await repo.facts(job.id, m), { approvedSignedCount: 1, pendingCount: 0, observedCount: 0 });
       assert.equal((await m.findOneByOrFail(ServiceSheetVersion, { id: v })).hours, '3.000');
     });
+    await t.test('D4 invalid signatures never count as approvedSignedCount', async () => {
+      const at = '2090-01-01T00:00:00.123456Z';
+      for (const reason of ['other-author', 'deleted', 'unfrozen', 'different-instant']) {
+        await runner.query('SAVEPOINT invalid_signature');
+        try {
+          const uploadedBy = reason === 'other-author' ? (await m.save(Account, { username: randomUUID(), displayName: 'Otro técnico',
+            role: 'technician', passwordHash: author.passwordHash })).id : author.id;
+          const bad = await m.save(File, { uploadedBy, jobId: job.id, sheetId: v, kind: 'signature', slot: 'signature',
+            contentType: 'image/png', byteSize: 100, checksumSha256: 'a'.repeat(64), storageKey: randomUUID() });
+          if (reason === 'deleted') await m.query("UPDATE public.files SET deleted_at=clock_timestamp(),deletion_reason='author' WHERE id=$1", [bad.id]);
+          if (reason === 'other-author' || reason === 'different-instant') await m.query('UPDATE public.files SET immutable_at=$1 WHERE id=$2',
+            [reason === 'different-instant' ? '2090-01-01T00:00:00.123457Z' : at, bad.id]);
+          await m.query(`UPDATE public.service_sheet_versions SET signature_file_id=$1,status='approved',submitted_at=$2,
+            approved_at=$2,approval_origin='automatic' WHERE id=$3`, [bad.id, at, v]);
+          assert.deepEqual(await repo.facts(job.id, m), { approvedSignedCount: 0, pendingCount: 0, observedCount: 0 }, reason);
+        } finally { await runner.query('ROLLBACK TO SAVEPOINT invalid_signature'); await runner.query('RELEASE SAVEPOINT invalid_signature'); }
+      }
+    });
     await t.test('teardown removes approved materials and correction history, restoring every guard', async () => {
       const disposable = await completeJob(m), draft = await repo.createDraft(disposable.id, author.id, m);
       await m.insert(ServiceSheetMaterial, { versionId: draft.current_version_id, itemId: item.id, unit: 'M', quantity: '1' });

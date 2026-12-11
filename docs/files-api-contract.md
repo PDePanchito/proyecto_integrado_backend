@@ -193,16 +193,20 @@ failures retry on later sweeps; physical deletion is acknowledged only after suc
 configured storage, logical orphan expiry can still run but physical cleanup remains inactive.
 See the [manual V4 backup procedure](files-backup-v4.md).
 
-For D6, `sheet_id` is already a nullable positive database column **without a sheet FK** and
-requires `job_id`. `immutable_at` requires `sheet_id`, cannot coexist with deletion and cannot
-be cleared or changed after approval. HTTP never sets either field. D6 must add the sheet FK,
-validate that the sheet belongs to the same job, and link/approve within its transaction.
-The future helpers `requireUsableFiles(manager, actor, jobId, fileIds)` and
-`markFilesImmutable(manager, fileIds, approvedAt)` are **not implemented or exported in master**.
-The [D6 contract](service-sheets-api-contract.md#files-atomicity-and-closure-concurrency) defines
-their author/scope/context/deletion/object checks and same-transaction immutability. D6 must
-implement them, make `sheet_id` reference a concrete version and extend direct Files privacy.
-B5 creates neither sheets nor a sheet API.
+D1 makes `sheet_id` reference a concrete `service_sheet_versions.id`, with a restrictive
+composite FK enforcing the same job. `immutable_at` requires `sheet_id`, cannot coexist
+with deletion and cannot be cleared or changed after approval. B5 HTTP uploads set neither.
+D4 exposes `FilesService.requireUsableFiles(manager, actor, jobId, fileIds)` and
+`markFilesImmutable(manager, fileIds, approvedAt)` for caller-owned active transactions;
+`approvedAt` is a database timestamp string preserving microseconds. Key locks precede
+sorted file row locks, after the caller's job/sheet/version/item locks. These hooks validate
+ownership/scope/deletion, photo/signature kind/slot and stored bytes/type/size/checksum;
+D6 validates the target version and selection-specific slot, then binds atomically with outbox.
+Frozen evidence gives `FILE_IMMUTABLE`; an identical freeze instant is a no-op.
+D4 PATCH allows incomplete evidence and replacement/deselection without clearing file context.
+Direct Files reads/list/replay/mutations enforce technician sheet authorship as well as job scope.
+The [D6 contract](service-sheets-api-contract.md#files-atomicity-and-closure-concurrency)
+defines these checks. Submission and automatic approval remain D5.
 
 ## Errors
 
