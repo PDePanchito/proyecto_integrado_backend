@@ -4,8 +4,7 @@ import { requestOrigin } from '../http/request-origin';
 import { RequestValidationError } from '../http/request-validation.error';
 export function configureServiceSheetsHttp(app: INestApplication) {
   const origin = requestOrigin(), parse = json({ strict: false, limit: '100kb' });
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    if (!/^\/api\/(?:jobs\/[^/]+\/service-sheets|service-sheets(?:\/|$))/.test(req.path)) return next();
+  const middleware = (req: Request, res: Response, next: NextFunction) => {
     res.set('Cache-Control', 'no-store');
     try {
       if (req.method === 'POST') {
@@ -18,5 +17,7 @@ export function configureServiceSheetsHttp(app: INestApplication) {
     } catch (error) { return next(error); }
     if (req.method === 'POST') return parse(req, res, next);
     next();
-  });
+  };
+  // Match the D2 router's case-insensitive paths and optional trailing slash, as in costing.
+  app.use(/^\/api\/(?:jobs\/[^/]+\/service-sheets|service-sheets\/[^/]+(?:\/versions\/[^/]+)?)\/?$/i, middleware);
 }

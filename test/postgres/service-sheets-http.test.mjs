@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { request as httpRequest } from 'node:http';
 import { before, after, test } from 'node:test';
+import { EntityManager } from 'typeorm';
 import { harness, roles } from '../helpers/jobs-http.mjs';
 import { AuditOutboxService } from '../../dist/audit/audit-outbox.service.js';
 import { auditViews } from '../../dist/audit/audit-history-view.js';
@@ -22,6 +24,17 @@ const create = async (job, body, options) => h.success(await post(job, body, opt
 const get = (sheet, role = 'technician', path = '') => h.request('GET', `/service-sheets/${sheet.id}${path}`, undefined, { role });
 const list = (job, role = 'technician', query = '') => h.request('GET', `/jobs/${job.id}/service-sheets${query}`, undefined, { role });
 async function team() { return h.create({ technicianIds: [h.accounts.technician.id, h.accounts.technician2.id] }); }
+async function upload(job, slot, role = 'technician') {
+  const { image } = await import('../helpers/files.mjs');
+  const form = new FormData(), uploadId = randomUUID();
+  for (const [key, value] of Object.entries({ uploadId, slot, jobId: job.id })) form.append(key, String(value));
+  form.append('file', new Blob([await image(slot === 'signature' ? 'png' : 'jpeg')]), 'demo');
+  const response = await fetch(await h.app.getUrl() + '/api/files', { method: 'POST', headers: {
+    cookie: h.cookies[role], origin: process.env.FRONTEND_ORIGIN, 'x-omega-request': '1' }, body: form });
+  return { file: await h.success(response, 201), form };
+}
+const pathVariants = path => [path + '/', path.toUpperCase(), path.replaceAll('jobs', 'Jobs')
+  .replaceAll('service-sheets', 'Service-Sheets').replaceAll('versions', 'Versions') + '/'];
 
 test('D2 role/session matrix precedes input/lookup, including expired/revoked/inactive accounts', async () => {
   const job = await team(), sheet = await create(job);
@@ -69,6 +82,49 @@ test('D2 transport enforces exact origin, marker, JSON, size, empty GET and stri
         assert.equal(res.statusCode, 400); assert.equal(res.headers['cache-control'], 'no-store'); res.resume(); res.on('end', resolve);
       }); r.on('error', reject); r.end('{}');
   });
+});
+test('D2 POST transport protects case/trailing-slash variants, including no-store on errors/replays', async () => {
+  const job = await team();
+  for (const path of pathVariants(`/jobs/${job.id}/service-sheets`)) {
+    for (const headers of [{ origin: '' }, { 'x-omega-request': '' }, { origin: '', 'x-omega-request': '' }]) {
+      await h.error(await h.request('POST', path, {}, { role: 'technician', headers }), 403, 'REQUEST_ORIGIN_REJECTED');
+    }
+    const headers = { cookie: h.cookies.technician, 'content-type': 'application/json', 'idempotency-key': randomUUID() };
+    const missing = await fetch(await h.app.getUrl() + '/api' + path, { method: 'POST', headers, body: '{}' });
+    assert.equal(missing.headers.get('cache-control'), 'no-store');
+    await h.error(missing, 403, 'REQUEST_ORIGIN_REJECTED');
+    await h.error(await h.request('POST', path, {}, { role: 'technician', headers: { 'content-type': 'text/plain' } }), 415, 'UNSUPPORTED_MEDIA_TYPE');
+    await h.error(await h.request('POST', path, '{', { role: 'technician', raw: true }), 400, 'BAD_REQUEST');
+    await h.error(await h.request('POST', path, { description: 'a'.repeat(102401) }, { role: 'technician' }), 413, 'PAYLOAD_TOO_LARGE');
+    const key = randomUUID(), sheet = await h.success(await h.request('POST', path, {}, { role: 'technician', key }), 201);
+    const replay = await h.request('POST', path, {}, { role: 'technician', key });
+    assert.equal(replay.headers.get('location'), `/api/service-sheets/${sheet.id}`);
+    assert.deepEqual(await h.success(replay, 201), sheet);
+  }
+});
+test('D2 all GET routes protect case/trailing-slash variants, errors and fixed/chunked bodies', async () => {
+  const job = await team(), sheet = await create(job), base = await h.app.getUrl();
+  for (const route of [`/jobs/${job.id}/service-sheets`, `/service-sheets/${sheet.id}`, `/service-sheets/${sheet.id}/versions/${sheet.currentVersionId}`]) {
+    const expected = await h.success(await h.request('GET', route, undefined, { role: 'technician' }));
+    for (const path of pathVariants(route)) {
+      assert.deepEqual(await h.success(await h.request('GET', path, undefined, { role: 'technician' })), expected);
+      await h.error(await h.request('GET', path, undefined, { cookie: '' }), 401, 'SESSION_REQUIRED');
+      await h.error(await h.request('GET', path, undefined, { role: 'finance' }), 403, 'FORBIDDEN');
+      await h.error(await h.request('GET', path.replace(/\d+/, '2147483647'), undefined, { role: 'technician' }), 404, 'NOT_FOUND');
+      for (const bodyHeaders of [{ 'content-length': '2' }, { 'transfer-encoding': 'chunked' }]) {
+        const response = await new Promise((resolve, reject) => {
+          const req = httpRequest(new URL('/api' + path, base),
+            { method: 'GET', headers: { cookie: h.cookies.technician, ...bodyHeaders } }, res => {
+              let body = ''; res.setEncoding('utf8'); res.on('data', chunk => { body += chunk; });
+              res.on('error', reject); res.on('end', () => resolve(new Response(body, { status: res.statusCode, headers: res.headers })));
+            });
+          req.on('error', reject); req.end('{}');
+        });
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+        await h.error(response, 400, 'VALIDATION_FAILED', 'body', 'UNEXPECTED_PARAMETER');
+      }
+    }
+  }
 });
 test('D2 creation returns exact default shapes, Location, UTC microseconds and does not extend session', async () => {
   const job = await team();
@@ -162,6 +218,63 @@ test('D2 waits on job row and sees closure/assignment changes committed first', 
     } finally { if (runner.isTransactionActive) await runner.rollbackTransaction(); await runner.release(); if (response) await response; }
   }
 });
+for (const stage of ['job lock', 'storage']) test(`D2 session expiry during ${stage} rolls back sheets, bindings, receipt and outbox`, async t => {
+  const { FilesStorage } = await import('../../dist/files/storage/files-storage.js');
+  const job = await team(), key = randomUUID(), photo = await upload(job, 'before'), signature = await upload(job, 'signature');
+  const body = { photoFileIds: [photo.file.id], signatureFileId: signature.file.id };
+  const snapshot = async () => ({
+    sheets: await h.db.query('SELECT id FROM public.service_sheets WHERE job_id=$1', [job.id]),
+    versions: await h.db.query('SELECT id FROM public.service_sheet_versions WHERE job_id=$1', [job.id]),
+    photos: await h.db.query('SELECT file_id FROM public.service_sheet_photos WHERE job_id=$1', [job.id]),
+    files: await h.db.query('SELECT id,sheet_id FROM public.files WHERE id=ANY($1::int[]) ORDER BY id', [[photo.file.id, signature.file.id]]),
+    receipts: await h.db.query('SELECT key FROM public.service_sheet_receipts WHERE key=$1', [key]),
+    outbox: await h.db.query("SELECT event_id FROM public.audit_outbox WHERE payload #>> '{details,jobId}'=$1 ORDER BY event_id", [String(job.id)]),
+  });
+  const before = await snapshot(), query = EntityManager.prototype.query;
+  const runner = h.db.createQueryRunner(), reached = Promise.withResolvers(), resume = Promise.withResolvers();
+  let elapsed = false, response;
+  // As in inventory/Files, advance only authorization's database clock after the wait begins.
+  const time = t.mock.method(EntityManager.prototype, 'query', async function (sql, ...args) {
+    const result = await query.call(this, sql, ...args);
+    return elapsed && sql === 'SELECT clock_timestamp() AS now' ? [{ now: new Date(Date.now() + 31 * 60000) }] : result;
+  });
+  const storage = h.app.get(FilesStorage), originalGet = storage.get;
+  const read = stage === 'storage' && t.mock.method(storage, 'get', async function (...args) {
+    reached.resolve(); await resume.promise; return originalGet.apply(this, args);
+  });
+  try {
+    if (stage === 'job lock') {
+      await runner.startTransaction();
+      await runner.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [job.id]);
+    }
+    response = post(job, body, { key });
+    if (stage === 'job lock') {
+      const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+      let blocked = false;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const [{ waiting }] = await h.db.query('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS waiting', [pid]);
+        if (waiting) { blocked = true; break; }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      assert.equal(blocked, true, 'The initially valid session must reach the job lock before expiring');
+    } else await reached.promise;
+    elapsed = true;
+    if (runner.isTransactionActive) await runner.commitTransaction();
+    resume.resolve();
+    await h.error(await response, 401, 'SESSION_REQUIRED');
+  } finally {
+    resume.resolve();
+    if (runner.isTransactionActive) await runner.rollbackTransaction();
+    await runner.release();
+    if (response) await response;
+    if (read) read.mock.restore();
+    time.mock.restore();
+  }
+  assert.deepEqual(await snapshot(), before);
+  const sheet = await create(job, body, { key });
+  assert.deepEqual(sheet.currentVersion.photoFileIds, body.photoFileIds);
+  assert.equal(sheet.currentVersion.signatureFileId, body.signatureFileId);
+});
 test('D2 minimized outbox event/history projection and atomic rollback with reusable key', async () => {
   const job = await team(), key = randomUUID(), outbox = h.app.get(AuditOutboxService), insert = outbox.insert;
   outbox.insert = async (manager, event) => { await insert.call(outbox, manager, event); if (event.module === 'service_sheets') throw Error('synthetic'); };
@@ -206,18 +319,9 @@ test('D2 materials validate active items/current units and retain exact positive
   }
 });
 test('D2 evidence binds atomically and Files enforces author privacy before detail/content/list/replay', async () => {
-  const { image } = await import('../helpers/files.mjs');
   const { FilesStorage } = await import('../../dist/files/storage/files-storage.js');
   const job = await team();
-  async function upload(slot, role = 'technician') {
-    const form = new FormData(), uploadId = randomUUID();
-    for (const [key, value] of Object.entries({ uploadId, slot, jobId: job.id })) form.append(key, String(value));
-    form.append('file', new Blob([await image(slot === 'signature' ? 'png' : 'jpeg')]), 'demo');
-    const response = await fetch(await h.app.getUrl() + '/api/files', { method: 'POST', headers: {
-      cookie: h.cookies[role], origin: process.env.FRONTEND_ORIGIN, 'x-omega-request': '1' }, body: form });
-    return { file: await h.success(response, 201), form };
-  }
-  const photo = await upload('before'), signature = await upload('signature'), foreign = await upload('before', 'technician2');
+  const photo = await upload(job, 'before'), signature = await upload(job, 'signature'), foreign = await upload(job, 'before', 'technician2');
   const key = randomUUID();
   await h.error(await post(job, { photoFileIds: [foreign.file.id] }, { key }), 400, 'VALIDATION_FAILED', 'photoFileIds.0');
   await h.error(await post(job, { signatureFileId: photo.file.id }, { key }), 400, 'VALIDATION_FAILED', 'signatureFileId');
