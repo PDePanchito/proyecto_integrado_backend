@@ -100,8 +100,11 @@ selector uses the existing `GET /api/suppliers?isActive=true&q=...`, which finan
 
 `warehouse` receives the same object without `unitPrice`, `lineAmount` and `totalAmount`. `notes`
 is always present and may be null. Lines keep the order in which they were sent (`lineNumber` 1 to
-n). Supplier and item code, name and unit come from the current catalog; quantity and unit price are
-stored on the line and never change.
+n). Supplier and item code and name come from the current catalog; `unit`, `quantity` and
+`unitPrice` are stored on the line at creation and never change. The line `unit` is the item's unit
+captured when the order is created (see Persistence), so the order always shows the unit it was
+written against even if the catalog unit changes afterward: an order of `2.500 M` keeps `2.500 M`
+and is never reread as `2.500 UN`. The response never uses the current catalog unit for a line.
 
 `GET /api/purchase-orders?limit=20&offset=0` returns
 `{"items":[PurchaseOrderSummary],"total":1,"limit":20,"offset":0}` with the suppliers list rules:
@@ -129,7 +132,7 @@ line amounts or totals; those keys fail as `UNEXPECTED_PARAMETER`.
 | `notes` | Optional nullable text, maximum 500. Omitted means null. |
 | `lines` | 1–100 entries; an item may appear only once (`DUPLICATE` on its later `lines.N.itemId`). |
 | `lines.N.itemId` | Required positive JSON integer. Unknown gives 404 `NOT_FOUND`; inactive gives `lines.N.itemId` / `OUT_OF_RANGE`. |
-| `lines.N.quantity` | Same rule as the D4 `quantity`: decimal string > 0 accepted by numeric(18,3), no exponent, comma or whitespace; `UN` items must be integral. |
+| `lines.N.quantity` | Same rule as the D4 `quantity`: decimal string > 0 accepted by numeric(18,3), no exponent, comma or whitespace; it is validated against the unit captured under lock for that line (see Persistence), and when that unit is `UN` the quantity must be integral. |
 | `lines.N.unitPrice` | Decimal string ≥ 0 accepted by numeric(18,2) (at most 16 integer and 2 fractional digits), no exponent, comma or whitespace. Zero is allowed; negative gives `OUT_OF_RANGE`. |
 | `q`, `supplierId`, `limit`, `offset` (query) | As in the suppliers list. |
 
@@ -142,8 +145,10 @@ orders.
 
 The create is one transaction: revalidate the session, read the supplier and every listed item
 `FOR SHARE` (a concurrent deactivation waits, or the create sees the item inactive), insert the
-order and its lines, and insert the audit event. `createdBy` is the session account and `createdAt`
-the server time.
+order and its lines, and insert the audit event. Under that same `FOR SHARE` read, each line
+snapshots the item's current `unit` into `purchase_order_lines.unit` and the quantity is validated
+against that snapshot (the integer rule for `UN`), so a D2 unit change cannot slip in between the
+check and the stored value. `createdBy` is the session account and `createdAt` the server time.
 
 `lineAmount = quantity × unitPrice` and `totalAmount = Σ lineAmount` are computed by PostgreSQL
 numeric when the order is read, from the stored immutable lines, so a total can never drift from its
@@ -153,6 +158,10 @@ with JavaScript floats.
 
 Creating an order does not touch inventory balances, movements or `items.current_list_price`, so
 stock stays the same (CP-21: ART-001 and ART-002 stay at 0).
+
+Acceptance (unit snapshot): create an order whose line is recorded as `2.500 M`, then change that
+item's catalog unit under D2 (allowed while it has no movements or counts), then `GET` the order:
+the line still reports `unit: "M"` and `quantity: "2.500"`, never the new catalog unit.
 
 ## Double submit and concurrency
 
@@ -169,6 +178,15 @@ types the order number in `purchaseOrderReference` (V1 M01 and M02 use `OC-DEMO-
 accepting that field as free text, so the link is the exact text, not a foreign key, and the MVP
 does not track received quantities per order. D11 payables can reference the same order number
 (V1 CXP-02).
+
+The order always reports its own stored line unit; the receipt keeps D4's own unit snapshot, taken
+from the catalog at the moment of the movement. These normally match, and they cannot drift once
+goods start flowing: by D2 an item's unit may change only while it has no movements or counts, so
+the first receipt (a movement) freezes the unit for every later one. The one window where they can
+differ is before any receipt or count, if someone changes the catalog unit after the order exists;
+there the order keeps the unit it was written against (for example `2.500 M`, which stays `2.500 M`)
+and a receipt would record the then-current catalog unit. The order is immutable, so it is never
+rewritten to the new unit, and the MVP does not reconcile that one-time discrepancy per order.
 
 ## Failures and Spanish UI behavior
 
@@ -210,7 +228,8 @@ New tables, so no data guard is needed:
   referencing `public.suppliers`, `order_date date`, nullable `notes` (1–500 characters),
   `created_by` referencing `public.accounts`, `created_at timestamptz`.
 - `public.purchase_order_lines`: `purchase_order_id` referencing the order, `line_number` 1–100,
-  `item_id` referencing `public.items`, `quantity numeric(18,3) > 0`, `unit_price numeric(18,2) >= 0`,
+  `item_id` referencing `public.items`, `unit` (the item's unit snapshot, `UN` or `M`, the same
+  check as `items.unit`), `quantity numeric(18,3) > 0`, `unit_price numeric(18,2) >= 0`,
   primary key (`purchase_order_id`, `line_number`) and unique (`purchase_order_id`, `item_id`).
 - Indexes for the list order and the supplier filter. Like the inventory ledger, both tables reject
   UPDATE and DELETE with a trigger. The down migration drops lines before orders.
@@ -227,3 +246,6 @@ New tables, so no data guard is needed:
    that the order exists, and received quantities are not tracked per order.
 6. The order date follows the approved D3 date rule (no “today” check in the backend); prices are net
    CLP without VAT; a zero unit price is allowed.
+7. Each line stores the item's unit snapshot (captured under the create lock) and the order reports
+   that stored unit forever; the independent D4 receipt keeps its own catalog snapshot, which can
+   only differ from the order before the first receipt or count (per the D2 unit-change rule).
