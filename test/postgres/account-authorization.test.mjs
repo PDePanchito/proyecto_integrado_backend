@@ -380,27 +380,68 @@ test('reactivation races serialize with deactivation, retries, target login and 
   }
 });
 
-test('reactivation migration supports populated up/down/up and keeps outcome/target constraints', async () => {
+test('idempotent reactivation races with target logout that revokes a live session and records its event', { timeout: 15000 }, async () => {
+  const target = await fixture('reader'), cookie = await open(target);
+  const sessionId = decodeJwt(cookie.split('=')[1]).jti;
+  const runner = db.createQueryRunner(), pending = [];
+  assert.equal(await statusOf(cookie), 200);
+  assert.equal((await db.getRepository(AuthSession).findOneByOrFail({ id: sessionId })).revokedAt, null);
+  try {
+    await runner.startTransaction();
+    await runner.query('SELECT id FROM public.accounts WHERE id=$1 FOR NO KEY UPDATE', [target.id]);
+    const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+    pending.push(reactivate(target.id, cookies.management));
+    const blocked = await waitsFor(pid);
+    assert.ok(blocked, 'reactivation must wait at the account lock barrier');
+    pending.push(post('/logout', cookie));
+    assert.equal((await pending[1]).status, 204, 'live target logout completes while reactivation waits');
+    assert.ok((await db.getRepository(AuthSession).findOneByOrFail({ id: sessionId })).revokedAt);
+    assert.deepEqual(await db.query("SELECT kind FROM public.auth_events WHERE account_id=$1 AND kind='logout'", [target.id]), [{ kind: 'logout' }]);
+    assert.ok((await db.query('SELECT pg_blocking_pids($1) AS blockers', [blocked]))[0].blockers.includes(pid),
+      'reactivation is still blocked after logout commits');
+    await runner.commitTransaction();
+    assert.equal((await pending[0]).status, 204);
+    assert.equal(await isActive(target.id), true);
+    assert.equal(await statusOf(cookie), 401);
+    assert.deepEqual(await db.query('SELECT id FROM public.account_deactivation_events WHERE target_id=$1', [target.id]), []);
+  } finally {
+    if (runner.isTransactionActive) await runner.rollbackTransaction();
+    await Promise.allSettled(pending); await runner.release();
+  }
+});
+
+test('reactivation migration preserves original events and IDs across up/down/up and enforces outcome/target constraints', async () => {
   const runner = db.createQueryRunner(), migration = new AccountReactivationEvents1796860800000();
   const actor = actors.management.id, target = targets.reader.id;
   try {
     await runner.startTransaction();
-    const insert = (outcome, id) => runner.query('INSERT INTO public.account_deactivation_events (actor_id, target_id, outcome) VALUES ($1,$2,$3)', [actor, id, outcome]);
+    const insert = (outcome, id) => runner.query('INSERT INTO public.account_deactivation_events (actor_id, target_id, outcome) VALUES ($1,$2,$3) RETURNING id', [actor, id, outcome]);
     const rejects = async (outcome, id) => {
       await runner.query('SAVEPOINT invalid_event');
-      try { await assert.rejects(insert(outcome, id), error => error.driverError?.code === '23514'); }
+      try { await assert.rejects(insert(outcome, id), error => error.driverError?.code === '23514'
+        && error.driverError.constraint === 'account_deactivation_events_check'); }
       finally { await runner.query('ROLLBACK TO SAVEPOINT invalid_event'); }
     };
-    const count = async outcome => (await runner.query('SELECT count(*)::int AS n FROM public.account_deactivation_events WHERE outcome=$1', [outcome]))[0].n;
+    const events = () => runner.query('SELECT * FROM public.account_deactivation_events ORDER BY id');
+    const validated = async () => (await runner.query("SELECT convalidated FROM pg_constraint WHERE conrelid='public.account_deactivation_events'::regclass AND conname='account_deactivation_events_check'"))[0].convalidated;
     await insert('deactivated', target); await insert('denied', null); await insert('reactivated', target);
-    const legacy = [await count('deactivated'), await count('denied')];
+    const original = await events();
+    assert.equal(await validated(), true);
     for (const [outcome, id] of [['reactivated', null], ['deactivated', null], ['denied', target], ['unknown', null]]) await rejects(outcome, id);
     await migration.down(runner);
-    assert.equal(await count('reactivated'), 0);
-    assert.deepEqual([await count('deactivated'), await count('denied')], legacy);
+    assert.deepEqual(await events(), original);
+    assert.equal(await validated(), false);
     await rejects('reactivated', target);
-    await migration.up(runner); await insert('reactivated', target);
-    assert.equal(await count('reactivated'), 1);
+    await rejects('deactivated', null); await rejects('denied', target);
+    await insert('deactivated', target); await insert('denied', null);
+    const afterDown = await events();
+    await migration.up(runner);
+    assert.deepEqual(await events(), afterDown);
+    assert.equal(await validated(), true);
+    const [fresh] = await insert('reactivated', target);
+    const afterUp = await events();
+    assert.equal(afterUp.length, afterDown.length + 1);
+    assert.deepEqual(afterUp.filter(row => row.id !== fresh.id), afterDown);
     await rejects('reactivated', null); await rejects('denied', target);
   } finally {
     if (runner.isTransactionActive) await runner.rollbackTransaction();

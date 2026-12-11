@@ -88,7 +88,7 @@ Set `DATABASE_URL` in the environment or the local `.env` to a PostgreSQL connec
 
 Run `yarn db:migrate` to compile the backend and apply pending TypeORM migrations. TypeORM records applied migrations in `public.migrations`. Register new migration classes in `src/database/data-source.ts`. Both schema synchronization and automatic migrations are disabled.
 
-Run `yarn db:revert` to undo the latest migration on the selected database. Reverts drop the affected tables and their data; use a disposable database to exercise them. Run `yarn db:migrate` to apply it again. The registered SQL migrations are in [src/database/migrations](src/database/migrations), in timestamp order. The single [B4 migration](src/database/migrations/1795651200000-create-parties-and-clients.ts) creates `parties`, `clients` and `audit_outbox`; reverting it drops all three, including pending audit deliveries. It does not revert older auth/warehouse migrations.
+Run `yarn db:revert` to undo the latest migration on the selected database. Some reverts drop the affected tables and their data; use a disposable database to exercise them. Run `yarn db:migrate` to apply it again. The registered SQL migrations are in [src/database/migrations](src/database/migrations), in timestamp order. The single [B4 migration](src/database/migrations/1795651200000-create-parties-and-clients.ts) creates `parties`, `clients` and `audit_outbox`; reverting it drops all three, including pending audit deliveries. It does not revert older auth/warehouse migrations.
 
 The first migration maps the inventory model's `Bodega` to `warehouses`, with a generated integer primary key and a required nonblank name. The D4/D5 migrations add item/job/supplier catalogs and the inventory ledger, balances, reversals, counts, evidence links and idempotency storage, reusing B4 parties and outbox. Set `TEST_DATABASE_URL` to an empty disposable local database and run `yarn test:postgres`. The suites apply pending migrations themselves, verify constraints and reconnection, and exercise client and inventory migration down/up in rolled-back DDL transactions. They also cover inventory HTTP contracts, concurrency and transactional outbox delivery. Migration history and schema remain after the run; discard the database after testing.
 
@@ -132,9 +132,11 @@ Accounts lock in ascending ID before the actor session is rechecked, serializing
 transitions and target login without restoring access through logout.
 
 Migration `1796860800000` records one `reactivated` transition or authenticated `denied` in
-`account_deactivation_events`; no outbox/Mongo delivery is added. Its down removes reactivation
-rows and restores the old constraint, preserving legacy events. Remaining #11 work: A3 access
-event delivery/D15 coverage, A4 unattended expiry auditing, A5 restricted lock notifications,
+`account_deactivation_events`; no outbox/Mongo delivery is added. Its down preserves all events
+and restores the old constraint with `NOT VALID`, rejecting new reactivations while retaining
+historical rows and IDs. Applying up again replaces and validates the extended constraint.
+Remaining #11 work: A3 access event delivery/D15 coverage, A4 unattended expiry auditing,
+A5 restricted lock notifications,
 and A6 real frontend/proxy/session and D6 scope acceptance. #11 remains partial.
 
 ## Clients API

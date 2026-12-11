@@ -371,7 +371,8 @@ decision with the reviewer or the owning module:
   `deactivated`/`reactivated` row per real transition with a required target; authenticated
   403/404 denials (and deactivation’s 409) use `denied` with no target. Idempotent success adds no row. No PII, credentials,
   tokens or cookies are stored. Migration `1796860800000` extends its outcome constraint; down
-  removes only `reactivated` rows and restores the legacy constraint, retaining other history.
+  preserves all rows and IDs and restores the legacy constraint with `NOT VALID`, so historical
+  reactivations remain but new ones are rejected. Up replaces and validates the extended constraint.
   D15's strict schema/filter/projection (`audit-event.ts`, `audit-input.ts`, `audit-history-view.ts`)
   has no auth event vocabulary or bridge from these tables. Extending all three and the producer
   belongs to A3; legacy `denied` rows do not identify the attempted operation. This endpoint
