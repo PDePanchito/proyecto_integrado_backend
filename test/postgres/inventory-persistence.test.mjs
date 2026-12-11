@@ -1,3 +1,4 @@
+import { CreateServiceSheets1796688000000 } from '../../dist/database/migrations/1796688000000-create-service-sheets.js';
 import { AddItemFicha1796601600000 } from '../../dist/database/migrations/1796601600000-add-item-ficha.js';
 import { AddJobsAssignmentsAgenda1796428800000 } from '../../dist/database/migrations/1796428800000-add-jobs-assignments-agenda.js';
 import { AddSupplierFicha1796515200000 } from '../../dist/database/migrations/1796515200000-add-supplier-ficha.js';
@@ -43,6 +44,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     await db.runMigrations();
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
+    await new CreateServiceSheets1796688000000().down(runner);
     // All DDL and fictitious fixtures roll back together, preserving existing data/history.
     await new AddItemFicha1796601600000().down(runner);
     await supplierMigration.down(runner);

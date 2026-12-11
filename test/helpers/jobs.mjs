@@ -1,3 +1,4 @@
+import { ServiceSheetsRepository } from '../../dist/service-sheets/service-sheets.repository.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { Account } from '../../dist/auth/account.entity.js';
 import { Client } from '../../dist/clients/client.entity.js';
@@ -30,9 +31,15 @@ export async function completeJob(manager, fields = {}, team = {}) {
   });
 }
 
+export async function completeSheetVersion(manager, jobId, authorId) {
+  return manager.transaction(async tx => (await new ServiceSheetsRepository().createDraft(jobId, authorId, tx)).current_version_id);
+}
+
 // Test teardown only: remove disposable append-only histories after consumers have been removed.
 export async function removeJobs(manager, ids) {
   if (!ids.length) return;
+  await manager.query('SET CONSTRAINTS ALL IMMEDIATE');
+  await manager.query('SET CONSTRAINTS ALL DEFERRED');
   const clients = await manager.query('SELECT client_id FROM public.jobs WHERE id=ANY($1::int[])', [ids]);
   for (const id of ids) {
     if (originalClients.has(id)) clients.push({ client_id: originalClients.get(id) });
@@ -43,9 +50,22 @@ export async function removeJobs(manager, ids) {
   await manager.query('DELETE FROM public.job_create_receipts WHERE job_id=ANY($1::int[])', [ids]);
   await manager.query('ALTER TABLE public.job_assignments DISABLE TRIGGER job_assignment_history');
   await manager.query('DELETE FROM public.job_assignments WHERE job_id=ANY($1::int[])', [ids]);
+  await manager.query('ALTER TABLE public.service_sheets DISABLE TRIGGER service_sheets_history');
+  await manager.query('ALTER TABLE public.service_sheet_versions DISABLE TRIGGER service_sheet_versions_history');
+  await manager.query('SET CONSTRAINTS service_sheets_current_fkey DEFERRED');
+  for (const table of ['service_sheet_materials', 'service_sheet_photos']) {
+    await manager.query(`ALTER TABLE public.${table} DISABLE TRIGGER ${table}_history`);
+    await manager.query(`DELETE FROM public.${table} WHERE version_id IN (SELECT id FROM public.service_sheet_versions WHERE job_id=ANY($1::int[]))`, [ids]);
+    await manager.query(`ALTER TABLE public.${table} ENABLE TRIGGER ${table}_history`);
+  }
+  await manager.query('DELETE FROM public.service_sheet_versions WHERE job_id=ANY($1::int[])', [ids]);
+  await manager.query('DELETE FROM public.service_sheets WHERE job_id=ANY($1::int[])', [ids]);
   await manager.query('DELETE FROM public.jobs WHERE id=ANY($1::int[])', [ids]);
+  // Drain deferred FK/supervisor events before ALTER TABLE restores history guards.
   await manager.query('SET CONSTRAINTS ALL IMMEDIATE');
   await manager.query('SET CONSTRAINTS ALL DEFERRED');
+  await manager.query('ALTER TABLE public.service_sheets ENABLE TRIGGER service_sheets_history');
+  await manager.query('ALTER TABLE public.service_sheet_versions ENABLE TRIGGER service_sheet_versions_history');
   await manager.query('ALTER TABLE public.job_assignments ENABLE TRIGGER job_assignment_history');
   for (const { client_id } of clients) {
     const deleted = await manager.query(`DELETE FROM public.clients c WHERE c.id=$1 AND NOT EXISTS(SELECT 1 FROM public.jobs WHERE client_id=c.id) RETURNING party_id`, [client_id]);

@@ -1,4 +1,4 @@
-import { completeJob, removeJobs } from '../helpers/jobs.mjs';
+import { completeJob, completeSheetVersion, removeJobs } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
@@ -342,7 +342,7 @@ test('soft delete, attachment idempotency, closed jobs, immutable files and evid
   assert.equal((await success(await request('GET', `?jobId=${work.id}`), 200)).total, 0);
   await db.getRepository(Job).update(work.id, { status: 'en_proceso' });
   const approved = await success(await upload({ jobId: work.id }));
-  await db.getRepository(File).update(approved.id, { sheetId: 1, immutableAt: () => 'clock_timestamp()' });
+  await db.getRepository(File).update(approved.id, { sheetId: await completeSheetVersion(db.manager, work.id, accounts.technician.id), immutableAt: () => 'clock_timestamp()' });
   await error(await request('DELETE', `/${approved.id}`, {}), 409, 'FILE_IMMUTABLE');
   await error(await request('POST', `/${approved.id}/links`, { jobId: other.id }), 409, 'FILE_IMMUTABLE');
   const used = await success(await upload());

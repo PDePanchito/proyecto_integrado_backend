@@ -6,9 +6,7 @@ below are new; none exists in master.** Francisco owns backend delivery; Kesia r
 contract and integrates frontend #21. FE PR #53 prepares B5 uploads/metadata with simulated
 HTTP; it does not implement or demonstrate this workflow against the real API.
 
-Authority: Francisco's 14 decisions in `/workspace/fyag-notes/d6/decisiones-aprobadas.md`,
-section 2/rules 1–10 of `/workspace/fyag-notes/pendientes-11dic/plan-codex.md`, and FE #21
-(`/workspace/fyag-notes/d6/fe-issue-21.json`, `fe-service-files.md`). Follow the existing
+Authority: decisiones aprobadas en el issue #40 and FE #21. Follow the existing
 [session](login-session-contract.md), [jobs](jobs-assignments-agenda-api-contract.md),
 [Files](files-api-contract.md), [items](items-api-contract.md),
 [D12](job-costing-api-contract.md) and [audit](audit-api-contract.md) contracts.
@@ -71,6 +69,18 @@ Switching the logical pointer must not update the predecessor. Extend
 `src/jobs/job-relations.ts`: even a draft without files is an operational reference preventing
 client reassignment (`JOB_CLIENT_LOCKED`). Use a new migration; do not edit deployed migrations.
 
+## Persistence (D1)
+
+Implemented tables: `service_sheets`, `service_sheet_versions`, `service_sheet_materials`
+and `service_sheet_photos`. A mandatory deferred composite FK selects exactly one current
+version; composite FKs enforce sheet/job, predecessor/sheet and file/version/job consistency.
+Materials use rows to retain item FKs and declared units/quantities without prices or inventory
+links. Checklist answers use strict JSONB (exact keys/types, known IDs, no duplicates): this
+keeps the small fixed checklist simple without sacrificing validation. Catalog/checklist
+versions are retained per version. Triggers protect approved payloads and child rows and reject
+physical sheet/version deletion. D2 owns submission validation and atomic evidence freezing;
+C1 will register the D12 adapters over the caller-manager repository queries.
+
 ## Fixed versioned catalog and material selector
 
 `GET /service-sheet-options?limit=20&offset=0&q=ART` returns 200. `q` applies only to materials:
@@ -84,7 +94,7 @@ answer set. Corrections initially retain their predecessor's catalog pair.
 No explicit service-type catalog was found in the reviewed repo, FE #21 or prototype.
 Prototype job names (e.g. “Mantención cámara de frío”) are job examples, not an approved type enum.
 `PLACEHOLDER_SERVICE_TYPE_1` below must be replaced after question 1 is answered.
-The three checklist labels **do** exist in `/workspace/fyag-prototipo/js/app.js:128`
+The three checklist labels **do** exist in prototipo FYAG, `js/app.js:128`
 (`checkLabels`), required in `sheetForm` at line 140; API IDs/version/type mapping are proposals.
 
 | Proposed checklist ID | Exact source UI label | Source |
@@ -109,7 +119,7 @@ Illustrative options response (one matching active, fictitious item):
 ```
 
 Only the materials subcollection is paginated; types/checklists are always complete.
-Defaults/ranges: `limit=20` (1–100), `offset=0` (0–2147483647), single digit strings.
+Defaults/ranges: `limit=20` (1–100), `offset=0` (0–2147483647), decimal digit strings, single occurrence.
 Materials are active items ordered by `name ASC,id ASC`, with count/rows in one snapshot.
 Return exactly `{id,itemCode,name,unit}`; omit prices, costs, balances and warehouse details.
 This **new D6 projection** authorizes technician selection; calling `/items` or inventory still
