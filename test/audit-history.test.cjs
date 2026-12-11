@@ -62,8 +62,8 @@ test('history filter values cover exactly the events the audit schema accepts', 
   assert.deepEqual(values('action'), [...auditActions].sort());
   assert.deepEqual(values('module'), [...auditModules].sort());
   assert.deepEqual(values('entity'), [...auditEntities].sort());
-  assert.equal(new Set(auditActions).size, 29);
-  for (const action of ['service_sheet.submit', 'service_sheet.approve']) {
+  assert.equal(new Set(auditActions).size, 30);
+  for (const action of ['service_sheet.submit', 'service_sheet.approve', 'service_sheet.correct']) {
     assert.equal(auditEventsQuery({ module: 'service_sheets', action, entity: 'service_sheet', actor: 'system' }).action, action);
   }
   for (const action of ['supplier.create', 'supplier.update', 'supplier.contact.update']) {

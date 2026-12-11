@@ -1,8 +1,8 @@
 # Service sheets API contract (MVP-D6)
 
-Status: D1–D5 implement persistence, draft create/read/PATCH/options, evidence validation/binding,
-Files privacy/freezing and idempotent submit/automatic approval (11 Dec 2026).
-Corrections and D12 adapter registration remain subsequent slices. Francisco owns backend delivery; Kesia reviews this
+Status: D1–D6 implement persistence, draft create/read/PATCH/options, evidence validation/binding,
+Files privacy/freezing, idempotent submit/automatic approval and immutable corrections (11 Dec 2026).
+D12 adapter registration remains C1. Francisco owns backend delivery; Kesia reviews this
 contract and integrates frontend #21. FE PR #53 prepares B5 uploads/metadata with simulated
 HTTP; it does not implement or demonstrate this workflow against the real API.
 
@@ -81,7 +81,8 @@ versions are retained per version. Triggers protect approved payloads and child 
 physical sheet/version deletion. D5 owns submission validation and atomic evidence freezing;
 C1 will register the D12 adapters over the caller-manager repository queries.
 D2 implements draft creation and scoped list/detail/history reads, with actor/key receipts in
-`service_sheet_receipts`; D5 reuses that table for submit's 200 body (null Location).
+`service_sheet_receipts`; D5 reuses that table for submit's 200 body (null Location), and D6
+for correction's 201 body and version Location.
 The placeholder remains disabled for API writes in every environment;
 minimal drafts can be captured without a service/checklist pair until the real catalog is approved.
 Approval integration tests replace the exported catalog only inside their test process;
@@ -219,7 +220,7 @@ nonblank text. Additional business length limits remain question 4; the transpor
 
 Material lines are exactly `{itemId,unit,quantity}`: existing active item, matching current unit,
 strictly positive quantity, unique item ID. Validate item/unit under item locks after the job lock
-on writes and recheck at submit. Retain item FK and declared unit/quantity in the immutable payload;
+on writes (including copied correction lines) and recheck at submit. Retain item FK and declared unit/quantity in the immutable payload;
 subsequent catalog edits never rewrite it. No prices or inventory movement IDs are accepted.
 Empty materials are valid, including at submit. This is a declaration, not delivery or costing:
 never call inventory mutations, reserve/decrement stock or add declarations to D12 material cost.

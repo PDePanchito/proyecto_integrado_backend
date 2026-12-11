@@ -14,6 +14,11 @@ test('D5 audit requires a user submission and a linked System approval without f
   const base = { ...event, module: 'service_sheets', entity: 'service_sheet', details: { jobId: 1, versionId: 2 } };
   const submit = { ...base, action: 'service_sheet.submit', actor: { kind: 'user', userId: 3 } };
   const approve = { ...base, action: 'service_sheet.approve', details: { ...base.details, submissionEventId: randomUUID() } };
+  const correct = { ...submit, action: 'service_sheet.correct', details: { ...base.details, replacesVersionId: 1 } };
+  assert.equal(auditEventSchema.safeParse(correct).success, true);
+  for (const change of [{ actor: { kind: 'system' } }, { details: base.details }, { details: { ...correct.details, hours: '3.000' } }]) {
+    assert.equal(auditEventSchema.safeParse({ ...correct, ...change }).success, false);
+  }
   assert.equal(auditEventSchema.safeParse(submit).success, true);
   assert.equal(auditEventSchema.safeParse(approve).success, true);
   for (const invalid of [{ ...submit, actor: { kind: 'system' } }, { ...approve, actor: submit.actor },
