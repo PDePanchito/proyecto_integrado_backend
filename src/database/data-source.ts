@@ -33,6 +33,7 @@ import { CreateWarehouses1794614400000 } from './migrations/1794614400000-create
 import { CreateAccountsAndSessions1794787200000 } from './migrations/1794787200000-create-accounts-and-sessions';
 import { AuthTransitions1794873600000 } from './migrations/1794873600000-auth-transitions';
 import { AccountDeactivationEvents1794960000000 } from './migrations/1794960000000-account-deactivation-events';
+import { AccountReactivationEvents1796860800000 } from './migrations/1796860800000-account-reactivation-events';
 import { CreatePartiesAndClients1795651200000 } from './migrations/1795651200000-create-parties-and-clients';
 import { CreateInventoryCatalogs1795737600000 } from './migrations/1795737600000-create-inventory-catalogs';
 import { CreateInventory1795824000000 } from './migrations/1795824000000-create-inventory';
@@ -60,6 +61,7 @@ export function createPostgresDataSource(url: string): DataSource {
       CreatePartiesAndClients1795651200000,
       CreateInventoryCatalogs1795737600000, CreateInventory1795824000000, CreateFiles1795910400000, FileDeletionReason1795996800000, CreateJobCosting1796083200000, AddJobsAssignmentsAgenda1796428800000,
       AddSupplierFicha1796515200000, AddItemFicha1796601600000, CreateServiceSheets1796688000000, CreateServiceSheetReceipts1796774400000,
+      AccountReactivationEvents1796860800000,
     ],
     synchronize: false,
     migrationsRun: false,

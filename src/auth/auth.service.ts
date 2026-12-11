@@ -6,6 +6,7 @@ import { DatabaseService } from '../database/database.service';
 import { Account } from './account.entity';
 import { activeSession, databaseTime } from './active-session';
 import { deactivateAccount } from './deactivate-account';
+import { reactivateAccount } from './reactivate-account';
 import { AuthError } from './auth.error';
 import { AuthSession } from './session.entity';
 import { type SessionIdentity, signSession } from './session-token';
@@ -87,5 +88,12 @@ export class AuthService {
 
   async logout(identity: SessionIdentity | null) {
     if (identity) await (await this.database()).transaction(manager => revoke(manager, identity));
+  }
+
+  async reactivateAccount(identity: SessionIdentity | null, targetId: string) {
+    if (!identity) throw new AuthError('SESSION_REQUIRED');
+    const db = await this.database();
+    const failure = await db.transaction(manager => reactivateAccount(manager, identity, targetId));
+    if (failure) throw new AuthError(failure);
   }
 }

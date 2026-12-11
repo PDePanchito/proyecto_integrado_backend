@@ -108,7 +108,7 @@ Serve the UI and API through the same HTTPS origin. The proxy must preserve Orig
 
 PostgreSQL records login outcomes, lock transitions and logout with a timestamp and optional internal account ID in `auth_events`. The lock event is written once in the transaction that starts the lock. MongoDB delivery, the Gerencia notification view and unattended expiry auditing are subsequent B3 work. Run `yarn test:postgres` on a disposable database to exercise the four routes with real Argon2id credentials and PostgreSQL sessions.
 
-### Deactivate an account
+### Deactivate or reactivate an account
 
 `POST /api/auth/accounts/:id/deactivate` uses the session cookie, exact frontend Origin and `X-Omega-Request: 1`. Send a positive decimal PostgreSQL account ID and an empty body. The API checks the caller's role at login and the target's current role in the transaction that disables the account. An authorized request returns 204, including a retry on an already inactive target. The database revokes every session for that account and keeps its history.
 
@@ -121,6 +121,21 @@ PostgreSQL records login outcomes, lock transitions and logout with a timestamp 
 A management session attempting self-deactivation or deactivation of an active manager receives `409 LAST_ACTIVE_MANAGER` if there is no other active management account. The survivor check uses current account roles and activation state, including when the caller has changed roles since login. Concurrent deactivations lock the affected accounts and possible survivors before checking.
 
 A missing or invalid session returns 401. Allowed operators receive the same 404 for a malformed, nonexistent or out-of-scope ID. A forbidden operation returns 403 regardless of the ID. PostgreSQL records the actor and outcome for authenticated denials and records the affected account once per successful transition in `account_deactivation_events`. Reverting this migration drops that event table and its history.
+
+`POST /api/auth/accounts/:id/reactivate` is implemented (A2, #11). Only management may call it;
+finance and the other four roles receive `403 FORBIDDEN`. It uses the same transport checks,
+empty body/query, `Cache-Control: no-store`, 401 session requirement and 404 ID validation.
+It returns 204, sets only `is_active = true`, and preserves failed attempts and temporary lock
+deadlines. An already active account is unchanged and emits no event. Revoked sessions stay
+revoked: old tokens/cookies return 401 and the user must log in to obtain a new session.
+Accounts lock in ascending ID before the actor session is rechecked, serializing competing
+transitions and target login without restoring access through logout.
+
+Migration `1796860800000` records one `reactivated` transition or authenticated `denied` in
+`account_deactivation_events`; no outbox/Mongo delivery is added. Its down removes reactivation
+rows and restores the old constraint, preserving legacy events. Remaining #11 work: A3 access
+event delivery/D15 coverage, A4 unattended expiry auditing, A5 restricted lock notifications,
+and A6 real frontend/proxy/session and D6 scope acceptance. #11 remains partial.
 
 ## Clients API
 

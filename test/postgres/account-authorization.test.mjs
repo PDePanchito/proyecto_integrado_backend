@@ -5,6 +5,8 @@ import { setTimeout } from 'node:timers/promises';
 import { hash } from 'argon2';
 import { decodeJwt, SignJWT } from 'jose';
 import { EntityManager } from 'typeorm';
+import { AuthService } from '../../dist/auth/auth.service.js';
+import { AccountReactivationEvents1796860800000 } from '../../dist/database/migrations/1796860800000-account-reactivation-events.js';
 import { createApp } from '../../dist/app.js';
 import { Account } from '../../dist/auth/account.entity.js';
 import { AuthSession } from '../../dist/auth/session.entity.js';
@@ -23,7 +25,7 @@ async function fixture(role) {
 async function post(path, cookie, options = {}) {
   const response = await fetch(base + path, { method: 'POST', headers: {
     origin, 'x-omega-request': '1', ...(cookie && { cookie }), ...options.headers,
-  }, body: options.body });
+  }, body: options.body, signal: AbortSignal.timeout(5000) });
   assert.equal(response.headers.get('cache-control'), 'no-store');
   return response;
 }
@@ -34,6 +36,8 @@ async function login(account) {
   return res.headers.get('set-cookie').split(';')[0];
 }
 const deactivate = (id, cookie, options) => post('/accounts/' + id + '/deactivate', cookie, options);
+const reactivate = (id, cookie, options) => post('/accounts/' + id + '/reactivate', cookie, options);
+const open = async user => '__Host-omega_session=' + (await app.get(AuthService).login(user.username, password, null)).token;
 const statusOf = async (cookie) => (await fetch(base + '/session', { headers: { cookie } })).status;
 const isActive = async id => (await db.getRepository(Account).findOneByOrFail({ id })).isActive;
 const setAccount = (id, change) => db.getRepository(Account).update(id, change);
@@ -142,9 +146,11 @@ test('a live session is required before operation and record decisions', async (
   const before = await history(actors.management.id, 'deactivated');
   for (const cookie of invalid) {
     for (const value of [id, 'bad-id']) {
-      const res = await deactivate(value, cookie);
-      assert.equal(res.status, 401);
-      assert.equal((await res.json()).code, 'SESSION_REQUIRED');
+      for (const operation of [deactivate, reactivate]) {
+        const res = await operation(value, cookie);
+        assert.equal(res.status, 401);
+        assert.equal((await res.json()).code, 'SESSION_REQUIRED');
+      }
     }
   }
   assert.equal(await isActive(id), true);
@@ -152,7 +158,8 @@ test('a live session is required before operation and record decisions', async (
 });
 
 async function waitsFor(pid) {
-  for (let i = 0; i < 100; i++) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
     const [waiting] = await db.query('SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid]);
     if (waiting) return waiting.pid;
     await setTimeout(20);
@@ -189,11 +196,12 @@ test('caller role is fixed at login and target role is checked at the write', as
   assert.equal((await deactivate(target.id, finance)).status, 204);
 });
 
-test('revocation or idle expiry while waiting for the target prevents the write', async () => {
+test('revocation or idle expiry while waiting for the target prevents either account transition', async () => {
   const target = await fixture('reader');
-  for (const change of [{ revokedAt: new Date() }, { startedAt: new Date(Date.now() - 3600000),
+  for (const operation of [deactivate, reactivate]) for (const change of [{ revokedAt: new Date() }, { startedAt: new Date(Date.now() - 3600000),
     lastActivityAt: new Date(Date.now() - 31 * 60000) }]) {
-    const cookie = await login(actors.management);
+    const cookie = await open(actors.management);
+    await setAccount(target.id, { isActive: operation === deactivate });
     const id = decodeJwt(cookie.split('=')[1]).jti;
     const runner = db.createQueryRunner();
     await runner.connect();
@@ -201,7 +209,7 @@ test('revocation or idle expiry while waiting for the target prevents the write'
       await runner.startTransaction();
       await runner.manager.findOneOrFail(Account, { where: { id: target.id }, lock: { mode: 'pessimistic_write' } });
       const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
-      const pending = deactivate(target.id, cookie);
+      const pending = operation(target.id, cookie);
       const blocked = await waitsFor(pid);
       // Use the current time after issuing this session.
       if (change.revokedAt) change.revokedAt = new Date();
@@ -209,7 +217,7 @@ test('revocation or idle expiry while waiting for the target prevents the write'
       await runner.commitTransaction();
       assert.equal((await pending).status, 401);
       assert.ok(blocked);
-      assert.equal(await isActive(target.id), true);
+      assert.equal(await isActive(target.id), operation === deactivate);
     } finally {
       if (runner.isTransactionActive) await runner.rollbackTransaction();
       await runner.release();
@@ -273,11 +281,131 @@ test('audit persistence failure rolls back the account change and revocation', a
     if (sql.includes('INSERT INTO public.account_deactivation_events')) return query.call(this, 'SELECT 1/0');
     return query.call(this, sql, ...args);
   });
-  const response = await deactivate(target.id, cookies.management);
-  assert.equal(response.status, 500);
-  assert.deepEqual(await response.json(), { code: 'INTERNAL_ERROR', message: 'The server could not complete the request.' });
-  assert.equal(await isActive(target.id), true);
-  assert.equal(await statusOf(cookie), 200);
+  for (const operation of [deactivate, reactivate]) {
+    await setAccount(target.id, { isActive: operation === deactivate });
+    const response = await operation(target.id, cookies.management);
+    assert.equal(response.status, 500);
+    assert.deepEqual(await response.json(), { code: 'INTERNAL_ERROR', message: 'The server could not complete the request.' });
+    assert.equal(await isActive(target.id), operation === deactivate);
+    assert.equal(await statusOf(cookie), operation === deactivate ? 200 : 401);
+  }
+});
+
+test('reactivation allows only management, validates IDs/transport and audits denials without submitted data', async () => {
+  const target = await fixture('reader');
+  await setAccount(target.id, { isActive: false });
+  for (const role of roles) {
+    const before = (await history(actors[role].id, 'denied')).length;
+    for (const id of [target.id, 'bad-id']) {
+      const response = await reactivate(id, cookies[role]);
+      assert.equal(response.status, role === 'management' ? id === target.id ? 204 : 404 : 403);
+      if (response.status !== 204) assert.equal((await response.json()).code, role === 'management' ? 'NOT_FOUND' : 'FORBIDDEN');
+    }
+    const denied = await history(actors[role].id, 'denied');
+    assert.equal(denied.length - before, role === 'management' ? 1 : 2);
+    assert.ok(denied.every(row => row.target_id === null));
+  }
+  for (const id of [2147483647, '0', '-1', '01', '1.0', '1e0', '%201', '2147483648', '1%20OR%201%3D1']) {
+    assert.equal((await reactivate(id, cookies.management)).status, 404);
+  }
+  for (const options of [{ headers: { origin: origin + '.evil' } }, { headers: { origin: '' } },
+    { headers: { 'x-omega-request': '' } }, { body: '{}' }]) {
+    assert.equal((await reactivate(target.id, cookies.management, options)).status, options.body ? 400 : 403);
+  }
+  assert.equal((await post('/accounts/' + target.id + '/reactivate?secret=hidden', cookies.management)).status, 400);
+  const [event] = await db.query("SELECT * FROM public.account_deactivation_events WHERE target_id=$1 AND outcome='reactivated'", [target.id]);
+  assert.deepEqual(Object.keys(event).sort(), ['actor_id', 'id', 'occurred_at', 'outcome', 'target_id']);
+  assert.equal(event.actor_id, actors.management.id);
+  assert.equal((await reactivate(target.id, cookies.management)).status, 204);
+  assert.equal((await history(actors.management.id, 'reactivated')).filter(row => row.target_id === target.id).length, 1);
+});
+
+test('reactivation preserves revoked tokens, cookies, history and temporary lock; only fresh login restores access', async () => {
+  const target = await fixture('technician'), old = await open(target);
+  const identity = { accountId: target.id, id: decodeJwt(old.split('=')[1]).jti };
+  assert.equal((await deactivate(target.id, cookies.management)).status, 204);
+  const revoked = await db.getRepository(AuthSession).findOneByOrFail({ id: identity.id });
+  const lockedUntil = new Date(Date.now() + 15 * 60000);
+  await setAccount(target.id, { failedAttempts: 5, lockedUntil });
+  for (let i = 0; i < 2; i++) assert.equal((await reactivate(target.id, cookies.management)).status, 204);
+  const account = await db.getRepository(Account).findOneByOrFail({ id: target.id });
+  assert.equal(account.failedAttempts, 5); assert.deepEqual(account.lockedUntil, lockedUntil);
+  assert.deepEqual(await db.getRepository(AuthSession).findOneByOrFail({ id: identity.id }), revoked);
+  await assert.rejects(app.get(AuthService).session(identity, true), { code: 'SESSION_REQUIRED' });
+  assert.equal(await statusOf(old), 401);
+  assert.equal((await post('/accounts/' + target.id + '/reactivate', old)).status, 401);
+  assert.equal((await post('/login', null, { headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: target.username, password }) })).status, 401);
+  await setAccount(target.id, { lockedUntil: new Date(Date.now() - 1) });
+  const response = await post('/login', old, { headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: target.username, password }) });
+  assert.equal(response.status, 200);
+  const fresh = response.headers.get('set-cookie').split(';')[0];
+  assert.notEqual(decodeJwt(fresh.split('=')[1]).jti, identity.id);
+  assert.equal(await statusOf(fresh), 200); assert.equal(await statusOf(old), 401);
+  assert.equal((await history(actors.management.id, 'reactivated')).filter(row => row.target_id === target.id).length, 1);
+});
+
+test('reactivation races serialize with deactivation, retries, target login and logout at real lock barriers', { timeout: 40000 }, async () => {
+  for (const pair of [['reactivate', 'deactivate'], ['deactivate', 'reactivate'], ['reactivate', 'reactivate'],
+    ['reactivate', 'login'], ['login', 'reactivate'], ['reactivate', 'logout']]) {
+    const target = await fixture('reader'), old = await open(target);
+    await setAccount(target.id, { isActive: false });
+    const runner = db.createQueryRunner(), pending = [];
+    const run = operation => operation === 'login'
+      ? post('/login', old, { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: target.username, password }) })
+      : operation === 'logout' ? post('/logout', old)
+        : ({ reactivate, deactivate })[operation](target.id, cookies.management);
+    try {
+      await runner.startTransaction();
+      await runner.query('SELECT id FROM public.accounts WHERE id=$1 FOR NO KEY UPDATE', [target.id]);
+      const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+      pending.push(run(pair[0]));
+      const first = await waitsFor(pid); assert.ok(first, pair.join('/') + ': first request blocked');
+      pending.push(run(pair[1]));
+      if (pair[1] === 'logout') assert.equal((await pending[1]).status, 204, 'target logout can finish while reactivation waits');
+      else assert.ok(await waitsFor(first), 'second request blocked on the first');
+      await runner.commitTransaction();
+      const responses = await Promise.all(pending);
+      assert.deepEqual(responses.map(r => r.status), pair[0] === 'login' ? [401, 204] : pair[1] === 'login' ? [204, 200] : [204, 204]);
+      assert.equal(await isActive(target.id), pair[1] !== 'deactivate');
+      assert.equal(await statusOf(old), 401);
+      if (pair[1] === 'login') assert.equal(await statusOf(responses[1].headers.get('set-cookie').split(';')[0]), 200);
+      const transitions = await history(actors.management.id, 'reactivated');
+      assert.equal(transitions.filter(row => row.target_id === target.id).length, 1);
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await Promise.allSettled(pending); await runner.release();
+    }
+  }
+});
+
+test('reactivation migration supports populated up/down/up and keeps outcome/target constraints', async () => {
+  const runner = db.createQueryRunner(), migration = new AccountReactivationEvents1796860800000();
+  const actor = actors.management.id, target = targets.reader.id;
+  try {
+    await runner.startTransaction();
+    const insert = (outcome, id) => runner.query('INSERT INTO public.account_deactivation_events (actor_id, target_id, outcome) VALUES ($1,$2,$3)', [actor, id, outcome]);
+    const rejects = async (outcome, id) => {
+      await runner.query('SAVEPOINT invalid_event');
+      try { await assert.rejects(insert(outcome, id), error => error.driverError?.code === '23514'); }
+      finally { await runner.query('ROLLBACK TO SAVEPOINT invalid_event'); }
+    };
+    const count = async outcome => (await runner.query('SELECT count(*)::int AS n FROM public.account_deactivation_events WHERE outcome=$1', [outcome]))[0].n;
+    await insert('deactivated', target); await insert('denied', null); await insert('reactivated', target);
+    const legacy = [await count('deactivated'), await count('denied')];
+    for (const [outcome, id] of [['reactivated', null], ['deactivated', null], ['denied', target], ['unknown', null]]) await rejects(outcome, id);
+    await migration.down(runner);
+    assert.equal(await count('reactivated'), 0);
+    assert.deepEqual([await count('deactivated'), await count('denied')], legacy);
+    await rejects('reactivated', target);
+    await migration.up(runner); await insert('reactivated', target);
+    assert.equal(await count('reactivated'), 1);
+    await rejects('reactivated', null); await rejects('denied', target);
+  } finally {
+    if (runner.isTransactionActive) await runner.rollbackTransaction();
+    await runner.release();
+  }
 });
 
 test('current active managers determine the last-manager invariant across races and role changes', async () => {

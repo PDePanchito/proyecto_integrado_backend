@@ -31,6 +31,8 @@ Serve the browser API under the app origin at `/api`. In development, proxy this
 | `POST /api/auth/login` with the JSON below | `200`, session view and `Set-Cookie` | Verify credentials and create a fresh session ID. Revoke the previous session presented by this browser on successful replacement. |
 | `GET /api/auth/session`, no body | `200`, session view | Load the current user and deadlines on initial navigation or reload. Reading session state leaves the idle deadline unchanged. |
 | `POST /api/auth/session/activity`, no body | `200`, session view | Extend an active session on user interaction, including editing a long form. Cap the idle deadline at absolute expiry. |
+| `POST /api/auth/accounts/:id/deactivate`, no body/query | `204`, empty body | Management deactivates any account while preserving the last active manager; finance deactivates other non-management accounts. Revoke all target sessions. |
+| `POST /api/auth/accounts/:id/reactivate`, no body/query | `204`, empty body | Only management reactivates any account. An already active account is an unchanged, unaudited success. Require a fresh login; never restore revoked sessions. |
 | `POST /api/auth/logout`, no body | `204`, empty body and cookie deletion | Revoke the current session before responding. Repeating logout, including after expiry, returns the same success. |
 
 Example login request using a fictitious account. The password here is a test example only.
@@ -51,7 +53,7 @@ Example session view returned by login, session lookup and activity. The positiv
 
 Set `__Host-omega_session=<signed JWT>; Path=/; Secure; HttpOnly; SameSite=Lax` over HTTPS with no Domain attribute. Expire the cookie on logout using the same attributes and `Max-Age=0`. The server enforces the deadlines even if a cookie survives a browser restart. No refresh token or refresh route is needed for the fixed shift limit.
 
-For browser mutations, including login, activity and logout, require an exact configured frontend `Origin` and the custom header `X-Omega-Request: 1`. Reject missing or unexpected origin/header before any side effects. Login accepts only JSON. The proxy preserves the browser Origin and restricts upstream requests to the configured API. The API must not grant credentialed cross-origin access to other origins. For SSR session lookup, forward only this request’s session cookie to that trusted upstream. Protect authenticated HTML and loader responses from shared caching. [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) · [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+For browser mutations, including login, activity, logout and both account transitions, require an exact configured frontend `Origin` and the custom header `X-Omega-Request: 1`. Reject missing or unexpected origin/header before any side effects. Login accepts only JSON. The proxy preserves the browser Origin and restricts upstream requests to the configured API. The API must not grant credentialed cross-origin access to other origins. For SSR session lookup, forward only this request’s session cookie to that trusted upstream. Protect authenticated HTML and loader responses from shared caching. [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) · [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
 
 ## Failures and Spanish UI behavior
 
@@ -65,7 +67,7 @@ Only validation failures carry field details, for example `{"code":"VALIDATION_F
 | 401 `INVALID_CREDENTIALS` | Wrong password, unknown username, disabled account or account under temporary lock. Same public status, body and comparable processing time. | “No pudimos iniciar sesión. Revisa tu usuario y contraseña. Si el problema continúa, contacta a la persona administradora.” |
 | 401 `SESSION_REQUIRED` | Missing, invalid, expired or revoked session on a protected request. | On initial anonymous load show login. If previously signed in, clear protected state and show “Tu sesión terminó. Inicia sesión de nuevo para continuar.” |
 | 403 `FORBIDDEN` | Signed in but operation forbidden for this role. | “Tu perfil no tiene permiso para realizar esta acción. Solicita acceso a la persona administradora.” Keep the session. |
-| 404 `NOT_FOUND` | Record absent or outside the user's permitted scope. | “El registro no está disponible. Vuelve a la lista y selecciona un registro al que tengas acceso.” |
+| 404 `NOT_FOUND` | Record absent or outside the user's permitted scope; malformed account-transition ID (positive decimal PostgreSQL integer required). | “El registro no está disponible. Vuelve a la lista y selecciona un registro al que tengas acceso.” |
 | 403 `REQUEST_ORIGIN_REJECTED` | Origin or custom header check failed. | “No pudimos verificar el origen de la solicitud. Abre Omega desde su dirección habitual y vuelve a intentarlo.” |
 | No HTTP response | Offline or transport failure. Session state is unknown. | Show the existing Spanish connection or timeout message. Recheck the session after reconnection before restoring protected content. |
 
@@ -85,8 +87,8 @@ Use the role identifiers already consumed by frontend navigation. The API owns t
 
 | Role | Authorized scope or operation | Boundary to exercise |
 | --- | --- | --- |
-| `management` | Manage access, authorize inventory corrections and close jobs | Self-deactivation requires another currently active management account. Deactivation must preserve the last active management account, including during concurrent requests. A rejected transition returns 409 `LAST_ACTIVE_MANAGER`. |
-| `finance` | Commercial and financial operations, limited access administration | Deny self-deactivation and deactivation of management. Prevent escalation to management. |
+| `management` | Manage access, authorize inventory corrections and close jobs | Only management may reactivate accounts (204); all five other roles receive 403 regardless of target ID. Self-deactivation requires another currently active management account. Deactivation must preserve the last active management account, including during concurrent requests. A rejected transition returns 409 `LAST_ACTIVE_MANAGER`. |
+| `finance` | Commercial and financial operations, limited access administration | Deny reactivation, self-deactivation and deactivation of management. Prevent escalation to management. |
 | `warehouse` | Inventory and material movements, request corrections | Deny financial views and correction approval. |
 | `supervisor` | Assigned team and jobs | Deny financial data and out-of-team records. |
 | `technician` | Assigned jobs and their service sheets | Deny another technician’s record even when its ID is supplied directly. |
@@ -107,10 +109,15 @@ absolute expiry. #9 adds role authorization, deactivation and immediate session 
 not evidence of deployment or real frontend acceptance. Consolidate backend #7's remaining
 acceptance checks into #11; administrative closure of #7 must not imply all B3 work is complete.
 
-Still pending: the approved **management-only reactivation endpoint**, requiring a fresh login
-without restoring revoked sessions; real frontend/proxy validation of login, reload, cookies,
+A2 now implements **management-only reactivation** without restoring sessions. It preserves
+`failed_attempts` and `locked_until`; the temporary lock expires through the normal login flow.
+Both transitions lock accounts by ascending ID with `for_no_key_update`, then revalidate the
+actor with `activeSession`. Concurrent transitions/login serialize; logout retains revocation.
+A revoked token or cookie remains unusable after reactivation, including after a fresh login.
+
+Still pending (A3–A6): real frontend/proxy validation of login, reload, cookies,
 expiry and form/tab clearing; and [D6](service-sheets-api-contract.md) sheet/attachment authorship
-scope. Auth/deactivation events exist in PostgreSQL; delivery to Mongo, unattended expiry events,
+scope. Auth/deactivation/reactivation events exist in PostgreSQL; delivery to Mongo, unattended expiry events,
 restricted lock notifications and broader role-change/denial audit coverage remain pending and
 may be deferred explicitly. Issue #11 remains partial until its agreed acceptance is complete.
 Password recovery (#22) is **outside the MVP**; no recovery workflow is promised here.

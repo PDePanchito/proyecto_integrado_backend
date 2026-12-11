@@ -40,6 +40,12 @@ export class AuthController {
     await this.auth.deactivateAccount(await readSession(req.headers.cookie), id);
   }
 
+  @Post('accounts/:id/reactivate')
+  @HttpCode(204)
+  async reactivate(@Param('id') id: string, @Req() req: Request) {
+    await this.auth.reactivateAccount(await readSession(req.headers.cookie), id);
+  }
+
   @Post('logout')
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
