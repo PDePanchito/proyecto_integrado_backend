@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
+import { Controller, Get, Param, Patch, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { readSession } from '../auth/session-token';
 import { ServiceSheetsService } from './service-sheets.service';
@@ -14,6 +14,14 @@ export class ServiceSheetsController {
   @Get('jobs/:jobId/service-sheets')
   async list(@Param('jobId') id: string, @Req() req: Request) {
     return this.sheets.read(await readSession(req.headers.cookie), id, req.query, 'list');
+  }
+  @Get('service-sheet-options')
+  async options(@Req() req: Request) {
+    return this.sheets.options(await readSession(req.headers.cookie), req.query);
+  }
+  @Patch('service-sheets/:id')
+  async patch(@Param('id') id: string, @Req() req: Request) {
+    return this.sheets.patch(await readSession(req.headers.cookie), id, req.body, req.query);
   }
   @Get('service-sheets/:id')
   async get(@Param('id') id: string, @Req() req: Request) {
