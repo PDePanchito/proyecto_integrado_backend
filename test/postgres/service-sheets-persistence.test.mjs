@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { createPostgresDataSource } from '../../dist/database/data-source.js';
+import { CreateServiceSheetReceipts1796774400000 } from '../../dist/database/migrations/1796774400000-create-service-sheet-receipts.js';
 import { CreateServiceSheets1796688000000 } from '../../dist/database/migrations/1796688000000-create-service-sheets.js';
 import { ServiceSheet, ServiceSheetVersion, ServiceSheetMaterial, ServiceSheetPhoto } from '../../dist/service-sheets/service-sheet.entity.js';
 import { ServiceSheetsRepository } from '../../dist/service-sheets/service-sheets.repository.js';
@@ -15,7 +16,7 @@ test('D1 schema, immutable history, caller-manager queries and populated up/down
   const url = process.env.TEST_DATABASE_URL;
   assert.ok(url); assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
   const db = await createPostgresDataSource(url).initialize(), runner = db.createQueryRunner();
-  const migration = new CreateServiceSheets1796688000000(), repo = new ServiceSheetsRepository();
+  const receipts = new CreateServiceSheetReceipts1796774400000(), migration = new CreateServiceSheets1796688000000(), repo = new ServiceSheetsRepository();
   try {
     await db.runMigrations(); await runner.startTransaction();
     const m = runner.manager, job = await completeJob(m), otherJob = await completeJob(m);
@@ -25,7 +26,7 @@ test('D1 schema, immutable history, caller-manager queries and populated up/down
       kind: signature ? 'signature' : 'photo', slot: signature ? 'signature' : 'before', contentType: 'image/png',
       byteSize: 100, checksumSha256: 'a'.repeat(64), storageKey: randomUUID() });
     const loose = await file();
-    await migration.down(runner); await migration.up(runner);
+    await receipts.down(runner); await migration.down(runner); await migration.up(runner); await receipts.up(runner);
     assert.equal((await m.findOneByOrFail(File, { id: loose.id })).sheetId, null);
     const sheet = await repo.createDraft(job.id, author.id, m), v = sheet.current_version_id;
     const second = await repo.createDraft(otherJob.id, author.id, m);
@@ -134,7 +135,7 @@ test('D1 schema, immutable history, caller-manager queries and populated up/down
     });
     await t.test('populated down drains pending pointers and preserves files; up diagnoses orphan sheet_id', async () => {
       await repo.createDraft(job.id, author.id, m);
-      await migration.down(runner);
+      await receipts.down(runner); await migration.down(runner);
       assert.equal((await m.findOneByOrFail(File, { id: loose.id })).sheetId, null);
       await violation(() => migration.up(runner), '23503', /orphan sheet_id.*reconcile/);
       assert.equal((await m.findOneByOrFail(File, { id: photo.id })).sheetId, v);

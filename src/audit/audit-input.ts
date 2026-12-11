@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { RequestValidationError, type ValidationDetail } from '../http/request-validation.error';
 import type { AuditEvent } from './audit-event';
 
-export const auditModules = ['inventory', 'items', 'clients', 'suppliers', 'jobs', 'costing', 'files'] as const satisfies readonly AuditEvent['module'][];
+export const auditModules = ['inventory', 'items', 'clients', 'suppliers', 'jobs', 'costing', 'files', 'service_sheets'] as const satisfies readonly AuditEvent['module'][];
 export const auditEntities = [
-  'warehouse', 'movement', 'reversal_request', 'count', 'item', 'client', 'supplier', 'job', 'labor_rate', 'file',
+  'warehouse', 'movement', 'reversal_request', 'count', 'item', 'client', 'supplier', 'job', 'labor_rate', 'file', 'service_sheet',
 ] as const satisfies readonly AuditEvent['entity'][];
 export const auditActions = [
   'warehouse.create', 'movement.create', 'reversal.request', 'reversal.authorize', 'reversal.reject',
@@ -13,7 +13,7 @@ export const auditActions = [
   'item.create', 'item.update',
   'supplier.create', 'supplier.update', 'supplier.contact.update',
   'job.create', 'job.update', 'job.assign', 'job.close', 'labor_rate.create',
-  'file.upload', 'file.attach', 'file.delete',
+  'file.upload', 'file.attach', 'file.delete', 'service_sheet.create',
 ] as const satisfies readonly AuditEvent['action'][];
 type MovementType = Extract<AuditEvent, { action: 'movement.create' }>['details']['type'];
 export const auditMovementTypes = [

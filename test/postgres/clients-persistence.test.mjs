@@ -1,3 +1,4 @@
+import { CreateServiceSheetReceipts1796774400000 } from '../../dist/database/migrations/1796774400000-create-service-sheet-receipts.js';
 import { CreateServiceSheets1796688000000 } from '../../dist/database/migrations/1796688000000-create-service-sheets.js';
 import { AddItemFicha1796601600000 } from '../../dist/database/migrations/1796601600000-add-item-ficha.js';
 import { AddJobsAssignmentsAgenda1796428800000 } from '../../dist/database/migrations/1796428800000-add-jobs-assignments-agenda.js';
@@ -33,6 +34,7 @@ test('the clients migration enforces persistence invariants and supports down/up
     await db.runMigrations();
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
+    await new CreateServiceSheetReceipts1796774400000().down(runner);
     await new CreateServiceSheets1796688000000().down(runner);
     // Roll back all DDL and fixtures, preserving any pre-existing data and migration history.
     // Remove dependent inventory tables before exercising the earlier parties migration.

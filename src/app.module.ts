@@ -1,3 +1,4 @@
+import { ServiceSheetsModule } from './service-sheets/service-sheets.module';
 import { ItemsController } from './items/items.controller';
 import { ItemsService } from './items/items.service';
 import { JobsModule } from './jobs/jobs.module';
@@ -37,6 +38,7 @@ import { SuppliersService } from './suppliers/suppliers.service';
   }] })
 export class AppModule {
   static register(files: FilesProviders = {}, costing: CostingProviders = {}): DynamicModule {
-    return { module: AppModule, imports: [FilesModule.register(files), CostingModule.register(costing)] };
+    const filesModule = FilesModule.register(files);
+    return { module: AppModule, imports: [filesModule, ServiceSheetsModule.register(filesModule), CostingModule.register(costing)] };
   }
 }
