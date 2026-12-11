@@ -93,9 +93,18 @@ test('labor rate pagination shares bounded strict pagination rules', () => {
   }
 });
 
-test('all four default ports explicitly report NOT_INTEGRATED rather than a zero', async () => {
-  for (const [port, method] of [[defaults.defaultApprovedLabor, 'currentApproved'], [defaults.defaultSheetClosureFacts, 'facts'],
-    [defaults.defaultApprovedBudget, 'total'], [defaults.defaultCollectedAmount, 'total']]) {
+test('default sheet ports use the supplied manager and propagate failures; D8/D10 remain unavailable', async () => {
+  for (const [port, method, rows, data] of [
+    [defaults.defaultApprovedLabor, 'currentApproved', [], []],
+    [defaults.defaultSheetClosureFacts, 'facts', [{ approvedSignedCount: 0, pendingCount: 0, observedCount: 0 }],
+      { approvedSignedCount: 0, pendingCount: 0, observedCount: 0 }],
+  ]) {
+    const manager = { async query(sql, params) { assert.deepEqual(params, [17]); assert.match(sql, /service_sheets/); return rows; } };
+    assert.deepEqual(await port[method](17, manager), { status: 'available', data });
+    const failure = new Error('database failure');
+    await assert.rejects(port[method](17, { async query() { throw failure; } }), error => error === failure);
+  }
+  for (const [port, method] of [[defaults.defaultApprovedBudget, 'total'], [defaults.defaultCollectedAmount, 'total']]) {
     assert.deepEqual(await port[method](1, {}), { status: 'unavailable', reason: 'NOT_INTEGRATED' });
   }
 });
