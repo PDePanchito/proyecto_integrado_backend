@@ -1,3 +1,5 @@
+import { CreateServiceSheets1796688000000 } from './migrations/1796688000000-create-service-sheets';
+import { ServiceSheet, ServiceSheetVersion, ServiceSheetMaterial, ServiceSheetPhoto } from '../service-sheets/service-sheet.entity';
 import 'reflect-metadata';
 import { AddItemFicha1796601600000 } from './migrations/1796601600000-add-item-ficha';
 import { AddJobsAssignmentsAgenda1796428800000 } from './migrations/1796428800000-add-jobs-assignments-agenda';
@@ -46,6 +48,7 @@ export function createPostgresDataSource(url: string): DataSource {
     url,
     schema: 'public',
     entities: [
+      ServiceSheet, ServiceSheetVersion, ServiceSheetMaterial, ServiceSheetPhoto,
       JobAssignment, JobCreateReceipt, JobClosure, LaborRate, Warehouse, Account, AuthSession, Party, Client, Item, Job, Supplier,
       InventoryBalance, InventoryJobBalance, InventoryCount, InventoryMovement,
       InventoryMovementLine, InventoryReversalRequest, InventoryIdempotency, InventoryEvidenceLink, File, FileUploadReceipt,
@@ -55,7 +58,7 @@ export function createPostgresDataSource(url: string): DataSource {
       AuthTransitions1794873600000, AccountDeactivationEvents1794960000000,
       CreatePartiesAndClients1795651200000,
       CreateInventoryCatalogs1795737600000, CreateInventory1795824000000, CreateFiles1795910400000, FileDeletionReason1795996800000, CreateJobCosting1796083200000, AddJobsAssignmentsAgenda1796428800000,
-      AddSupplierFicha1796515200000, AddItemFicha1796601600000,
+      AddSupplierFicha1796515200000, AddItemFicha1796601600000, CreateServiceSheets1796688000000,
     ],
     synchronize: false,
     migrationsRun: false,

@@ -1,4 +1,4 @@
-import { completeJob, removeJobs } from '../helpers/jobs.mjs';
+import { completeJob, completeSheetVersion, removeJobs } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
@@ -353,7 +353,7 @@ test('cleanup outbox failure rolls back logical deletion and never removes its o
 test('attached, approved and inventory-linked files survive expiry; unconfigured storage still expires orphans logically', async t => {
   now = new Date();
   const attached = await fixture({ jobId: job.id });
-  const approved = await fixture({ jobId: job.id, sheetId: 12, immutableAt: now });
+  const approved = await fixture({ jobId: job.id, sheetId: await completeSheetVersion(db.manager, job.id, account.id), immutableAt: now });
   const evidence = await fixture();
   const warehouse = await db.getRepository(Warehouse).save({ name: `TTL ${randomUUID()}` });
   const item = await db.getRepository(Item).save({ itemCode: randomUUID().toUpperCase(), name: 'TTL Demo', unit: 'UN', currentListPrice: '1.00' });

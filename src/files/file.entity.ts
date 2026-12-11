@@ -1,5 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { Account } from '../auth/account.entity';
+import { ServiceSheetVersion } from '../service-sheets/service-sheet.entity';
 import { Job } from '../jobs/job.entity';
 
 @Entity({ schema: 'public', name: 'files' })
@@ -29,7 +30,7 @@ export class File {
   @Column({ name: 'job_id', type: 'integer', nullable: true })
   jobId!: number | null;
 
-  // D6 will add the sheet relation once sheets exist.
+  // Concrete service_sheet_versions.id; composite FK also enforces the job.
   @Column({ name: 'sheet_id', type: 'integer', nullable: true })
   sheetId!: number | null;
 
@@ -60,6 +61,11 @@ export class File {
   @ManyToOne(() => Account, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'uploaded_by', foreignKeyConstraintName: 'files_uploaded_by_fkey' })
   uploader!: Account;
+
+  @ManyToOne(() => ServiceSheetVersion, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn([{ name: 'sheet_id', referencedColumnName: 'id', foreignKeyConstraintName: 'files_sheet_version_fkey' },
+    { name: 'job_id', referencedColumnName: 'jobId' }])
+  sheetVersion!: ServiceSheetVersion | null;
 
   @ManyToOne(() => Job, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'job_id', foreignKeyConstraintName: 'files_job_id_fkey' })
