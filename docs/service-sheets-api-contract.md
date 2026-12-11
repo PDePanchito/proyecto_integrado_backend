@@ -1,8 +1,8 @@
 # Service sheets API contract (MVP-D6)
 
-Status: documentation before implementation, against master `4a65452` (11 Dec 2026).
-**All D6 routes, persistence, file helpers, privacy extensions, audit actions and D12 adapters
-below are new; none exists in master.** Francisco owns backend delivery; Kesia reviews this
+Status: D1–D4 implement persistence, draft create/read/PATCH/options, evidence validation/binding,
+Files privacy and freezing hooks (11 Dec 2026). Submit/corrections and D12 adapter registration
+remain subsequent slices. Francisco owns backend delivery; Kesia reviews this
 contract and integrates frontend #21. FE PR #53 prepares B5 uploads/metadata with simulated
 HTTP; it does not implement or demonstrate this workflow against the real API.
 
@@ -249,11 +249,15 @@ FK and database-enforced same-job consistency. Existing file context cannot move
 Deselecting a draft file does not clear its version context; it may be author-deleted while
 unapproved, but cannot be reused by another version. Revalidate selected IDs at submission.
 
-Implement `requireUsableFiles(manager,actor,jobId,fileIds)` and
-`markFilesImmutable(manager,fileIds,approvedAt)` inside Files; **neither exists/exports today**.
+`requireUsableFiles(manager,actor,jobId,fileIds)` and
+`markFilesImmutable(manager,fileIds,approvedAt)` are available on `FilesService` (D4).
+Both require the caller’s active transaction; `approvedAt` is a database timestamp string to
+preserve microseconds. Repeating the same freeze instant is a no-op; changing it gives `FILE_IMMUTABLE`.
 The first locks storage keys then reloads/locks file rows, checking ownership/scope/context/deletion,
 kind/slot, and stored object existence/type/size/integrity using B5 processing/storage rules.
 The D6 caller additionally validates/binds the target version; another version is rejected.
+Invalid/inaccessible evidence uses internal `fileIds.N/OUT_OF_RANGE`, mapped by D6 to
+`photoFileIds.N` or `signatureFileId`; any accessible frozen evidence gives `FILE_IMMUTABLE`.
 The second freezes only the validated selected evidence, setting `immutable_at = approvedAt`
 inside the caller transaction. It cannot clear/change an existing immutable timestamp.
 

@@ -100,24 +100,33 @@ export class FilesService {
     }
     return row;
   }
-  // Caller owns authorization and the job lock. Key locks precede sorted file row locks.
-  async requireUsableFiles(manager: EntityManager, actor: WorkActor, jobId: number, fileIds: number[]) {
+  private async evidenceRows(manager: EntityManager, fileIds: number[], validate?: (row: File) => void) {
+    if (!manager.queryRunner?.isTransactionActive) throw new Error('Evidence hooks require the caller transaction');
     if (!fileIds.length) return [];
-    const invalid = (id: number): never => input.invalidFile(`fileIds.${fileIds.indexOf(id)}`, 'OUT_OF_RANGE');
     const snapshots = await manager.findBy(File, { id: In(fileIds) });
-    for (const id of fileIds) {
-      const row = snapshots.find(f => f.id === id);
-      if (!row || row.deletedAt || row.uploadedBy !== actor.id || row.jobId !== jobId) invalid(id);
-    }
+    snapshots.forEach(row => validate?.(row));
     for (const key of snapshots.map(f => f.storageKey).sort()) await lockFileKey(manager, key);
     const rows = await manager.find(File, { where: { id: In(fileIds) }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' } });
+    for (const id of fileIds) if (!rows.some(row => row.id === id)) input.invalidFile(`fileIds.${fileIds.indexOf(id)}`, 'OUT_OF_RANGE');
+    return rows;
+  }
+  // Caller holds authorization -> job -> sheet/version -> item locks; no new transaction/account locks here.
+  async requireUsableFiles(manager: EntityManager, actor: WorkActor, jobId: number, fileIds: number[]) {
+    const invalid = (id: number): never => input.invalidFile(`fileIds.${fileIds.indexOf(id)}`, 'OUT_OF_RANGE');
+    const rows = await this.evidenceRows(manager, fileIds, row => {
+      if (row.deletedAt || row.uploadedBy !== actor.id || row.jobId !== jobId) invalid(row.id);
+    });
+    if (!rows.length) return rows;
     this.configured();
     for (const row of rows) {
-      if (row.deletedAt || row.uploadedBy !== actor.id || row.jobId !== jobId || row.immutableAt) invalid(row.id);
+      if (row.deletedAt || row.uploadedBy !== actor.id || row.jobId !== jobId
+        || !((row.kind === 'photo' && ['before', 'during', 'after'].includes(row.slot))
+          || (row.kind === 'signature' && row.slot === 'signature'))) invalid(row.id);
       try { await this.accessible(manager, actor, row); } catch (error) {
         if (error instanceof AuthError && error.code === 'NOT_FOUND') invalid(row.id);
         throw error;
       }
+      if (row.immutableAt) throw new FilesError('FILE_IMMUTABLE');
       await this.objectOperation(async signal => {
         const object = await this.storage.get(row.storageKey, { signal });
         if (!object || object.byteSize !== row.byteSize || object.contentType !== row.contentType) {
@@ -140,6 +149,20 @@ export class FilesService {
       });
     }
     return rows;
+  }
+  // D5 passes only the selected, validated and version-bound evidence, before approving the version.
+  // Keep the database instant as text: JS Date would discard PostgreSQL microseconds.
+  async markFilesImmutable(manager: EntityManager, fileIds: number[], approvedAt: string) {
+    const rows = await this.evidenceRows(manager, fileIds);
+    for (const row of rows) {
+      if (row.deletedAt || row.sheetId === null || !['photo', 'signature'].includes(row.kind)) {
+        input.invalidFile(`fileIds.${fileIds.indexOf(row.id)}`, 'OUT_OF_RANGE');
+      }
+    }
+    const [conflict] = await manager.query(`SELECT 1 FROM public.files WHERE id=ANY($1::int[])
+      AND immutable_at IS NOT NULL AND immutable_at<>$2::timestamptz LIMIT 1`, [fileIds, approvedAt]);
+    if (conflict) throw new FilesError('FILE_IMMUTABLE');
+    await manager.query('UPDATE public.files SET immutable_at=$2::timestamptz WHERE id=ANY($1::int[]) AND immutable_at IS NULL', [fileIds, approvedAt]);
   }
   private async capacity(manager: EntityManager, actorId: number, jobId: number | null) {
     const total = await manager.countBy(File, { deletedAt: IsNull(), sheetId: IsNull(),

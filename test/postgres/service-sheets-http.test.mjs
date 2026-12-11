@@ -12,11 +12,18 @@ let h;
 before(async () => { h = await harness(); });
 after(async () => {
   if (!h) return;
-  await h.db.query(`DELETE FROM public.service_sheet_photos WHERE version_id IN
-    (SELECT v.id FROM public.service_sheet_versions v JOIN public.service_sheets s ON s.id=v.sheet_id WHERE s.author_id=ANY($1::int[]))`,
-  [Object.values(h.accounts).map(a => a.id)]);
-  await h.db.query(`UPDATE public.service_sheet_versions SET signature_file_id=NULL WHERE signature_file_id IS NOT NULL
-    AND sheet_id IN (SELECT id FROM public.service_sheets WHERE author_id=ANY($1::int[]))`, [Object.values(h.accounts).map(a => a.id)]);
+  await h.db.transaction(async m => {
+    await m.query('ALTER TABLE public.service_sheet_photos DISABLE TRIGGER service_sheet_photos_history');
+    await m.query('ALTER TABLE public.service_sheet_versions DISABLE TRIGGER service_sheet_versions_history');
+    const ids = [Object.values(h.accounts).map(a => a.id)];
+    await m.query(`DELETE FROM public.service_sheet_photos WHERE version_id IN
+      (SELECT v.id FROM public.service_sheet_versions v JOIN public.service_sheets s ON s.id=v.sheet_id WHERE s.author_id=ANY($1::int[]))`, ids);
+    await m.query(`UPDATE public.service_sheet_versions SET signature_file_id=NULL WHERE signature_file_id IS NOT NULL
+      AND sheet_id IN (SELECT id FROM public.service_sheets WHERE author_id=ANY($1::int[]))`, ids);
+    await m.query('SET CONSTRAINTS ALL IMMEDIATE');
+    await m.query('ALTER TABLE public.service_sheet_photos ENABLE TRIGGER service_sheet_photos_history');
+    await m.query('ALTER TABLE public.service_sheet_versions ENABLE TRIGGER service_sheet_versions_history');
+  });
   await h.cleanup();
 });
 const post = (job, body = {}, options = {}) => h.request('POST', `/jobs/${job.id}/service-sheets`, body, { role: 'technician', ...options });
@@ -25,10 +32,10 @@ const get = (sheet, role = 'technician', path = '') => h.request('GET', `/servic
 const list = (job, role = 'technician', query = '') => h.request('GET', `/jobs/${job.id}/service-sheets${query}`, undefined, { role });
 async function team() { return h.create({ technicianIds: [h.accounts.technician.id, h.accounts.technician2.id] }); }
 async function upload(job, slot, role = 'technician') {
-  const { image } = await import('../helpers/files.mjs');
+  const { image, demoPdf } = await import('../helpers/files.mjs');
   const form = new FormData(), uploadId = randomUUID();
   for (const [key, value] of Object.entries({ uploadId, slot, jobId: job.id })) form.append(key, String(value));
-  form.append('file', new Blob([await image(slot === 'signature' ? 'png' : 'jpeg')]), 'demo');
+  form.append('file', new Blob([slot === 'document' ? demoPdf() : await image(slot === 'signature' ? 'png' : 'jpeg')]), 'demo');
   const response = await fetch(await h.app.getUrl() + '/api/files', { method: 'POST', headers: {
     cookie: h.cookies[role], origin: process.env.FRONTEND_ORIGIN, 'x-omega-request': '1' }, body: form });
   return { file: await h.success(response, 201), form };
@@ -442,8 +449,21 @@ test('D3 PATCH stale/approved/closed states never overwrite and simultaneous edi
   await h.error(await patch(draft, { expectedVersion: 1, hours: null }), 409, 'JOB_CLOSED');
 });
 test('D3 PATCH validates catalog changes/materials, replaces whole sets and never changes inventory', async t => {
+  let warehouseId, jobId;
+  t.after(async () => {
+    if (!warehouseId) return;
+    await h.db.query('DELETE FROM public.inventory_job_balances WHERE job_id=$1', [jobId]);
+    await h.db.query('DELETE FROM public.inventory_balances WHERE warehouse_id=$1', [warehouseId]);
+    await h.db.query('DELETE FROM public.warehouses WHERE id=$1', [warehouseId]);
+  });
   const a = await material(t), b = await material(t, 'UN'), sheet = await create(await team());
-  const stock = () => h.db.query('SELECT (SELECT count(*) FROM public.inventory_movements)::int AS movements,(SELECT count(*) FROM public.inventory_balances)::int AS balances');
+  [{ id: warehouseId }] = await h.db.query("INSERT INTO public.warehouses(name) VALUES($1) RETURNING id", [randomUUID()]);
+  await h.db.query('INSERT INTO public.inventory_balances(warehouse_id,item_id,quantity,version) VALUES($1,$2,17.125,4)', [warehouseId, a.id]);
+  await h.db.query('INSERT INTO public.inventory_job_balances(job_id,item_id,quantity) VALUES($1,$2,2.375)', [sheet.jobId, a.id]);
+  jobId = sheet.jobId;
+  const stock = async () => ({ movements: await h.db.query('SELECT * FROM public.inventory_movements ORDER BY id'),
+    balances: await h.db.query('SELECT * FROM public.inventory_balances ORDER BY warehouse_id,item_id'),
+    jobBalances: await h.db.query('SELECT * FROM public.inventory_job_balances ORDER BY job_id,item_id') });
   const before = await stock();
   for (const [line, field] of [[{ itemId: 2147483647, unit: 'M', quantity: '1' }, 'itemId'],
     [{ itemId: a.id, unit: 'UN', quantity: '1' }, 'unit'], [{ itemId: a.id, unit: 'M', quantity: '0' }, 'quantity']]) {
@@ -571,4 +591,157 @@ test('D3 options count and rows share a snapshot across concurrent material deac
     const options = await h.success(await h.request('GET', '/service-sheet-options?q=' + item.itemCode, undefined, { role: 'technician' }));
     assert.equal(options.materials.total, 1); assert.equal(options.materials.items[0].id, item.id);
   } finally { mock.mock.restore(); }
+});
+
+test('D4 PATCH replaces/deselects draft evidence, preserves context and emits only safe atomic events', async () => {
+  const job = await team(), sheet = await create(job), a = (await upload(job, 'before')).file,
+    b = (await upload(job, 'after')).file, signature = (await upload(job, 'signature')).file;
+  let next = await h.success(await patch(sheet, { expectedVersion: 1, photoFileIds: [b.id, a.id], signatureFileId: signature.id }));
+  assert.deepEqual(next.currentVersion.photoFileIds, [a.id, b.id]); assert.equal(next.currentVersion.signatureFileId, signature.id);
+  const unchanged = await h.success(await patch(sheet, { expectedVersion: 2, photoFileIds: [a.id, b.id] }));
+  assert.deepEqual(unchanged, next);
+  next = await h.success(await patch(sheet, { expectedVersion: 2, photoFileIds: [b.id], signatureFileId: null }));
+  assert.deepEqual(next.currentVersion.photoFileIds, [b.id]); assert.equal(next.currentVersion.signatureFileId, null);
+  await h.error(await patch(await create(job), { expectedVersion: 1, photoFileIds: [a.id] }), 400, 'VALIDATION_FAILED', 'photoFileIds.0');
+  const cleared = await h.success(await patch(sheet, { expectedVersion: 3, photoFileIds: [] }));
+  assert.deepEqual(cleared.currentVersion.photoFileIds, []);
+  assert.deepEqual(await h.db.query('SELECT sheet_id FROM public.files WHERE id=ANY($1::int[])', [[a.id, b.id, signature.id]]),
+    Array(3).fill({ sheet_id: sheet.currentVersionId }));
+  const events = await h.db.query("SELECT payload FROM public.audit_outbox WHERE payload->>'action'='file.attach' AND payload #>> '{details,sheetId}'=$1 ORDER BY payload->>'recordId'", [String(sheet.currentVersionId)]);
+  assert.equal(events.length, 3);
+  for (const { payload } of events) {
+    assert.ok(auditEventSchema.safeParse({ ...payload, occurredAt: new Date(payload.occurredAt) }).success);
+    assert.deepEqual(Object.keys(payload.details).sort(), ['jobId', 'sheetId', 'slot']);
+  }
+  assert.equal((await updates(sheet)).length, 3);
+  assert.equal((await h.request('DELETE', `/files/${a.id}`, {}, { role: 'technician' })).status, 204);
+});
+test('D4 evidence rejection matrix hides missing/deleted/foreign/other-version files and rejects photo/signature/PDF swaps', async () => {
+  const job = await team(), otherJob = await team(), sheet = await create(job);
+  const photo = (await upload(job, 'before')).file, sig = (await upload(job, 'signature')).file,
+    pdf = (await upload(job, 'document')).file, peer = (await upload(job, 'signature', 'technician2')).file,
+    foreign = (await upload(otherJob, 'before')).file, deleted = (await upload(job, 'before')).file;
+  assert.equal((await h.request('DELETE', `/files/${deleted.id}`, {}, { role: 'technician' })).status, 204);
+  await create(job, { photoFileIds: [photo.id] });
+  for (const [field, value] of [['photoFileIds', [2147483647]], ['photoFileIds', [deleted.id]], ['photoFileIds', [foreign.id]],
+    ['photoFileIds', [sig.id]], ['photoFileIds', [pdf.id]], ['photoFileIds', [photo.id]], ['signatureFileId', peer.id],
+    ['signatureFileId', pdf.id], ['signatureFileId', photo.id]]) {
+    await h.error(await patch(sheet, { expectedVersion: 1, [field]: value }), 400, 'VALIDATION_FAILED', field === 'photoFileIds' ? 'photoFileIds.0' : field);
+  }
+  await h.error(await patch(sheet, { expectedVersion: 1, photoFileIds: [sig.id, sig.id] }), 400, 'VALIDATION_FAILED', 'photoFileIds.1', 'DUPLICATE');
+  assert.deepEqual(await h.success(await get(sheet)), sheet); assert.deepEqual(await updates(sheet), []);
+});
+test('D4 storage metadata/bytes/integrity failures and outbox failures roll back bindings, selections and revision', async t => {
+  const { FilesStorage } = await import('../../dist/files/storage/files-storage.js'), { Readable } = await import('node:stream');
+  const job = await team(), original = (await upload(job, 'before')).file, replacement = (await upload(job, 'after')).file,
+    signature = (await upload(job, 'signature')).file, sheet = await create(job, { photoFileIds: [original.id] });
+  const storage = h.app.get(FilesStorage), read = storage.get, outbox = h.app.get(AuditOutboxService), insert = outbox.insert;
+  const body = { expectedVersion: 1, photoFileIds: [replacement.id], signatureFileId: signature.id };
+  for (const failure of ['missing', 'type', 'size', 'checksum', 'invalid-bytes']) {
+    const mock = t.mock.method(storage, 'get', async function (...args) {
+      const object = await read.apply(this, args);
+      if (failure === 'checksum') {
+        const chunks = []; for await (const bytes of object.body) chunks.push(bytes);
+        const bytes = Buffer.concat(chunks); bytes[14] ^= 1;
+        return { ...object, body: Readable.from([bytes]) };
+      }
+      object.body.destroy();
+      if (failure === 'missing') return null;
+      if (failure === 'type') return { ...object, body: Readable.from([]), contentType: 'application/pdf' };
+      if (failure === 'size') return { ...object, body: Readable.from([]), byteSize: object.byteSize + 1 };
+      return { ...object, body: Readable.from([Buffer.alloc(object.byteSize, failure === 'checksum' ? 1 : 0)]) };
+    });
+    try { await h.error(await patch(sheet, body), 503, 'STORAGE_UNAVAILABLE'); } finally { mock.mock.restore(); }
+  }
+  for (const action of ['file.attach', 'service_sheet.update']) {
+    const mock = t.mock.method(outbox, 'insert', async function (manager, event) {
+      await insert.call(this, manager, event); if (event.action === action) throw Error('synthetic D4 rollback');
+    });
+    try { await h.error(await patch(sheet, body), 500, 'INTERNAL_ERROR'); } finally { mock.mock.restore(); }
+    assert.deepEqual(await h.success(await get(sheet)), sheet);
+    assert.deepEqual(await h.db.query('SELECT sheet_id FROM public.files WHERE id=ANY($1::int[])', [[replacement.id, signature.id]]), [{ sheet_id: null }, { sheet_id: null }]);
+    assert.deepEqual(await updates(sheet), []);
+    assert.deepEqual(await h.db.query("SELECT event_id FROM public.audit_outbox WHERE payload->>'action'='file.attach' AND payload #>> '{details,sheetId}'=$1 AND payload->>'recordId'=ANY($2::text[])",
+      [String(sheet.currentVersionId), [replacement.id, signature.id].map(String)]), []);
+  }
+  const saved = await h.success(await patch(sheet, body)); assert.equal(saved.version, 2);
+});
+test('D4 two evidence PATCHes at one revision bind only the winner', async () => {
+  const job = await team(), sheet = await create(job), a = (await upload(job, 'before')).file, b = (await upload(job, 'during')).file;
+  const responses = await Promise.all([a, b].map(file => patch(sheet, { expectedVersion: 1, photoFileIds: [file.id] })));
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
+  await h.error(responses.find(r => r.status === 409), 409, 'VERSION_CONFLICT');
+  const saved = await h.success(responses.find(r => r.status === 200));
+  const selected = saved.currentVersion.photoFileIds[0], loser = selected === a.id ? b.id : a.id;
+  assert.deepEqual(await h.db.query('SELECT sheet_id FROM public.files WHERE id=$1', [loser]), [{ sheet_id: null }]);
+  assert.deepEqual(await h.success(await get(sheet)), saved); assert.equal((await updates(sheet)).length, 1);
+});
+for (const first of ['patch', 'delete']) test(`D4 ${first} vs concurrent evidence mutation serializes under B5 locks`, async t => {
+  const job = await team(), sheet = await create(job), file = (await upload(job, 'before')).file,
+    outbox = h.app.get(AuditOutboxService), insert = outbox.insert, reached = Promise.withResolvers(), resume = Promise.withResolvers();
+  let pid;
+  const mock = t.mock.method(outbox, 'insert', async function (manager, event) {
+    [{ pid }] = await manager.query('SELECT pg_backend_pid() AS pid');
+    await insert.call(this, manager, event);
+    if (event.action === (first === 'patch' ? 'service_sheet.update' : 'file.delete')) { reached.resolve(); await resume.promise; }
+  });
+  const save = () => patch(sheet, { expectedVersion: 1, photoFileIds: [file.id] });
+  const remove = () => h.request('DELETE', `/files/${file.id}`, {}, { role: 'technician' });
+  let pending, other;
+  try {
+    pending = first === 'patch' ? save() : remove(); await reached.promise;
+    other = first === 'patch' ? remove() : save();
+    let blocked = false;
+    for (let i = 0; i < 100; i++) {
+      const [{ waiting }] = await h.db.query('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS waiting', [pid]);
+      if (waiting) { blocked = true; break; }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.ok(blocked, 'Concurrent mutation must wait for the first transaction'); resume.resolve();
+    if (first === 'patch') await h.success(await pending); else assert.equal((await pending).status, 204);
+    if (first === 'patch') assert.equal((await other).status, 204);
+    else await h.error(await other, 400, 'VALIDATION_FAILED', 'photoFileIds.0');
+  } finally { resume.resolve(); await Promise.allSettled([pending, other]); mock.mock.restore(); }
+  const saved = await h.success(await get(sheet));
+  assert.deepEqual(saved.currentVersion.photoFileIds, first === 'patch' ? [file.id] : []);
+  assert.equal(saved.version, first === 'patch' ? 2 : 1);
+});
+test('D4 Files hooks use the caller transaction, freeze exact instants, roll back together and protect HTTP/cleanup', async () => {
+  const { FilesService } = await import('../../dist/files/files.service.js'), { FilesStorage } = await import('../../dist/files/storage/files-storage.js'),
+    { FilesCleanupWorker } = await import('../../dist/files/files-cleanup.worker.js');
+  const job = await team(), photo = (await upload(job, 'before')).file, sig = (await upload(job, 'signature')).file,
+    sheet = await create(job, { hours: '0', photoFileIds: [photo.id], signatureFileId: sig.id }), files = h.app.get(FilesService),
+    ids = [sig.id, photo.id], at = '2090-01-01T00:00:00.123456Z', actor = { id: h.accounts.technician.id, role: 'technician' };
+  await assert.rejects(() => files.requireUsableFiles(h.db.manager, actor, job.id, ids), /caller transaction/);
+  await assert.rejects(() => files.markFilesImmutable(h.db.manager, ids, at), /caller transaction/);
+  const freeze = async m => {
+    await m.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [job.id]);
+    await m.query('SELECT id FROM public.service_sheets WHERE id=$1 FOR UPDATE', [sheet.id]);
+    await m.query('SELECT id FROM public.service_sheet_versions WHERE id=$1 FOR UPDATE', [sheet.currentVersionId]);
+    assert.deepEqual((await files.requireUsableFiles(m, actor, job.id, ids)).map(f => f.id), [photo.id, sig.id]);
+    await files.markFilesImmutable(m, ids, at);
+    await m.query("UPDATE public.service_sheet_versions SET status='approved',submitted_at=$1,approved_at=$1,approval_origin='automatic' WHERE id=$2", [at, sheet.currentVersionId]);
+  };
+  await assert.rejects(() => h.db.transaction(async m => { await freeze(m); throw Error('synthetic atomic freeze rollback'); }), /atomic freeze rollback/);
+  assert.deepEqual(await h.success(await get(sheet)), sheet);
+  assert.deepEqual(await h.db.query('SELECT immutable_at FROM public.files WHERE id=ANY($1::int[])', [ids]), [{ immutable_at: null }, { immutable_at: null }]);
+  await h.db.transaction(freeze);
+  assert.deepEqual(await h.db.query(`SELECT to_char(immutable_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at FROM public.files WHERE id=ANY($1::int[])`, [ids]), [{ at }, { at }]);
+  await h.db.transaction(m => files.markFilesImmutable(m, ids, at));
+  await assert.rejects(() => h.db.transaction(m => files.markFilesImmutable(m, ids, '2090-01-01T00:00:00.123457Z')), e => e.code === 'FILE_IMMUTABLE');
+  await h.error(await patch(sheet, { expectedVersion: 1, photoFileIds: [] }), 409, 'SHEET_IMMUTABLE');
+  const other = await create(job);
+  await h.error(await patch(other, { expectedVersion: 1, photoFileIds: [photo.id] }), 409, 'FILE_IMMUTABLE');
+  for (const fileId of ids) {
+    await h.error(await h.request('DELETE', `/files/${fileId}`, {}, { role: 'technician' }), 409, 'FILE_IMMUTABLE');
+    await h.error(await h.request('POST', `/files/${fileId}/links`, { jobId: job.id }, { role: 'technician' }), 409, 'FILE_IMMUTABLE');
+    for (const suffix of ['', '/content']) await h.error(await h.request('GET', `/files/${fileId}${suffix}`, undefined, { role: 'technician2' }), 404, 'NOT_FOUND');
+  }
+  const worker = new FilesCleanupWorker({ get: async () => h.db }, h.app.get(FilesStorage), h.app.get(AuditOutboxService),
+    { enabled: true, now: () => new Date('2091-01-01Z') });
+  try { await worker.sweep(); } finally { await worker.onModuleDestroy(); }
+  const content = await h.request('GET', `/files/${photo.id}/content`, undefined, { role: 'technician' });
+  assert.equal(content.status, 200); assert.ok((await content.arrayBuffer()).byteLength > 0);
+  await h.db.query("UPDATE public.jobs SET status='finalizada' WHERE id=$1", [job.id]);
+  await h.error(await patch(other, { expectedVersion: 1, signatureFileId: sig.id }), 409, 'JOB_CLOSED');
 });
