@@ -30,6 +30,8 @@ function targets(event: AuditEvent): { record: Target | null; related: Target[] 
   switch (event.action) {
     case 'service_sheet.create':
     case 'service_sheet.update':
+    case 'service_sheet.submit':
+    case 'service_sheet.approve':
       return { record: { kind: 'service_sheet', id: event.recordId }, related: target('job', event.details.jobId) };
     case 'warehouse.create':
       return { record: target('warehouse', event.recordId)[0] ?? null, related: [] };
@@ -96,6 +98,8 @@ function details(event: AuditEvent) {
     }
     case 'service_sheet.create':
     case 'service_sheet.update':
+    case 'service_sheet.submit':
+    case 'service_sheet.approve':
     case 'item.create':
     case 'item.update':
     case 'warehouse.create':

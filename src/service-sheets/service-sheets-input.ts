@@ -56,6 +56,24 @@ export function mergeDraft(patch: ReturnType<typeof patchSheetInput>, current: R
   const stored = Object.fromEntries(Object.keys(draftSchema.shape).map(key => [key, Reflect.get(current, key)]));
   return draftInput({ ...stored, ...fields });
 }
+export const submitSheetInput = (value: unknown) => parseJobInput(z.strictObject({ expectedVersion: id }), value);
+export function submissionInput(current: ReturnType<typeof draftInput>) {
+  const input = draftInput(Object.fromEntries(Object.keys(draftSchema.shape).map(key => [key, Reflect.get(current, key)])));
+  const details: RequestValidationError['details'] = [];
+  for (const field of ['serviceTypeId', 'checklistVersion', 'description', 'hours', 'signatureFileId'] as const) {
+    if (input[field] === null) details.push({ field, code: 'REQUIRED' });
+  }
+  const type = serviceSheetCatalog.serviceTypes.find(t => t.id === input.serviceTypeId);
+  for (const item of type?.checklist ?? []) {
+    const index = input.answers.findIndex(a => a.itemId === item.id);
+    if (item.required && (index < 0 || !input.answers[index].checked)) {
+      details.push({ field: index < 0 ? 'answers' : `answers.${index}.checked`, code: index < 0 ? 'REQUIRED' : 'OUT_OF_RANGE' });
+    }
+  }
+  if (input.photoFileIds.length < 3) details.push({ field: 'photoFileIds', code: 'OUT_OF_RANGE' });
+  if (details.length) throw new RequestValidationError(details);
+  return input;
+}
 const integer = (min: number, max = 2147483647) => z.string().regex(/^\d+$/, 'INVALID_FORMAT')
   .refine(v => Number(v) >= min && Number(v) <= max, 'OUT_OF_RANGE').transform(Number);
 export const sheetsPage = (value: unknown) => parseJobInput(z.strictObject({

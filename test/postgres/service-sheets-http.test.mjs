@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
-import { before, after, test } from 'node:test';
+import { before, after, describe, test } from 'node:test';
+import { createRequire } from 'node:module';
+import { ServiceSheetsRepository } from '../../dist/service-sheets/service-sheets.repository.js';
 import { EntityManager } from 'typeorm';
 import { harness, roles } from '../helpers/jobs-http.mjs';
 import { AuditOutboxService } from '../../dist/audit/audit-outbox.service.js';
@@ -16,6 +18,10 @@ after(async () => {
     await m.query('ALTER TABLE public.service_sheet_photos DISABLE TRIGGER service_sheet_photos_history');
     await m.query('ALTER TABLE public.service_sheet_versions DISABLE TRIGGER service_sheet_versions_history');
     const ids = [Object.values(h.accounts).map(a => a.id)];
+    await m.query("DELETE FROM public.audit_outbox WHERE payload->>'action'='service_sheet.approve' AND payload #>> '{details,jobId}' IN (SELECT job_id::text FROM public.service_sheets WHERE author_id=ANY($1::int[]))", ids);
+    await m.query('ALTER TABLE public.labor_rates DISABLE TRIGGER labor_rates_immutable');
+    await m.query('DELETE FROM public.labor_rates WHERE created_by=ANY($1::int[])', ids);
+    await m.query('ALTER TABLE public.labor_rates ENABLE TRIGGER labor_rates_immutable');
     await m.query(`DELETE FROM public.service_sheet_photos WHERE version_id IN
       (SELECT v.id FROM public.service_sheet_versions v JOIN public.service_sheets s ON s.id=v.sheet_id WHERE s.author_id=ANY($1::int[]))`, ids);
     await m.query(`UPDATE public.service_sheet_versions SET signature_file_id=NULL WHERE signature_file_id IS NOT NULL
@@ -666,9 +672,11 @@ test('D4 storage metadata/bytes/integrity failures and outbox failures roll back
   }
   const saved = await h.success(await patch(sheet, body)); assert.equal(saved.version, 2);
 });
-test('D4 two evidence PATCHes at one revision bind only the winner', async () => {
+test('D4 two evidence PATCHes at one revision bind only the winner', async t => {
   const job = await team(), sheet = await create(job), a = (await upload(job, 'before')).file, b = (await upload(job, 'during')).file;
-  const responses = await Promise.all([a, b].map(file => patch(sheet, { expectedVersion: 1, photoFileIds: [file.id] })));
+  const responses = await pausedEvent(t, 'service_sheet.update',
+    () => patch(sheet, { expectedVersion: 1, photoFileIds: [a.id] }),
+    () => patch(sheet, { expectedVersion: 1, photoFileIds: [b.id] }));
   assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
   await h.error(responses.find(r => r.status === 409), 409, 'VERSION_CONFLICT');
   const saved = await h.success(responses.find(r => r.status === 200));
@@ -705,6 +713,28 @@ for (const first of ['patch', 'delete']) test(`D4 ${first} vs concurrent evidenc
   const saved = await h.success(await get(sheet));
   assert.deepEqual(saved.currentVersion.photoFileIds, first === 'patch' ? [file.id] : []);
   assert.equal(saved.version, first === 'patch' ? 2 : 1);
+});
+// Same-actor DELETE takes an exclusive account lock, so the pair above alone cannot prove B5 contention.
+// Hold each business lock in an account-free transaction and prove both HTTP paths wait at that exact lock.
+for (const lock of ['job', 'key', 'file']) test(`D4 PATCH and DELETE both wait on the ${lock} lock independently of account serialization`, async () => {
+  for (const method of ['PATCH', 'DELETE']) {
+    const job = await team(), sheet = await create(job), file = (await upload(job, 'before')).file, runner = h.db.createQueryRunner();
+    let response;
+    try {
+      await runner.startTransaction(); const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+      if (lock === 'job') await runner.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [job.id]);
+      if (lock === 'file') await runner.query('SELECT id FROM public.files WHERE id=$1 FOR UPDATE', [file.id]);
+      if (lock === 'key') {
+        const [{ storage_key: key }] = await runner.query('SELECT storage_key FROM public.files WHERE id=$1', [file.id]);
+        await runner.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', ['files:' + key]);
+      }
+      response = method === 'PATCH' ? patch(sheet, { expectedVersion: 1, photoFileIds: [file.id] })
+        : h.request('DELETE', `/files/${file.id}`, {}, { role: 'technician' });
+      await waitForLock(pid, lock === 'key' ? /pg_advisory_xact_lock/ : new RegExp('FROM "public"\\."' + (lock === 'job' ? 'jobs' : 'files') + '"'));
+      await runner.commitTransaction();
+      if (method === 'PATCH') await h.success(await response); else assert.equal((await response).status, 204);
+    } finally { if (runner.isTransactionActive) await runner.rollbackTransaction(); await runner.release(); if (response) await response; }
+  }
 });
 test('D4 Files hooks use the caller transaction, freeze exact instants, roll back together and protect HTTP/cleanup', async () => {
   const { FilesService } = await import('../../dist/files/files.service.js'), { FilesStorage } = await import('../../dist/files/storage/files-storage.js'),
@@ -744,4 +774,285 @@ test('D4 Files hooks use the caller transaction, freeze exact instants, roll bac
   assert.equal(content.status, 200); assert.ok((await content.arrayBuffer()).byteLength > 0);
   await h.db.query("UPDATE public.jobs SET status='finalizada' WHERE id=$1", [job.id]);
   await h.error(await patch(other, { expectedVersion: 1, signatureFileId: sig.id }), 409, 'JOB_CLOSED');
+});
+
+// Assert the actual waiting statement and lock, not merely two outstanding HTTP promises.
+async function waitForLock(pid, statement) {
+  for (let i = 0; i < 150; i++) {
+    const rows = await h.db.query(`SELECT a.query,l.locktype FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid
+      WHERE NOT l.granted AND $1=ANY(pg_blocking_pids(a.pid))`, [pid]);
+    const row = rows.find(r => statement.test(r.query));
+    if (row) { assert.ok(['transactionid', 'advisory', 'tuple'].includes(row.locktype)); return row; }
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.fail('Expected overlapping transactions waiting at ' + statement);
+}
+async function pausedEvent(t, action, first, second, statement = /FROM "public"\."jobs"/) {
+  const outbox = h.app.get(AuditOutboxService), insert = outbox.insert, reached = Promise.withResolvers(), resume = Promise.withResolvers();
+  let pid, a, b, paused = false;
+  const mock = t.mock.method(outbox, 'insert', async function (m, event) {
+    await insert.call(this, m, event);
+    if (!paused && event.action === action) {
+      paused = true; [{ pid }] = await m.query('SELECT pg_backend_pid() AS pid'); reached.resolve(); await resume.promise;
+    }
+  });
+  try {
+    a = first(); await reached.promise; b = second(); await waitForLock(pid, statement); resume.resolve();
+    return await Promise.all([a, b]);
+  } finally { resume.resolve(); await Promise.allSettled([a, b]); mock.mock.restore(); }
+}
+
+describe('D5 submit', () => {
+  const catalogModule = createRequire(import.meta.url)('../../dist/service-sheets/service-sheet-catalog.js');
+  const catalog = catalogModule.serviceSheetCatalog, repo = new ServiceSheetsRepository();
+  // D1's frozen production definition is untouched. Only this test process replaces the exported catalog.
+  before(() => { catalogModule.serviceSheetCatalog = { ...catalog, serviceTypes: catalog.serviceTypes.map(t => ({ ...t, enabledInProduction: true })) }; });
+  after(() => { catalogModule.serviceSheetCatalog = catalog; });
+  const submit = (sheet, options = {}, body = { expectedVersion: sheet.version }) =>
+    h.request('POST', `/service-sheets/${sheet.id}/submit`, body, { role: 'technician', ...options });
+  async function ready(extra = {}) {
+    const job = await team(), photos = [];
+    // Three distinct before photos are valid: stage distribution is still an open business question.
+    for (let i = 0; i < 3; i++) photos.push((await upload(job, 'before')).file.id);
+    const signature = (await upload(job, 'signature')).file.id;
+    return create(job, { serviceTypeId: catalog.serviceTypes[0].id, checklistVersion: 1,
+      answers: catalog.serviceTypes[0].checklist.map(i => ({ itemId: i.id, checked: true })),
+      description: 'Revisión ficticia', hours: '3.125', photoFileIds: photos, signatureFileId: signature, ...extra });
+  }
+  const events = sheet => h.db.query(`SELECT payload FROM public.audit_outbox WHERE payload->>'recordId'=$1
+    AND payload->>'action' IN ('service_sheet.submit','service_sheet.approve') ORDER BY payload->>'action'`, [String(sheet.id)]);
+  const snapshot = async sheet => ({
+    sheet: await h.success(await get(sheet)),
+    files: await h.db.query('SELECT id,sheet_id,immutable_at FROM public.files WHERE sheet_id=$1 ORDER BY id', [sheet.currentVersionId]),
+    receipts: await h.db.query('SELECT key FROM public.service_sheet_receipts WHERE sheet_id=$1 ORDER BY key', [sheet.id]),
+    events: await events(sheet),
+  });
+  test('missing and future-only rates reject without changes or consuming the key', async () => {
+    const sheet = await ready(), key = randomUUID(), before = await snapshot(sheet);
+    assert.deepEqual(await h.db.query('SELECT id FROM public.labor_rates'), []);
+    await h.error(await submit(sheet, { key }), 409, 'LABOR_RATE_NOT_CONFIGURED');
+    assert.deepEqual(await snapshot(sheet), before);
+    await h.success(await h.request('POST', '/costing/labor-rates', { hourlyRate: '1.00', reason: 'Prueba futura', effectiveFrom: '2199-01-01T00:00:00.123456Z' }), 201);
+    await h.error(await submit(sheet, { key }), 409, 'LABOR_RATE_NOT_CONFIGURED');
+    assert.deepEqual(await snapshot(sheet), before);
+    await h.success(await h.request('POST', '/costing/labor-rates', { hourlyRate: '1.00', reason: 'Prueba vigente' }), 201);
+    await h.success(await submit(sheet, { key }));
+  });
+  test('approval freezes exact database microseconds, links safe events and exposes current D1 labor/facts without stock changes', async t => {
+    const sheet = await ready(), key = randomUUID();
+    let item;
+    t.after(() => h.db.query('DELETE FROM public.inventory_job_balances WHERE item_id=$1', [item.id]));
+    item = await material(t);
+    await h.db.query('INSERT INTO public.inventory_job_balances(job_id,item_id,quantity) VALUES($1,$2,7.125)', [sheet.jobId, item.id]);
+    const stock = () => h.db.query(`SELECT 'warehouse' AS source,to_jsonb(b) AS value FROM public.inventory_balances b
+      UNION ALL SELECT 'job',to_jsonb(j) FROM public.inventory_job_balances j ORDER BY source,value`);
+    const balances = await stock(), movements = await h.db.query('SELECT id FROM public.inventory_movements ORDER BY id');
+    const activity = await h.db.query('SELECT last_activity_at FROM public.auth_sessions WHERE account_id=$1 ORDER BY id', [h.accounts.technician.id]);
+    const approved = await h.success(await submit(sheet, { key })), v = approved.currentVersion, at = v.approvedAt;
+    assert.equal(approved.version, 2); assert.equal(v.status, 'approved'); assert.equal(v.approvalOrigin, 'automatic');
+    assert.match(at, /T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+    assert.equal(v.submittedAt, at); assert.equal(v.updatedAt, at); assert.equal(approved.updatedAt, at);
+    assert.deepEqual(await h.db.query(`SELECT immutable_at=approved_at AS exact FROM public.files f
+      JOIN public.service_sheet_versions v ON v.id=f.sheet_id WHERE v.id=$1`, [v.id]), Array(4).fill({ exact: true }));
+    assert.deepEqual(await h.success(await get(sheet)), approved);
+    assert.deepEqual(await stock(), balances); assert.deepEqual(await h.db.query('SELECT id FROM public.inventory_movements ORDER BY id'), movements);
+    assert.deepEqual(await h.db.query('SELECT last_activity_at FROM public.auth_sessions WHERE account_id=$1 ORDER BY id', [h.accounts.technician.id]), activity);
+    assert.notEqual((await h.db.query('SELECT status FROM public.jobs WHERE id=$1', [sheet.jobId]))[0].status, 'finalizada');
+    assert.deepEqual(await repo.currentApproved(sheet.jobId, h.db.manager), [{ sheetKey: String(sheet.id), versionKey: String(v.id), hours: '3.125', approvedAt: at }]);
+    assert.deepEqual(await repo.facts(sheet.jobId, h.db.manager), { approvedSignedCount: 1, pendingCount: 0, observedCount: 0 });
+    const rows = await events(sheet); assert.equal(rows.length, 2);
+    const [approval, submission] = rows.map(r => auditEventSchema.parse({ ...r.payload, occurredAt: new Date(r.payload.occurredAt) }));
+    assert.deepEqual(submission.actor, { kind: 'user', userId: h.accounts.technician.id }); assert.deepEqual(approval.actor, { kind: 'system' });
+    assert.deepEqual(submission.details, { jobId: sheet.jobId, versionId: v.id });
+    assert.deepEqual(approval.details, { ...submission.details, submissionEventId: submission.eventId });
+    for (const event of [approval, submission]) {
+      const [view] = await auditViews(h.db.manager, [event]); assert.equal(view.record.id, sheet.id); assert.equal(view.related[0].id, sheet.jobId);
+      assert.equal(auditEventSchema.safeParse({ ...event, details: { ...event.details, description: 'private' } }).success, false);
+    }
+    assert.deepEqual(await h.success(await submit(sheet, { key: key.toUpperCase() })), approved);
+    await h.error(await submit(approved), 409, 'SHEET_IMMUTABLE');
+    await h.error(await submit(sheet), 409, 'VERSION_CONFLICT');
+    await h.error(await submit(sheet, { key }, { expectedVersion: 2 }), 409, 'IDEMPOTENCY_KEY_REUSED');
+    const other = await ready(); await h.error(await submit(other, { key }), 409, 'IDEMPOTENCY_KEY_REUSED');
+    await h.error(await post({ id: sheet.jobId }, {}, { key }), 409, 'IDEMPOTENCY_KEY_REUSED');
+    await h.db.query("UPDATE public.jobs SET status='finalizada' WHERE id=$1", [sheet.jobId]);
+    assert.deepEqual(await h.success(await submit(sheet, { key })), approved); assert.deepEqual(await events(sheet), rows);
+    await h.db.query('UPDATE public.job_assignments SET unassigned_at=clock_timestamp(),unassigned_by=$1 WHERE job_id=$2 AND account_id=$3',
+      [h.accounts.management.id, sheet.jobId, h.accounts.technician.id]);
+    await h.error(await submit(sheet, { key }), 404, 'NOT_FOUND');
+  });
+  for (const [name, extra, field, detail] of [
+    ['two photos', { photoFileIds: [] }, 'photoFileIds', 'OUT_OF_RANGE'],
+    ['signature', { signatureFileId: null }, 'signatureFileId', 'REQUIRED'],
+    ['description', { description: null }, 'description', 'REQUIRED'], ['hours', { hours: null }, 'hours', 'REQUIRED'],
+    ['missing checklist answer', { answers: [] }, 'answers', 'REQUIRED'],
+    ['false checklist answer', { answers: [{ itemId: 'safety', checked: false }] }, 'answers.0.checked', 'OUT_OF_RANGE'],
+    ['service type', { serviceTypeId: null, checklistVersion: null, answers: [] }, 'serviceTypeId', 'REQUIRED'],
+  ]) test(`incomplete ${name} leaves draft, files, receipts and events unchanged`, async () => {
+    let sheet = await ready(extra);
+    if (name === 'two photos') {
+      const photos = [(await upload({ id: sheet.jobId }, 'during')).file.id, (await upload({ id: sheet.jobId }, 'after')).file.id];
+      sheet = await h.success(await patch(sheet, { expectedVersion: 1, photoFileIds: photos }));
+    }
+    const before = await snapshot(sheet), key = randomUUID();
+    await h.error(await submit(sheet, { key }), 400, 'VALIDATION_FAILED', field, detail);
+    assert.deepEqual(await snapshot(sheet), before);
+  });
+  test('production-disabled catalog cannot be submitted, and zero hours remains valid', async () => {
+    const sheet = await ready({ hours: '0' }), before = await snapshot(sheet);
+    const enabled = catalogModule.serviceSheetCatalog; catalogModule.serviceSheetCatalog = catalog;
+    try { await h.error(await submit(sheet), 400, 'VALIDATION_FAILED', 'serviceTypeId'); }
+    finally { catalogModule.serviceSheetCatalog = enabled; }
+    assert.deepEqual(await snapshot(sheet), before); assert.equal((await h.success(await submit(sheet))).currentVersion.hours, '0.000');
+  });
+  for (const damage of ['deleted photo', 'foreign photo', 'foreign signature', 'invalid photo', 'inactive material', 'changed unit', 'missing object']) {
+    test(`${damage} is revalidated at submit with no mutations`, async t => {
+      const item = await material(t), sheet = await ready({ materials: [{ itemId: item.id, unit: 'M', quantity: '1' }] });
+      let fileId = damage === 'foreign signature' ? sheet.currentVersion.signatureFileId : sheet.currentVersion.photoFileIds[0];
+      if (damage === 'deleted photo') assert.equal((await h.request('DELETE', `/files/${fileId}`, {}, { role: 'technician' })).status, 204);
+      if (damage.startsWith('foreign') || damage === 'invalid photo') {
+        const replacement = (await upload({ id: sheet.jobId }, damage === 'invalid photo' ? 'document'
+          : damage === 'foreign signature' ? 'signature' : 'before', damage.startsWith('foreign') ? 'technician2' : 'technician')).file;
+        // Persist an invalid selection directly to exercise submit's independent revalidation, without bypassing DB guards.
+        await h.db.query('UPDATE public.files SET sheet_id=$1 WHERE id=$2', [sheet.currentVersionId, replacement.id]);
+        if (damage === 'foreign signature') await h.db.query('UPDATE public.service_sheet_versions SET signature_file_id=$1 WHERE id=$2', [replacement.id, sheet.currentVersionId]);
+        else await h.db.query('UPDATE public.service_sheet_photos SET file_id=$1 WHERE version_id=$2 AND file_id=$3', [replacement.id, sheet.currentVersionId, fileId]);
+        fileId = replacement.id;
+      }
+      if (damage === 'inactive material') await h.db.query('UPDATE public.items SET is_active=false WHERE id=$1', [item.id]);
+      if (damage === 'changed unit') await h.db.query("UPDATE public.items SET unit='UN' WHERE id=$1", [item.id]);
+      const { FilesStorage } = await import('../../dist/files/storage/files-storage.js');
+      if (damage === 'missing object') t.mock.method(h.app.get(FilesStorage), 'get', async () => null);
+      const before = await snapshot(sheet), key = randomUUID();
+      await h.error(await submit(sheet, { key }), damage === 'missing object' ? 503 : 400,
+        damage === 'missing object' ? 'STORAGE_UNAVAILABLE' : 'VALIDATION_FAILED', damage === 'missing object' ? undefined
+          : damage === 'inactive material' ? 'materials.0.itemId' : damage === 'changed unit' ? 'materials.0.unit'
+            : damage === 'foreign signature' ? 'signatureFileId' : `photoFileIds.${before.sheet.currentVersion.photoFileIds.indexOf(fileId)}`);
+      assert.deepEqual(await snapshot(sheet), before);
+    });
+  }
+  test('outbox failure rolls back approval, freezes and receipt; corrected retry uses the same key', async t => {
+    const sheet = await ready(), key = randomUUID(), before = await snapshot(sheet), outbox = h.app.get(AuditOutboxService), insert = outbox.insert;
+    const mock = t.mock.method(outbox, 'insert', async function (m, event) {
+      await insert.call(this, m, event); if (event.action === 'service_sheet.approve') throw Error('synthetic');
+    });
+    try { await h.error(await submit(sheet, { key }), 500, 'INTERNAL_ERROR'); } finally { mock.mock.restore(); }
+    assert.deepEqual(await snapshot(sheet), before); await h.success(await submit(sheet, { key }));
+  });
+  test('approval waits for rate creation and samples its instant afterwards', async t => {
+    const sheet = await ready();
+    const [rateResponse, approvalResponse] = await pausedEvent(t, 'labor_rate.create',
+      () => h.request('POST', '/costing/labor-rates', { hourlyRate: '2.00', reason: 'Tarifa concurrente ficticia' }),
+      () => submit(sheet), /pg_advisory_xact_lock\(1796083200/);
+    const rate = await h.success(rateResponse, 201), approved = await h.success(approvalResponse);
+    assert.deepEqual(await h.db.query(`SELECT r.id,v.approved_at>=r.effective_from AS after FROM public.service_sheet_versions v
+      JOIN LATERAL (SELECT id,effective_from FROM public.labor_rates WHERE effective_from<=v.approved_at ORDER BY effective_from DESC LIMIT 1) r ON true
+      WHERE v.id=$1`, [approved.currentVersionId]), [{ id: rate.id, after: true }]);
+  });
+  test('a later correction pointer does not change the authorized original receipt', async () => {
+    const sheet = await ready(), key = randomUUID(), approved = await h.success(await submit(sheet, { key }));
+    await h.db.transaction(async m => {
+      await m.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [sheet.jobId]);
+      const [{ id }] = await m.query(`INSERT INTO public.service_sheet_versions(sheet_id,job_id,number,replaces_version_id)
+        VALUES($1,$2,2,$3) RETURNING id`, [sheet.id, sheet.jobId, sheet.currentVersionId]);
+      await m.query('UPDATE public.service_sheets SET current_version_id=$1,version=version+1 WHERE id=$2', [id, sheet.id]);
+    });
+    assert.deepEqual(await h.success(await submit(sheet, { key })), approved);
+    assert.deepEqual(await repo.currentApproved(sheet.jobId, h.db.manager), []);
+    assert.deepEqual(await repo.facts(sheet.jobId, h.db.manager), { approvedSignedCount: 0, pendingCount: 1, observedCount: 0 });
+    assert.equal((await events(sheet)).length, 2);
+  });
+  test('session expiry after writing both events rolls back the complete approval', async t => {
+    const sheet = await ready(), before = await snapshot(sheet), query = EntityManager.prototype.query, outbox = h.app.get(AuditOutboxService), insert = outbox.insert;
+    let elapsed = false;
+    const clock = t.mock.method(EntityManager.prototype, 'query', async function (sql, ...args) {
+      const rows = await query.call(this, sql, ...args);
+      return elapsed && sql === 'SELECT clock_timestamp() AS now' ? [{ now: new Date(Date.now() + 31 * 60000) }] : rows;
+    });
+    const mock = t.mock.method(outbox, 'insert', async function (m, event) {
+      await insert.call(this, m, event); if (event.action === 'service_sheet.approve') elapsed = true;
+    });
+    try { await h.error(await submit(sheet), 401, 'SESSION_REQUIRED'); }
+    finally { mock.mock.restore(); clock.mock.restore(); }
+    assert.deepEqual(await snapshot(sheet), before);
+  });
+  test('roles/authorship/assignment precede lookup and input; strict body/key/query and case-insensitive transport', async () => {
+    const sheet = await ready(), other = { id: 'bad', version: 1 };
+    for (const role of roles.filter(r => r !== 'technician')) await h.error(await submit(other, { role }, { bad: true }), 403, 'FORBIDDEN');
+    await h.error(await submit(other, { cookie: '' }), 401, 'SESSION_REQUIRED');
+    await h.error(await submit(sheet, { role: 'technician2' }), 404, 'NOT_FOUND');
+    await h.error(await submit(other), 404, 'NOT_FOUND');
+    const unassigned = await h.create({ technicianIds: [h.accounts.technician2.id] });
+    await h.error(await submit({ id: (await create(unassigned, {}, { role: 'technician2' })).id, version: 1 }), 404, 'NOT_FOUND');
+    for (const body of [{}, [], null, { expectedVersion: '1' }, { expectedVersion: 0 }, { expectedVersion: 1, hours: '2' }]) {
+      assert.equal((await submit(sheet, {}, body)).status, 400);
+    }
+    await h.error(await fetch(await h.app.getUrl() + `/api/service-sheets/${sheet.id}/submit`, { method: 'POST',
+      headers: { cookie: h.cookies.technician, origin: process.env.FRONTEND_ORIGIN, 'x-omega-request': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ expectedVersion: 1 }) }), 400, 'VALIDATION_FAILED', 'Idempotency-Key', 'REQUIRED');
+    for (const key of ['', 'bad']) await h.error(await submit(sheet, { headers: { 'idempotency-key': key } }), 400, 'VALIDATION_FAILED', 'Idempotency-Key', 'INVALID_FORMAT');
+    for (const path of pathVariants(`/service-sheets/${sheet.id}/submit`)) {
+      for (const headers of [{ origin: '' }, { 'x-omega-request': '' }, { origin: 'https://evil.example.test' }]) {
+        await h.error(await h.request('POST', path, { expectedVersion: 1 }, { role: 'technician', headers }), 403, 'REQUEST_ORIGIN_REJECTED');
+      }
+      await h.error(await h.request('POST', path, {}, { role: 'technician', headers: { 'content-type': 'text/plain' } }), 415, 'UNSUPPORTED_MEDIA_TYPE');
+      await h.error(await h.request('POST', path, '{', { role: 'technician', raw: true }), 400, 'BAD_REQUEST');
+      await h.error(await h.request('POST', path, { unexpected: 'x'.repeat(102401) }, { role: 'technician' }), 413, 'PAYLOAD_TOO_LARGE');
+    }
+    await h.error(await h.request('POST', `/service-sheets/${sheet.id}/submit?extra=1`, { expectedVersion: 1 }, { role: 'technician' }), 400, 'VALIDATION_FAILED', 'query', 'UNEXPECTED_PARAMETER');
+    const path = `/SERVICE-SHEETS/${sheet.id}/SUBMIT/`, key = randomUUID();
+    const result = await h.success(await h.request('POST', path, { expectedVersion: 1 }, { role: 'technician', key, headers: { 'content-type': 'application/json; charset=utf-8' } }));
+    assert.deepEqual(await h.success(await submit(sheet, { key })), result);
+  });
+  for (const sameKey of [true, false]) test(`overlapping submits with ${sameKey ? 'same' : 'different'} keys approve exactly once`, async t => {
+    const sheet = await ready(), key = randomUUID();
+    const [a, b] = await pausedEvent(t, 'service_sheet.submit', () => submit(sheet, { key }),
+      () => submit(sheet, { key: sameKey ? key : randomUUID() }), sameKey ? /pg_advisory_xact_lock/ : /FROM "public"\."jobs"/);
+    const result = await h.success(a);
+    if (sameKey) assert.deepEqual(await h.success(b), result); else await h.error(b, 409, 'VERSION_CONFLICT');
+    assert.equal((await events(sheet)).length, 2);
+  });
+  for (const first of ['submit', 'patch']) test(`${first} vs overlapping draft mutation honors revision and atomicity`, async t => {
+    const sheet = await ready(), save = () => patch(sheet, { expectedVersion: 1, hours: '2' });
+    const [a, b] = await pausedEvent(t, 'service_sheet.' + (first === 'submit' ? 'submit' : 'update'),
+      first === 'submit' ? () => submit(sheet) : save, first === 'submit' ? save : () => submit(sheet));
+    await h.success(a); await h.error(b, 409, 'VERSION_CONFLICT');
+    assert.equal((await h.success(await get(sheet))).currentVersion.status, first === 'submit' ? 'approved' : 'draft');
+  });
+  for (const first of ['submit', 'close']) test(`${first} vs closure job lock observes committed facts/state`, async t => {
+    const sheet = await ready(), runner = h.db.createQueryRunner(); let pending;
+    try {
+      if (first === 'close') {
+        await runner.startTransaction(); const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+        await runner.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [sheet.jobId]);
+        pending = submit(sheet); await waitForLock(pid, /FROM "public"\."jobs"/);
+        await runner.query("UPDATE public.jobs SET status='finalizada' WHERE id=$1", [sheet.jobId]); await runner.commitTransaction();
+        await h.error(await pending, 409, 'JOB_CLOSED');
+        assert.equal((await h.success(await get(sheet))).currentVersion.status, 'draft'); assert.deepEqual(await events(sheet), []);
+      } else {
+        const close = async () => {
+          await runner.startTransaction(); await runner.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [sheet.jobId]);
+          assert.equal((await repo.facts(sheet.jobId, runner.manager)).approvedSignedCount, 1);
+          assert.equal((await repo.currentApproved(sheet.jobId, runner.manager)).length, 1);
+          await runner.query("UPDATE public.jobs SET status='finalizada' WHERE id=$1", [sheet.jobId]); await runner.commitTransaction();
+        };
+        const [a] = await pausedEvent(t, 'service_sheet.submit', () => submit(sheet), close, /FROM public.jobs/); await h.success(a);
+      }
+    } finally { if (runner.isTransactionActive) await runner.rollbackTransaction(); await runner.release(); if (pending) await pending; }
+  });
+  test('expiry after waiting for the job lock rolls back everything', async t => {
+    const sheet = await ready(), before = await snapshot(sheet), runner = h.db.createQueryRunner(), query = EntityManager.prototype.query;
+    let elapsed = false, response;
+    const mock = t.mock.method(EntityManager.prototype, 'query', async function (sql, ...args) {
+      const rows = await query.call(this, sql, ...args);
+      return elapsed && sql === 'SELECT clock_timestamp() AS now' ? [{ now: new Date(Date.now() + 31 * 60000) }] : rows;
+    });
+    try {
+      await runner.startTransaction(); const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+      await runner.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [sheet.jobId]);
+      response = submit(sheet); await waitForLock(pid, /FROM "public"\."jobs"/); elapsed = true; await runner.commitTransaction();
+      await h.error(await response, 401, 'SESSION_REQUIRED');
+    } finally { if (runner.isTransactionActive) await runner.rollbackTransaction(); await runner.release(); if (response) await response; mock.mock.restore(); }
+    assert.deepEqual(await snapshot(sheet), before);
+  });
 });
