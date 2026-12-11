@@ -247,6 +247,17 @@ D1–D6/C1. Costing consumes only current approved versions and frozen signature
 transaction; a pending correction contributes zero hours. D8 budgets and D10 collections remain
 `NOT_INTEGRATED`; estimated margin/collections are unavailable, never fabricated as zero.
 
+D7 extends [sheet-costing-http.test.mjs](test/postgres/sheet-costing-http.test.mjs):
+correction/PATCH and correction/submit run in both lock orders on drafts and approved sheets;
+submit/DELETE covers evidence freezing versus deletion. Existing real HTTP closure races are
+strengthened, including the exact approval snapshot and rejection for pending corrections.
+Barriers delegate to real operations, verify PostgreSQL blockers/ungranted locks and time out
+after five seconds. Full persisted rows before the waiting participant proceeds and after its
+rejection must match (versions, materials, photos, files, receipts, outbox and closure).
+Files writes serialize on the author account before business locks; sheet/closure races verify
+the job lock. Existing service-sheets tests retain role/authorship/assignment, session-expiry,
+storage-failure and outbox-rollback coverage. No production catalog entry is enabled by these tests.
+
 The [MVP-B5 files contract](docs/files-api-contract.md) covers photo, signature and PDF uploads,
 authenticated content streams, job links, deletion, limits, idempotency and the D3/D6 hooks.
 Only technicians upload and manage their own drafts. Management reads associated files globally;
