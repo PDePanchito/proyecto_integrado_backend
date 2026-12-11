@@ -253,7 +253,7 @@ for (const stage of ['job lock', 'storage']) test(`D2 session expiry during ${st
   });
   const storage = h.app.get(FilesStorage), originalGet = storage.get;
   const read = stage === 'storage' && t.mock.method(storage, 'get', async function (...args) {
-    reached.resolve(); await resume.promise; return originalGet.apply(this, args);
+    reached.resolve(); await barrier(resume.promise, 'release barrier'); return originalGet.apply(this, args);
   });
   try {
     if (stage === 'job lock') {
@@ -270,7 +270,7 @@ for (const stage of ['job lock', 'storage']) test(`D2 session expiry during ${st
         await new Promise(resolve => setTimeout(resolve, 10));
       }
       assert.equal(blocked, true, 'The initially valid session must reach the job lock before expiring');
-    } else await reached.promise;
+    } else await barrier(reached.promise, 'reach barrier');
     elapsed = true;
     if (runner.isTransactionActive) await runner.commitTransaction();
     resume.resolve();
@@ -383,8 +383,12 @@ async function material(t, unit = 'M', name = 'D3 Material %_\\') {
   const { Item } = await import('../../dist/items/item.entity.js');
   const item = await h.db.manager.save(Item, { itemCode: randomUUID().toUpperCase(), name, unit, currentListPrice: '1.00' });
   t.after(async () => {
-    await h.db.query('DELETE FROM public.service_sheet_materials WHERE item_id=$1', [item.id]);
-    await h.db.manager.delete(Item, item.id);
+    await h.db.transaction(async m => {
+      await m.query('ALTER TABLE public.service_sheet_materials DISABLE TRIGGER service_sheet_materials_history');
+      await m.query('DELETE FROM public.service_sheet_materials WHERE item_id=$1', [item.id]);
+      await m.query('ALTER TABLE public.service_sheet_materials ENABLE TRIGGER service_sheet_materials_history');
+      await m.delete(Item, item.id);
+    });
   });
   return item;
 }
@@ -691,13 +695,13 @@ for (const first of ['patch', 'delete']) test(`D4 ${first} vs concurrent evidenc
   const mock = t.mock.method(outbox, 'insert', async function (manager, event) {
     [{ pid }] = await manager.query('SELECT pg_backend_pid() AS pid');
     await insert.call(this, manager, event);
-    if (event.action === (first === 'patch' ? 'service_sheet.update' : 'file.delete')) { reached.resolve(); await resume.promise; }
+    if (event.action === (first === 'patch' ? 'service_sheet.update' : 'file.delete')) { reached.resolve(); await barrier(resume.promise, 'release barrier'); }
   });
   const save = () => patch(sheet, { expectedVersion: 1, photoFileIds: [file.id] });
   const remove = () => h.request('DELETE', `/files/${file.id}`, {}, { role: 'technician' });
   let pending, other;
   try {
-    pending = first === 'patch' ? save() : remove(); await reached.promise;
+    pending = first === 'patch' ? save() : remove(); await barrier(reached.promise, 'reach barrier');
     other = first === 'patch' ? remove() : save();
     let blocked = false;
     for (let i = 0; i < 100; i++) {
@@ -777,6 +781,14 @@ test('D4 Files hooks use the caller transaction, freeze exact instants, roll bac
 });
 
 // Assert the actual waiting statement and lock, not merely two outstanding HTTP promises.
+async function barrier(promise, label) {
+  let timer;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Timed out: ' + label)), 5000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
 async function waitForLock(pid, statement) {
   for (let i = 0; i < 150; i++) {
     const rows = await h.db.query(`SELECT a.query,l.locktype FROM pg_stat_activity a JOIN pg_locks l ON l.pid=a.pid
@@ -793,16 +805,16 @@ async function pausedEvent(t, action, first, second, statement = /FROM "public"\
   const mock = t.mock.method(outbox, 'insert', async function (m, event) {
     await insert.call(this, m, event);
     if (!paused && event.action === action) {
-      paused = true; [{ pid }] = await m.query('SELECT pg_backend_pid() AS pid'); reached.resolve(); await resume.promise;
+      paused = true; [{ pid }] = await m.query('SELECT pg_backend_pid() AS pid'); reached.resolve(); await barrier(resume.promise, 'release barrier');
     }
   });
   try {
-    a = first(); await reached.promise; b = second(); await waitForLock(pid, statement); resume.resolve();
+    a = first(); await barrier(reached.promise, 'reach barrier'); b = second(); await waitForLock(pid, statement); resume.resolve();
     return await Promise.all([a, b]);
   } finally { resume.resolve(); await Promise.allSettled([a, b]); mock.mock.restore(); }
 }
 
-describe('D5 submit', () => {
+describe('D5 submit / D6 corrections', () => {
   const catalogModule = createRequire(import.meta.url)('../../dist/service-sheets/service-sheet-catalog.js');
   const catalog = catalogModule.serviceSheetCatalog, repo = new ServiceSheetsRepository();
   // D1's frozen production definition is untouched. Only this test process replaces the exported catalog.
@@ -821,8 +833,8 @@ describe('D5 submit', () => {
   }
   const events = sheet => h.db.query(`SELECT payload FROM public.audit_outbox WHERE payload->>'recordId'=$1
     AND payload->>'action' IN ('service_sheet.submit','service_sheet.approve') ORDER BY payload->>'action'`, [String(sheet.id)]);
-  const snapshot = async sheet => ({
-    sheet: await h.success(await get(sheet)),
+  const snapshot = async (sheet, role = 'technician') => ({
+    sheet: await h.success(await get(sheet, role)),
     files: await h.db.query('SELECT id,sheet_id,immutable_at FROM public.files WHERE sheet_id=$1 ORDER BY id', [sheet.currentVersionId]),
     receipts: await h.db.query('SELECT key FROM public.service_sheet_receipts WHERE sheet_id=$1 ORDER BY key', [sheet.id]),
     events: await events(sheet),
@@ -1055,4 +1067,215 @@ describe('D5 submit', () => {
     } finally { if (runner.isTransactionActive) await runner.rollbackTransaction(); await runner.release(); if (response) await response; mock.mock.restore(); }
     assert.deepEqual(await snapshot(sheet), before);
   });
+  const correct = (sheet, options = {}, body = { expectedVersion: sheet.version }) =>
+    h.request('POST', `/service-sheets/${sheet.id}/corrections`, body, { role: 'technician', ...options });
+  const corrected = async sheet => h.success(await correct(sheet), 201);
+  const approved = async extra => h.success(await submit(await ready(extra)));
+  const corrections = sheet => h.db.query("SELECT payload FROM public.audit_outbox WHERE payload->>'action'='service_sheet.correct' AND payload->>'recordId'=$1", [String(sheet.id)]);
+  const historyState = async (sheet, role) => ({
+    ...(await snapshot(sheet, role)),
+    versions: await h.db.query('SELECT to_jsonb(v) AS value FROM public.service_sheet_versions v WHERE sheet_id=$1 ORDER BY number', [sheet.id]),
+    corrections: await corrections(sheet),
+  });
+  test('D6 complete correction lifecycle preserves immutable history/evidence and D12 current facts go 1→0→1', async t => {
+    const item = await material(t), original = await approved({ materials: [{ itemId: item.id, unit: 'M', quantity: '2.125' }] });
+    const v1 = original.currentVersion, key = randomUUID(), body = { expectedVersion: original.version };
+    const frozen = await h.db.query('SELECT to_jsonb(f) AS value FROM public.files f WHERE sheet_id=$1 ORDER BY id', [v1.id]);
+    const stock = await h.db.query('SELECT to_jsonb(m) FROM public.inventory_movements m ORDER BY id');
+    const activity = await h.db.query('SELECT last_activity_at FROM public.auth_sessions WHERE account_id=$1 ORDER BY id', [h.accounts.technician.id]);
+    const facts = async (sheet, hours, pendingCount) => h.db.transaction(async m => {
+      const labor = await repo.currentApproved(sheet.jobId, m);
+      assert.deepEqual(labor, pendingCount ? [] : [{ sheetKey: String(sheet.id), versionKey: String(sheet.currentVersionId),
+        hours, approvedAt: sheet.currentVersion.approvedAt }]);
+      assert.deepEqual(await repo.facts(sheet.jobId, m), { approvedSignedCount: pendingCount ? 0 : 1, pendingCount, observedCount: 0 });
+    });
+    await facts(original, '3.125', 0);
+    const response = await correct(original, { key }), draft = await h.success(response, 201), v2 = draft.currentVersion;
+    const location = `/api/service-sheets/${draft.id}/versions/${v2.id}`;
+    assert.equal(response.headers.get('location'), location);
+    assert.equal(draft.version, original.version + 1); assert.deepEqual(draft.versionIds, [v1.id, v2.id]);
+    assert.deepEqual(v2, { ...v1, id: v2.id, number: 2, replacesVersionId: v1.id, status: 'draft',
+      photoFileIds: [], signatureFileId: null, submittedAt: null, approvedAt: null, approvalOrigin: null,
+      createdAt: v2.createdAt, updatedAt: v2.createdAt });
+    assert.equal(draft.updatedAt, v2.createdAt); assert.ok(v2.createdAt > v1.approvedAt);
+    assert.deepEqual(await h.db.query('SELECT DISTINCT catalog_version,service_type_id,checklist_version FROM public.service_sheet_versions WHERE sheet_id=$1', [draft.id]),
+      [{ catalog_version: 1, service_type_id: v1.serviceTypeId, checklist_version: v1.checklistVersion }]);
+    await facts(draft, null, 1);
+    await h.error(await submit(draft), 400, 'VALIDATION_FAILED', 'signatureFileId', 'REQUIRED');
+    await h.error(await patch(draft, { expectedVersion: draft.version, photoFileIds: v1.photoFileIds }), 409, 'FILE_IMMUTABLE');
+    await h.error(await patch(draft, { expectedVersion: draft.version, signatureFileId: v1.signatureFileId }), 409, 'FILE_IMMUTABLE');
+    for (const id of [...v1.photoFileIds, v1.signatureFileId]) {
+      await h.error(await h.request('DELETE', `/files/${id}`, {}, { role: 'technician' }), 409, 'FILE_IMMUTABLE');
+      await h.success(await h.request('GET', `/files/${id}`, undefined, { role: 'technician' }));
+    }
+    const photos = [];
+    for (const slot of ['before', 'during', 'after']) photos.push((await upload({ id: draft.jobId }, slot)).file.id);
+    const signature = (await upload({ id: draft.jobId }, 'signature')).file.id;
+    const edited = await h.success(await patch(draft, { expectedVersion: draft.version, hours: '4', description: 'Corrección',
+      photoFileIds: photos, signatureFileId: signature }));
+    const rate = await h.success(await h.request('POST', '/costing/labor-rates', { hourlyRate: '2.00', reason: 'Tarifa corrección' }), 201);
+    const next = await h.success(await submit(edited)); await facts(next, '4.000', 0);
+    assert.ok(next.currentVersion.approvedAt > v1.approvedAt);
+    const [applicable] = await h.db.query('SELECT id FROM public.labor_rates WHERE effective_from<=$1 ORDER BY effective_from DESC LIMIT 1', [next.currentVersion.approvedAt]);
+    assert.equal(applicable.id, rate.id);
+    assert.deepEqual(await h.db.query('SELECT immutable_at=approved_at AS exact FROM public.files f JOIN public.service_sheet_versions v ON v.id=f.sheet_id WHERE v.id=$1', [v2.id]), Array(4).fill({ exact: true }));
+    assert.deepEqual(await h.db.query('SELECT to_jsonb(f) AS value FROM public.files f WHERE sheet_id=$1 ORDER BY id', [v1.id]), frozen);
+    for (const role of ['technician', 'management', 'supervisor']) {
+      assert.deepEqual(await h.success(await get(draft, role, `/versions/${v1.id}`)), v1);
+      assert.deepEqual(await h.success(await get(draft, role, `/versions/${v2.id}`)), next.currentVersion);
+    }
+    for (const sql of ["UPDATE public.service_sheet_versions SET hours=9 WHERE id=$1", 'DELETE FROM public.service_sheet_versions WHERE id=$1']) {
+      await assert.rejects(() => h.db.query(sql, [v1.id]), e => e.driverError?.code === '23514');
+    }
+    await assert.rejects(() => h.db.query('UPDATE public.service_sheet_materials SET quantity=9 WHERE version_id=$1', [v1.id]), e => e.driverError?.code === '23514');
+    const rows = await corrections(draft); assert.equal(rows.length, 1);
+    const event = auditEventSchema.parse({ ...rows[0].payload, occurredAt: new Date(rows[0].payload.occurredAt) });
+    assert.deepEqual(event.details, { jobId: draft.jobId, versionId: v2.id, replacesVersionId: v1.id });
+    assert.deepEqual(event.actor, { kind: 'user', userId: h.accounts.technician.id });
+    const [view] = await auditViews(h.db.manager, [event]);
+    assert.deepEqual(view.record, { kind: 'service_sheet', id: draft.id, label: null });
+    assert.equal(view.related[0].id, draft.jobId); assert.deepEqual(view.details, event.details);
+    assert.deepEqual(await h.db.query('SELECT to_jsonb(m) FROM public.inventory_movements m ORDER BY id'), stock);
+    assert.deepEqual(await h.db.query('SELECT last_activity_at FROM public.auth_sessions WHERE account_id=$1 ORDER BY id', [h.accounts.technician.id]), activity);
+    const third = await corrected(next); assert.equal(third.currentVersion.number, 3); assert.equal(third.currentVersion.replacesVersionId, v2.id);
+    await h.db.query("UPDATE public.jobs SET status='finalizada' WHERE id=$1", [draft.jobId]);
+    const replay = await correct(original, { key: key.toUpperCase() }, body);
+    assert.equal(replay.headers.get('location'), location); assert.deepEqual(await h.success(replay, 201), draft);
+  });
+  test('D6 retains the historical catalog and validates copied materials under locks without consuming a failed key', async t => {
+    const item = await material(t), sheet = await approved({ materials: [{ itemId: item.id, unit: 'M', quantity: '1' }] });
+    const before = await historyState(sheet), key = randomUUID();
+    for (const change of [{ is_active: false }, { is_active: true, unit: 'UN' }]) {
+      await h.db.query('UPDATE public.items SET is_active=$1,unit=$2 WHERE id=$3', [change.is_active, change.unit ?? 'M', item.id]);
+      await h.error(await correct(sheet, { key }), 400, 'VALIDATION_FAILED', change.is_active ? 'materials.0.unit' : 'materials.0.itemId');
+      assert.deepEqual(await historyState(sheet), before);
+    }
+    await h.db.query("UPDATE public.items SET unit='M' WHERE id=$1", [item.id]);
+    const enabled = catalogModule.serviceSheetCatalog; catalogModule.serviceSheetCatalog = { catalogVersion: 2, serviceTypes: [] };
+    try {
+      const next = await h.success(await correct(sheet, { key }), 201);
+      assert.equal(next.currentVersion.serviceTypeId, sheet.currentVersion.serviceTypeId);
+      assert.equal(next.currentVersion.checklistVersion, sheet.currentVersion.checklistVersion);
+      assert.deepEqual(await h.db.query('SELECT DISTINCT catalog_version FROM public.service_sheet_versions WHERE sheet_id=$1', [sheet.id]), [{ catalog_version: 1 }]);
+    } finally { catalogModule.serviceSheetCatalog = enabled; }
+  });
+  test('D6 strict revision/state validation fails without consuming keys; cross-operation/path/payload reuse conflicts', async () => {
+    const draft = await ready(), key = randomUUID();
+    await h.error(await correct(draft, { key }), 409, 'SHEET_NOT_APPROVED');
+    const sheet = await h.success(await submit(draft));
+    await h.error(await correct(draft, { key }), 409, 'VERSION_CONFLICT');
+    for (const body of [{}, [], null, { expectedVersion: '2' }, { expectedVersion: 0 }, { expectedVersion: 2147483648 }, { expectedVersion: 2, hours: '1' }]) {
+      assert.equal((await correct(sheet, { key }, body)).status, 400);
+    }
+    const next = await h.success(await correct(sheet, { key }), 201);
+    await h.error(await correct(next), 409, 'SHEET_NOT_APPROVED');
+    await h.error(await correct(next, { key }), 409, 'IDEMPOTENCY_KEY_REUSED');
+    await h.error(await correct(await approved(), { key }), 409, 'IDEMPOTENCY_KEY_REUSED');
+    await h.error(await submit(sheet, { key }), 409, 'IDEMPOTENCY_KEY_REUSED');
+    await h.error(await post({ id: sheet.jobId }, {}, { key }), 409, 'IDEMPOTENCY_KEY_REUSED');
+    assert.deepEqual(await h.success(await correct(sheet, { key } ), 201), next);
+    assert.equal((await corrections(sheet)).length, 1);
+  });
+  test('D6 authorization precedes input/lookup and protects history/replays for all roles and lost assignments', async () => {
+    const sheet = await approved(), key = randomUUID();
+    for (const role of roles.filter(r => r !== 'technician')) await h.error(await correct({ id: 'bad' }, { role }, { bad: true }), 403, 'FORBIDDEN');
+    await h.error(await correct({ id: 'bad' }, { cookie: '' }), 401, 'SESSION_REQUIRED');
+    await h.error(await correct(sheet, { role: 'technician2' }), 404, 'NOT_FOUND');
+    for (const id of ['bad', '01', '0', '-1', '2147483648', '2147483647']) await h.error(await correct({ id, version: 1 }), 404, 'NOT_FOUND');
+    await h.success(await correct(sheet, { key }), 201);
+    for (const role of ['finance', 'warehouse', 'reader', 'technician2', 'supervisor2']) {
+      await h.error(await get(sheet, role, `/versions/${sheet.currentVersionId}`), role.endsWith('2') ? 404 : 403, role.endsWith('2') ? 'NOT_FOUND' : 'FORBIDDEN');
+    }
+    await h.db.query('UPDATE public.job_assignments SET unassigned_at=clock_timestamp(),unassigned_by=$1 WHERE job_id=$2 AND account_id=$3',
+      [h.accounts.management.id, sheet.jobId, h.accounts.technician.id]);
+    await h.db.query("UPDATE public.jobs SET status='finalizada' WHERE id=$1", [sheet.jobId]);
+    await h.error(await correct(sheet, { key }), 404, 'NOT_FOUND');
+    await h.error(await correct(sheet), 404, 'NOT_FOUND');
+    await h.error(await get(sheet, 'technician', `/versions/${sheet.currentVersionId}`), 404, 'NOT_FOUND');
+  });
+  test('D6 case-insensitive transport enforces origin/marker/JSON/size/query/key and canonical replay', async () => {
+    const sheet = await approved();
+    for (const path of pathVariants(`/service-sheets/${sheet.id}/corrections`)) {
+      for (const headers of [{ origin: '' }, { origin: 'https://evil.example.test' }, { 'x-omega-request': '' }]) {
+        await h.error(await h.request('POST', path, {}, { role: 'technician', headers }), 403, 'REQUEST_ORIGIN_REJECTED');
+      }
+      await h.error(await h.request('POST', path, {}, { role: 'technician', headers: { 'content-type': 'text/plain' } }), 415, 'UNSUPPORTED_MEDIA_TYPE');
+      await h.error(await h.request('POST', path, '{', { role: 'technician', raw: true }), 400, 'BAD_REQUEST');
+      await h.error(await h.request('POST', path, { x: 'x'.repeat(102401) }, { role: 'technician' }), 413, 'PAYLOAD_TOO_LARGE');
+    }
+    const path = `/SERVICE-SHEETS/${sheet.id}/CORRECTIONS/`, body = { expectedVersion: sheet.version }, key = randomUUID();
+    await h.error(await h.request('POST', path + '?extra=1', body, { role: 'technician' }), 400, 'VALIDATION_FAILED', 'query', 'UNEXPECTED_PARAMETER');
+    for (const key of ['', 'bad']) await h.error(await correct(sheet, { headers: { 'idempotency-key': key } }), 400, 'VALIDATION_FAILED', 'Idempotency-Key', 'INVALID_FORMAT');
+    await h.error(await fetch(await h.app.getUrl() + '/api' + path, { method: 'POST', headers: {
+      cookie: h.cookies.technician, origin: process.env.FRONTEND_ORIGIN, 'x-omega-request': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    400, 'VALIDATION_FAILED', 'Idempotency-Key', 'REQUIRED');
+    const result = await h.success(await h.request('POST', path, body, { role: 'technician', key, headers: { 'content-type': 'application/json; charset=utf-8' } }), 201);
+    assert.deepEqual(await h.success(await correct(sheet, { key }), 201), result);
+  });
+  for (const sameKey of [true, false]) test(`D6 overlapping corrections with ${sameKey ? 'same' : 'different'} keys create exactly one version`, async t => {
+    const sheet = await approved(), key = randomUUID();
+    const [a, b] = await pausedEvent(t, 'service_sheet.correct', () => correct(sheet, { key }),
+      () => correct(sheet, { key: sameKey ? key : randomUUID() }), sameKey ? /pg_advisory_xact_lock/ : /FROM "public"\."jobs"/);
+    const next = await h.success(a, 201);
+    if (sameKey) assert.deepEqual(await h.success(b, 201), next); else await h.error(b, 409, 'VERSION_CONFLICT');
+    assert.equal(next.versionIds.length, 2); assert.equal((await corrections(sheet)).length, 1);
+  });
+  for (const first of ['correct', 'close']) test(`D6 ${first} vs closure serializes at the real job lock`, async t => {
+    const sheet = await approved(), runner = h.db.createQueryRunner(); let pending;
+    try {
+      if (first === 'close') {
+        await runner.startTransaction(); const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+        await runner.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [sheet.jobId]);
+        pending = correct(sheet); await waitForLock(pid, /FROM "public"\."jobs"/);
+        await runner.query("UPDATE public.jobs SET status='finalizada' WHERE id=$1", [sheet.jobId]); await runner.commitTransaction();
+        await h.error(await pending, 409, 'JOB_CLOSED');
+        assert.deepEqual(await h.success(await get(sheet)), sheet); assert.deepEqual(await corrections(sheet), []);
+      } else {
+        const close = async () => {
+          await runner.startTransaction(); await runner.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [sheet.jobId]);
+          assert.deepEqual(await repo.currentApproved(sheet.jobId, runner.manager), []);
+          assert.deepEqual(await repo.facts(sheet.jobId, runner.manager), { approvedSignedCount: 0, pendingCount: 1, observedCount: 0 });
+          await runner.rollbackTransaction(); // C1's closure must reject this pending draft.
+        };
+        const [a] = await pausedEvent(t, 'service_sheet.correct', () => correct(sheet), close, /FROM public.jobs/); await h.success(a, 201);
+      }
+    } finally { if (runner.isTransactionActive) await runner.rollbackTransaction(); await runner.release(); if (pending) await pending; }
+  });
+  for (const failure of ['outbox', 'expiry']) test(`D6 ${failure} after outbox insertion rolls back history/pointer/receipt and permits retry`, async t => {
+    const sheet = await approved(), before = await historyState(sheet), key = randomUUID();
+    const outbox = h.app.get(AuditOutboxService), insert = outbox.insert, query = EntityManager.prototype.query; let elapsed = false;
+    const clock = t.mock.method(EntityManager.prototype, 'query', async function (sql, ...args) {
+      const rows = await query.call(this, sql, ...args);
+      return elapsed && sql === 'SELECT clock_timestamp() AS now' ? [{ now: new Date(Date.now() + 31 * 60000) }] : rows;
+    });
+    const mock = t.mock.method(outbox, 'insert', async function (m, event) {
+      await insert.call(this, m, event);
+      if (event.action === 'service_sheet.correct') {
+        if (failure === 'outbox') throw Error('synthetic D6 rollback');
+        elapsed = true;
+      }
+    });
+    try { await h.error(await correct(sheet, { key }), failure === 'outbox' ? 500 : 401, failure === 'outbox' ? 'INTERNAL_ERROR' : 'SESSION_REQUIRED'); }
+    finally { mock.mock.restore(); clock.mock.restore(); }
+    assert.deepEqual(await historyState(sheet), before);
+    await h.success(await correct(sheet, { key }), 201);
+  });
+  for (const change of ['expiry', 'assignment']) test(`D6 revalidates ${change} after waiting for the job lock`, async t => {
+    const sheet = await approved(), before = await historyState(sheet), runner = h.db.createQueryRunner(), query = EntityManager.prototype.query;
+    let elapsed = false, pending;
+    const mock = t.mock.method(EntityManager.prototype, 'query', async function (sql, ...args) {
+      const rows = await query.call(this, sql, ...args);
+      return elapsed && sql === 'SELECT clock_timestamp() AS now' ? [{ now: new Date(Date.now() + 31 * 60000) }] : rows;
+    });
+    try {
+      await runner.startTransaction(); const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+      await runner.query('SELECT id FROM public.jobs WHERE id=$1 FOR UPDATE', [sheet.jobId]);
+      pending = correct(sheet); await waitForLock(pid, /FROM "public"\."jobs"/);
+      if (change === 'expiry') elapsed = true;
+      else await runner.query('UPDATE public.job_assignments SET unassigned_at=clock_timestamp(),unassigned_by=$1 WHERE job_id=$2 AND account_id=$3', [h.accounts.management.id, sheet.jobId, h.accounts.technician.id]);
+      await runner.commitTransaction(); await h.error(await pending, change === 'expiry' ? 401 : 404, change === 'expiry' ? 'SESSION_REQUIRED' : 'NOT_FOUND');
+    } finally { if (runner.isTransactionActive) await runner.rollbackTransaction(); await runner.release(); if (pending) await pending; mock.mock.restore(); }
+    assert.deepEqual(await historyState(sheet, 'management'), before);
+  });
+
 });

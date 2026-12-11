@@ -36,4 +36,10 @@ export class ServiceSheetsController {
   async version(@Param('id') id: string, @Param('versionId') version: string, @Req() req: Request) {
     return this.sheets.read(await readSession(req.headers.cookie), id, req.query, 'version', version);
   }
+  @Post('service-sheets/:id/corrections')
+  async correct(@Param('id') id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const result = await this.sheets.correct(await readSession(req.headers.cookie), id, req.body, req.headers['idempotency-key'], req.query);
+    res.status(result.status).location(result.location);
+    return result.body;
+  }
 }

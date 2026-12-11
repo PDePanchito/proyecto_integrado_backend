@@ -165,7 +165,7 @@ test('item audit actions deduplicate exactly and reject field values at ingestio
   assert.equal(await collection.countDocuments({ _id: { $in: events.map(event => event.eventId) } }), 2);
 });
 
-test('D5 linked submission/system approval deduplicate and retain safe details in Mongo', async t => {
+test('D5/D6 correction and linked submission/system approval deduplicate and retain safe details in Mongo', async t => {
   const uri = process.env.TEST_MONGODB_URI;
   assert.ok(uri); assert.ok(['127.0.0.1', 'localhost'].includes(new URL(uri).hostname));
   assert.match(new URL(uri).pathname, /^\/[^/]+_test$/);
@@ -173,7 +173,8 @@ test('D5 linked submission/system approval deduplicate and retain safe details i
   const base = { occurredAt: new Date(), module: 'service_sheets', entity: 'service_sheet', recordId: 41, outcome: 'success' };
   const submission = { ...base, eventId: randomUUID(), actor: { kind: 'user', userId: 12 }, action: 'service_sheet.submit', details: { jobId: 31, versionId: 51 } };
   const approval = { ...base, eventId: randomUUID(), actor: { kind: 'system' }, action: 'service_sheet.approve', details: { ...submission.details, submissionEventId: submission.eventId } };
-  const events = [submission, approval];
+  const correction = { ...submission, eventId: randomUUID(), action: 'service_sheet.correct', details: { jobId: 31, versionId: 52, replacesVersionId: 51 } };
+  const events = [submission, approval, correction];
   t.after(async () => {
     try { await writer.onModuleDestroy(); await collection.deleteMany({ _id: { $in: events.map(e => e.eventId) } }); }
     finally { await inspect.close(); }
@@ -183,5 +184,5 @@ test('D5 linked submission/system approval deduplicate and retain safe details i
     assert.deepEqual(await writer.findById(event.eventId), event);
     await assert.rejects(writer.append({ ...event, details: { ...event.details, description: 'private' } }), { code: 'AUDIT_INVALID_EVENT' });
   }
-  assert.equal(await collection.countDocuments({ _id: { $in: events.map(e => e.eventId) } }), 2);
+  assert.equal(await collection.countDocuments({ _id: { $in: events.map(e => e.eventId) } }), 3);
 });

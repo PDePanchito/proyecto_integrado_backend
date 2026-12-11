@@ -62,14 +62,17 @@ export class ServiceSheetsService {
     await this.job(manager, actor, sheet.job_id);
     return sheet;
   }
-  private async validateDraft(manager: EntityManager, actor: WorkActor & { identity: SessionIdentity }, jobId: number,
-    versionId: number, input: ReturnType<typeof draftInput>, submitting = false) {
-    for (const line of [...input.materials].sort((a, b) => a.itemId - b.itemId)) {
+  private async validateMaterials(manager: EntityManager, materials: ReturnType<typeof draftInput>['materials']) {
+    for (const line of [...materials].sort((a, b) => a.itemId - b.itemId)) {
       const item = await manager.findOne(Item, { where: { id: line.itemId }, lock: { mode: 'pessimistic_read' } });
-      const index = input.materials.indexOf(line);
+      const index = materials.indexOf(line);
       if (!item?.isActive) invalid(`materials.${index}.itemId`);
       if (item.unit !== line.unit) invalid(`materials.${index}.unit`);
     }
+  }
+  private async validateDraft(manager: EntityManager, actor: WorkActor & { identity: SessionIdentity }, jobId: number,
+    versionId: number, input: ReturnType<typeof draftInput>, submitting = false) {
+    await this.validateMaterials(manager, input.materials);
     const fileIds = [...input.photoFileIds, ...(input.signatureFileId === null ? [] : [input.signatureFileId])];
     const files = await this.files.requireUsableFiles(manager, actor, jobId, fileIds).catch(error => {
       if (error instanceof RequestValidationError) throw new RequestValidationError(error.details.map(d => {
@@ -226,6 +229,48 @@ export class ServiceSheetsService {
       await this.held(manager, actor.identity, true);
       await this.job(manager, actor, job.id);
       return view;
+    });
+  }
+  async correct(identity: SessionIdentity | null, rawId: string, body: unknown, rawKey: unknown, query: unknown) {
+    const actor = await this.authorize(identity, true), sheetId = id(rawId);
+    emptyQuery(query);
+    const key = jobKeyInput(rawKey), operation = `POST /api/service-sheets/${sheetId}/corrections`;
+    const hash = createHash('sha256').update(operation + '\n' + canonical(body)).digest('hex');
+    return (await this.database.get()).transaction(async manager => {
+      await this.access.lockAccounts(manager, actor.id);
+      await this.held(manager, actor.identity, true);
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext('service_sheets:' || $1::text),hashtext($2))", [actor.id, key]);
+      const [receipt] = await manager.query('SELECT * FROM public.service_sheet_receipts WHERE actor_id=$1 AND key=$2', [actor.id, key]);
+      if (receipt) {
+        await this.job(manager, actor, receipt.response_body.jobId, true);
+        await this.sheet(manager, actor, receipt.sheet_id);
+        await this.held(manager, actor.identity, true);
+        if (receipt.operation !== operation || receipt.request_hash !== hash) throw new JobsError('IDEMPOTENCY_KEY_REUSED');
+        return { status: receipt.http_status, body: receipt.response_body, location: receipt.location };
+      }
+      const scoped = await this.sheet(manager, actor, sheetId);
+      const job = await this.job(manager, actor, scoped.job_id, true);
+      await this.held(manager, actor.identity, true);
+      if (job.status === 'finalizada') throw new JobsError('JOB_CLOSED');
+      const sheet = await manager.findOneOrFail(ServiceSheet, { where: { id: sheetId }, lock: { mode: 'pessimistic_write' } });
+      const current = await manager.findOneOrFail(ServiceSheetVersion, { where: { id: sheet.currentVersionId }, lock: { mode: 'pessimistic_write' } });
+      await this.held(manager, actor.identity, true);
+      await this.job(manager, actor, job.id);
+      const { expectedVersion } = submitSheetInput(body);
+      if (expectedVersion !== sheet.version) throw new JobsError('VERSION_CONFLICT');
+      if (current.status !== 'approved') throw new ServiceSheetsError('SHEET_NOT_APPROVED');
+      await this.validateMaterials(manager, (await versionView(manager, sheetId, current.id)).materials);
+      await this.held(manager, actor.identity, true);
+      await this.job(manager, actor, job.id);
+      const details = { jobId: job.id, ...await this.repository.createCorrection(sheetId, manager) };
+      await this.outbox.insert(manager, { eventId: randomUUID(), occurredAt: new Date(), actor: { kind: 'user', userId: actor.id },
+        module: 'service_sheets', entity: 'service_sheet', recordId: sheetId, outcome: 'success', action: 'service_sheet.correct', details });
+      const view = await sheetView(manager, sheetId), location = `/api/service-sheets/${sheetId}/versions/${details.versionId}`;
+      await manager.query(`INSERT INTO public.service_sheet_receipts(actor_id,key,sheet_id,operation,request_hash,http_status,response_body,location)
+        VALUES($1,$2,$3,$4,$5,201,$6::jsonb,$7)`, [actor.id, key, sheetId, operation, hash, JSON.stringify(view), location]);
+      await this.held(manager, actor.identity, true);
+      await this.job(manager, actor, job.id);
+      return { status: 201, body: view, location };
     });
   }
   async options(identity: SessionIdentity | null, query: unknown) {

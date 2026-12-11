@@ -15,6 +15,7 @@ import { Item } from '../../dist/items/item.entity.js';
 import { Party } from '../../dist/parties/party.entity.js';
 import { Supplier } from '../../dist/suppliers/supplier.entity.js';
 import { Warehouse } from '../../dist/warehouses/warehouse.entity.js';
+import { ServiceSheetsRepository } from '../../dist/service-sheets/service-sheets.repository.js';
 import { completeJob, removeJobs } from '../helpers/jobs.mjs';
 
 const origin = 'https://audit.example.test';
@@ -391,4 +392,24 @@ test('item catalog events are filterable in management history without price val
     assert.deepEqual(await detail(entry.eventId), view);
     assert.equal(Object.hasOwn(view.details, 'currentListPrice'), false);
   }
+});
+
+test('D6 correction outbox reaches Mongo and management history with safe version/job references', async () => {
+  const sheet = await db.transaction(async manager => {
+    const row = await new ServiceSheetsRepository().createDraft(job.id, accounts.technician.id, manager);
+    await manager.query("UPDATE public.service_sheet_versions SET status='approved',hours=3,submitted_at=statement_timestamp(),approved_at=statement_timestamp(),approval_origin='automatic' WHERE id=$1", [row.current_version_id]);
+    return row;
+  });
+  const corrected = (await success(await call('POST', `/api/service-sheets/${sheet.id}/corrections`, { expectedVersion: 1 }, 'technician'), 201)).value;
+  const query = { module: 'service_sheets', action: 'service_sheet.correct', entity: 'service_sheet', recordId: sheet.id };
+  const result = await delivered(query, 1); eventIds.push(...ids(result));
+  assert.equal(result.value.total, 1);
+  const [event] = result.value.items;
+  assert.deepEqual(event.actor, { kind: 'user', id: accounts.technician.id, displayName: people.technician });
+  assert.deepEqual(event.record, { kind: 'service_sheet', id: sheet.id, label: null });
+  assert.deepEqual(event.related, [{ kind: 'job', id: job.id, label: job.jobCode }]);
+  assert.deepEqual(event.details, { jobId: job.id, versionId: corrected.currentVersionId, replacesVersionId: sheet.current_version_id });
+  assert.deepEqual(await detail(event.id), event);
+  const denied = await call('GET', '/api/audit/events?' + new URLSearchParams(query), undefined, 'technician');
+  assert.equal(denied.status, 403);
 });

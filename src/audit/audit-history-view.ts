@@ -29,6 +29,7 @@ function unhandled(event: never): never {
 function targets(event: AuditEvent): { record: Target | null; related: Target[] } {
   switch (event.action) {
     case 'service_sheet.create':
+    case 'service_sheet.correct':
     case 'service_sheet.update':
     case 'service_sheet.submit':
     case 'service_sheet.approve':
@@ -97,6 +98,7 @@ function details(event: AuditEvent) {
       return { ...transition, changedFields: changes.map(change => change.field) };
     }
     case 'service_sheet.create':
+    case 'service_sheet.correct':
     case 'service_sheet.update':
     case 'service_sheet.submit':
     case 'service_sheet.approve':
