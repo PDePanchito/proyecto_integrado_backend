@@ -366,7 +366,17 @@ the history, but no route emits it yet. These HU-40 items are outside this deliv
 decision with the reviewer or the owning module:
 
 - Access: login attempts, lockouts and logout are stored in PostgreSQL `auth_events`, and account
-  deactivations in `account_deactivation_events`. Neither reaches MongoDB or this API.
+  deactivations/reactivations in `account_deactivation_events`. Neither reaches MongoDB or this API.
+  This table stores only event ID/time, internal `actor_id`, `target_id` and `outcome`: one
+  `deactivated`/`reactivated` row per real transition with a required target; authenticated
+  403/404 denials (and deactivation’s 409) use `denied` with no target. Idempotent success adds no row. No PII, credentials,
+  tokens or cookies are stored. Migration `1796860800000` extends its outcome constraint; down
+  preserves all rows and IDs and restores the legacy constraint with `NOT VALID`, so historical
+  reactivations remain but new ones are rejected. Up replaces and validates the extended constraint.
+  D15's strict schema/filter/projection (`audit-event.ts`, `audit-input.ts`, `audit-history-view.ts`)
+  has no auth event vocabulary or bridge from these tables. Extending all three and the producer
+  belongs to A3; legacy `denied` rows do not identify the attempted operation. This endpoint
+  does not enqueue access events or change Mongo allowlists.
 - Automatic approvals: D6 must emit its service-sheet approval with `actor: {"kind":"system"}`.
   Today only the files cleanup (`file.delete` with `reason: orphan_expired`) uses a system actor.
 - Service sheets (D6) and payments emit no audit events yet. Until

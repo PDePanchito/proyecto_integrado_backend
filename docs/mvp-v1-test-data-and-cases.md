@@ -249,6 +249,7 @@ Disponibilidad indica si la función ya existe en `master`. Un caso "Ejecutable"
 | CP-57 | Una salida queda en la auditoría | D15 | Bloqueado | No ejecutado |
 | CP-58 | Aprobación automática con actor Sistema | D15, D6 | Bloqueado | No ejecutado |
 | CP-59 | Rol sin permiso no consulta la auditoría | D15 | Bloqueado | No ejecutado |
+| CP-60 | Gerencia reactiva sin restaurar sesiones | B3 | Ejecutable | No ejecutado |
 
 Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backend/issues/11) y [frontend #13](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/13) · B4 [frontend #16](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/16) · B5 [backend #12](https://github.com/PDePanchito/proyecto_integrado_backend/issues/12) · D1 [frontend #18](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/18) · D2 [frontend #19](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/19) · D3 [frontend #20](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/20) · D4 [backend #14](https://github.com/PDePanchito/proyecto_integrado_backend/issues/14) · D5 [backend #15](https://github.com/PDePanchito/proyecto_integrado_backend/issues/15) · D6 [frontend #21](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/21) · D7 [frontend #22](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/22) · D9 [frontend #24](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/24) · D10 [frontend #25](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/25) · D11 [frontend #26](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26) · D12 [backend #16](https://github.com/PDePanchito/proyecto_integrado_backend/issues/16) · D15 [backend #18](https://github.com/PDePanchito/proyecto_integrado_backend/issues/18).
 
@@ -1060,6 +1061,21 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
 - **Pasos:**
   1. Llamar directamente la consulta de auditoría.
 - **Resultado esperado:** Responde 403 `FORBIDDEN` sin eventos.
+- **Resultado real:** _Pendiente_
+- **Evidencia:** _Pendiente_
+- **Estado:** No ejecutado
+
+### CP-60 · Gerencia reactiva sin restaurar sesiones
+
+- **Tarea:** B3 · HU-38
+- **Disponibilidad:** Ejecutable con la API que implementa A2 de #11.
+- **Precondición:** CP-04 completado; conservar la cookie anterior de `consulta2.demo` y una sesión de `gerencia.demo`. Usar Origin exacto, `X-Omega-Request: 1`, sin cuerpo ni query.
+- **Pasos:**
+  1. Intentar `POST /api/auth/accounts/ID/reactivate` con cada uno de los seis roles; repetir con Gerencia.
+  2. Consultar sesión con la cookie antigua de `consulta2.demo`.
+  3. Iniciar sesión de nuevo con `consulta2.demo` y volver a probar ambas cookies.
+  4. Intentar reactivar sin sesión y con Gerencia usando un ID inválido o inexistente.
+- **Resultado esperado:** Solo Gerencia recibe 204 (incluido el reintento); los otros cinco roles reciben 403. Hay una sola fila `reactivated` con IDs internos de actor/destino; las denegaciones guardan `denied` sin destino. La cookie anterior sigue dando 401; el nuevo login crea otra sesión y permite acceso. No se reinician los intentos fallidos ni un bloqueo temporal vigente. Sin sesión: 401; ID inválido o inexistente con Gerencia: 404.
 - **Resultado real:** _Pendiente_
 - **Evidencia:** _Pendiente_
 - **Estado:** No ejecutado
