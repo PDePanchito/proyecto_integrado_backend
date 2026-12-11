@@ -132,12 +132,13 @@ Accounts lock in ascending ID before the actor session is rechecked, serializing
 transitions and target login without restoring access through logout.
 
 Migration `1796860800000` records one `reactivated` transition or authenticated `denied` in
-`account_deactivation_events`; no outbox/Mongo delivery is added. Its down preserves all events
-and restores the old constraint with `NOT VALID`, rejecting new reactivations while retaining
-historical rows and IDs. Applying up again replaces and validates the extended constraint.
-Remaining #11 work: A3 access event delivery/D15 coverage, A4 unattended expiry auditing,
-A5 restricted lock notifications,
-and A6 real frontend/proxy/session and D6 scope acceptance. #11 remains partial.
+`account_deactivation_events`. Its down preserves all events and restores the old constraint with
+`NOT VALID`. Applying up again replaces and validates the extended constraint.
+
+Access events also use the D15 outbox. Gerencia can query lock notices through the existing
+[audit endpoint](docs/audit-api-contract.md#filters-and-pagination). Migration `1796947200000`
+adds the durable claim used by the expiry sweep. See [B3 integrated acceptance](docs/login-session-contract.md#integrated-acceptance-a6)
+for the remaining frontend, proxy and storage checks and the frontend lock-notice integration.
 
 ## Clients API
 

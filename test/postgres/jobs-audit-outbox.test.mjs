@@ -80,6 +80,7 @@ test('D3 events survive audit outage and worker restart and recover without new 
 });
 test('D3 crash after append retries identical event ID and deduplicates on recovery', async t => {
   await clear(); const job = await h.create(); const [row] = await rows(job.id);
+  const now = () => new Date(row.next_attempt_at.getTime() + 1);
   const stored = new Map(); let calls = 0;
   const append = async event => { calls++; const previous = stored.get(event.eventId); if (previous) assert.deepEqual(previous, event); stored.set(event.eventId, event); };
   const query = EntityManager.prototype.query;
@@ -88,9 +89,9 @@ test('D3 crash after append retries identical event ID and deduplicates on recov
     if (fail && sql.startsWith('DELETE FROM public.audit_outbox')) { fail = false; return query.call(this, 'SELECT 1/0'); }
     return query.call(this, sql, args);
   };
-  const crashed = worker(t, h.db, append);
+  const crashed = worker(t, h.db, append, { now });
   try { await crashed.drain(); } finally { EntityManager.prototype.query = query; await crashed.onModuleDestroy(); }
   assert.equal((await rows(job.id))[0].event_id, row.event_id);
-  await worker(t, h.db, append).drain();
+  await worker(t, h.db, append, { now }).drain();
   assert.equal(calls, 2); assert.equal(stored.size, 1); assert.deepEqual(await rows(job.id), []);
 });

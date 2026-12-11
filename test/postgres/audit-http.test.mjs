@@ -73,7 +73,7 @@ after(async () => {
 
 test('only management reaches the audit routes; other roles are denied before validation or lookup', async () => {
   const id = randomUUID();
-  const reads = ['/events', '/events?actor=system&limit=5', '/events?password=private', '/events?from=bad', '/events/' + id,
+  const reads = ['/events', '/events?actor=system&limit=5', '/events?module=auth&action=auth.account_locked', '/events?password=private', '/events?from=bad', '/events/' + id,
     '/events/bad', `/events/${id}?extra=1`, '/actors', '/actors?limit=0'];
   for (const role of roles.slice(1)) {
     for (const path of reads) await error(await request('GET', path, { role }), 403, 'FORBIDDEN');
@@ -89,7 +89,7 @@ test('only management reaches the audit routes; other roles are denied before va
 
 test('management queries are validated first and then report the missing audit store as unavailable', async () => {
   const id = randomUUID();
-  for (const path of ['/events', '/events?actor=system&module=inventory&action=movement.create&movementType=egreso_obra&limit=100&offset=5',
+  for (const path of ['/events', '/events?module=auth&action=auth.account_locked', '/events?actor=system&module=inventory&action=movement.create&movementType=egreso_obra&limit=100&offset=5',
     `/events?from=2026-12-01T00:00:00-03:00&to=2026-12-02T00:00:00-03:00&actor=${accounts.warehouse.id}&entity=movement&recordId=1`,
     ...['supplier.create', 'supplier.update', 'supplier.contact.update'].map(action =>
       `/events?module=suppliers&entity=supplier&recordId=1&action=${action}`),
@@ -112,7 +112,7 @@ test('management queries are validated first and then report the missing audit s
     ['module=billing', [{ field: 'query.module', code: 'INVALID_FORMAT' }]],
     ['action=movement.delete', [{ field: 'query.action', code: 'INVALID_FORMAT' }]],
     ['action=movement.create&action=count.create', [{ field: 'query.action', code: 'INVALID_TYPE' }]],
-    ['entity=account', [{ field: 'query.entity', code: 'INVALID_FORMAT' }]],
+    ['entity=session', [{ field: 'query.entity', code: 'INVALID_FORMAT' }]],
     ['recordId=4', [{ field: 'query.entity', code: 'REQUIRED' }]],
     ['movementType=egreso_obra', [{ field: 'query.action', code: 'REQUIRED' }]],
     ['action=count.create&movementType=egreso_obra', [{ field: 'query.movementType', code: 'UNEXPECTED_PARAMETER' }]],

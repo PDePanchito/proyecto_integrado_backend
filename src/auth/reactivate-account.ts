@@ -1,10 +1,12 @@
 import { type EntityManager, IsNull } from 'typeorm';
+import type { AuditOutboxService } from '../audit/audit-outbox.service';
+import { recordAccountChange } from './access-audit';
 import { Account } from './account.entity';
 import { activeSession } from './active-session';
 import { AuthSession } from './session.entity';
 import type { SessionIdentity } from './session-token';
 
-export async function reactivateAccount(manager: EntityManager, identity: SessionIdentity, rawId: string) {
+export async function reactivateAccount(manager: EntityManager, outbox: AuditOutboxService, identity: SessionIdentity, rawId: string) {
   const snapshot = await manager.findOne(AuthSession, {
     select: { roleAtLogin: true }, where: { ...identity, revokedAt: IsNull() },
   });
@@ -19,15 +21,12 @@ export async function reactivateAccount(manager: EntityManager, identity: Sessio
   const failure = user.role !== 'management' ? 'FORBIDDEN'
     : !validId || !target || snapshot?.roleAtLogin !== user.role ? 'NOT_FOUND' : undefined;
   if (failure) {
-    await manager.query("INSERT INTO public.account_deactivation_events (actor_id, outcome) VALUES ($1, 'denied')", [user.id]);
+    await recordAccountChange(manager, outbox, 'reactivate', user.id, { reason: failure });
     return failure;
   }
   if (target && !target.isActive) {
     // Preserve the temporary lock and all session revocations; a fresh login is required.
     await manager.update(Account, targetId, { isActive: true });
-    await manager.query(
-      "INSERT INTO public.account_deactivation_events (actor_id, target_id, outcome) VALUES ($1, $2, 'reactivated')",
-      [user.id, targetId],
-    );
+    await recordAccountChange(manager, outbox, 'reactivate', user.id, { targetId });
   }
 }

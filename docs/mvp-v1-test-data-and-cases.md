@@ -287,14 +287,15 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
 ### CP-03 · Bloqueo temporal en el sexto intento
 
 - **Tarea:** B3 · HU-37
-- **Disponibilidad:** Ejecutable con la API de `master`. La alerta a Gerencia todavía no existe y no se verifica aquí.
+- **Disponibilidad:** Ejecutable con la API. El aviso se puede verificar con Gerencia cuando el despliegue incluye la auditoría de acceso. La notificación visual requiere integración de frontend.
 - **Precondición:** `consulta.demo` sin intentos fallidos recientes. Reloj a mano. Deja la cuenta bloqueada 15 minutos.
 - **Pasos:**
   1. Intentar cinco veces con `consulta.demo` y una frase incorrecta.
   2. Hacer el sexto intento con la frase correcta. Anotar la hora.
   3. Antes de 15 minutos, intentar otra vez con la frase correcta.
   4. Cuando pasen 15 minutos desde el sexto intento, intentar con la frase correcta.
-- **Resultado esperado:** Los pasos 1 a 3 responden 401 con el mismo cuerpo de CP-02, incluido el sexto intento con la frase correcta. El paso 3 no alarga el bloqueo. El paso 4 responde 200 e inicia sesión.
+  5. Como Gerencia, consultar `/api/audit/events?module=auth&action=auth.account_locked` para la ventana del ensayo. Repetir la consulta con otro rol.
+- **Resultado esperado:** Los pasos 1 a 3 responden 401 con el mismo cuerpo de CP-02, incluido el sexto intento con la frase correcta. El bloqueo vence a los 15 minutos contados desde el sexto intento. El paso 4 responde 200 e inicia sesión. Gerencia ve un solo aviso para esa cuenta y el otro rol recibe 403.
 - **Resultado real:** _Pendiente_
 - **Evidencia:** _Pendiente_
 - **Estado:** No ejecutado

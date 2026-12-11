@@ -928,7 +928,8 @@ test('idle expiry during a business-lock wait rolls back writes, price, outbox a
   assert.equal((await db.getRepository(Item).findOneByOrFail({ id: entry.id })).currentListPrice, '125.50');
   assert.equal((await success(await request('GET', '/movements?itemId=' + entry.id), 200)).total, 0);
   assert.deepEqual(await db.query('SELECT key FROM public.inventory_idempotency WHERE actor_id=$1', [account.id]), []);
-  assert.deepEqual(await db.query("SELECT event_id FROM public.audit_outbox WHERE payload #>> '{actor,userId}'=$1", [String(account.id)]), []);
+  assert.deepEqual(await db.query(`SELECT event_id FROM public.audit_outbox
+    WHERE payload->>'module'='inventory' AND payload #>> '{actor,userId}'=$1`, [String(account.id)]), []);
   // Returning to the real clock proves the failed attempt did not consume the key.
   await create(body, { cookie, key });
 });

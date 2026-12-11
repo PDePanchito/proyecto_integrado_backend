@@ -1,6 +1,6 @@
 # MVP-B3 login and session contract
 
-**Approved November 15, 2026.** Francisco owns the backend API and Kesia owns the frontend integration. [Backend implementation #7](https://github.com/PDePanchito/proyecto_integrado_backend/issues/7) · [Frontend integration #13](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/13)
+**Approved November 15, 2026.** Francisco owns the backend API and Kesia owns the frontend integration. [Backend issue #11](https://github.com/PDePanchito/proyecto_integrado_backend/issues/11) · [Frontend integration #13](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/13)
 
 ## What FYAG already specified
 
@@ -115,9 +115,34 @@ Both transitions lock accounts by ascending ID with `for_no_key_update`, then re
 actor with `activeSession`. Concurrent transitions/login serialize; logout retains revocation.
 A revoked token or cookie remains unusable after reactivation, including after a fresh login.
 
-Still pending (A3–A6): real frontend/proxy validation of login, reload, cookies,
-expiry and form/tab clearing; and [D6](service-sheets-api-contract.md) sheet/attachment authorship
-scope. Auth/deactivation/reactivation events exist in PostgreSQL; delivery to Mongo, unattended expiry events,
-restricted lock notifications and broader role-change/denial audit coverage remain pending and
-may be deferred explicitly. Issue #11 remains partial until its agreed acceptance is complete.
-Password recovery (#22) is **outside the MVP**; no recovery workflow is promised here.
+The backend queues login, logout, lock and account-transition events to the D15 outbox within
+the same PostgreSQL transaction as the security operation. Gerencia can query one notice per
+temporary lock through `GET /api/audit/events?module=auth&action=auth.account_locked`.
+The audit worker delivers notices after the transaction commits. The frontend notification
+still needs integration with this feed.
+
+A PostgreSQL sweep runs every minute and records natural expiry at the earlier of the idle and
+absolute deadlines. It can recover due expirations for sessions retained in PostgreSQL. Sessions
+revoked before that deadline are excluded. The audit projection contains the internal account ID,
+expiry time and reason. Broader role-change and permission-denial auditing remains pending.
+
+### Integrated acceptance (A6)
+
+Use [the V1 test cases](mvp-v1-test-data-and-cases.md) with synthetic accounts and the real frontend,
+HTTPS proxy and Nest API. Record the frontend and backend versions, environment, actual result
+and evidence for each case.
+
+1. Sign in, reload the protected shell and confirm the cookie attributes. Check that a passive
+   reload preserves the deadline and explicit input extends it within the absolute limit.
+2. Leave an unfinished form open in two tabs. Verify expiry clears both tabs without submitting
+   the form, then repeat the tab check with explicit logout and account deactivation.
+3. Check the sixth failed sign-in, repeated attempts during the lock, and successful sign-in after
+   the lock expires. Verify one lock notice as Gerencia and HTTP 403 from the same feed as other roles.
+4. Use two different technicians assigned to the same job and another job outside their scope.
+   Check job scope, [sheet authorship](service-sheets-api-contract.md) and direct
+   [file metadata and content](files-api-contract.md#deletion-retention-and-d6) with both accounts and Gerencia.
+   Repeat after unassignment, and use attachments stored by the deployed configuration.
+
+The HTTP backend suites cover session transitions, role checks and D6 scope. V1 evidence from the
+deployed frontend, HTTPS proxy and storage remains pending. Issue #11 stays open for that acceptance.
+Password recovery is tracked separately in [#22](https://github.com/PDePanchito/proyecto_integrado_backend/issues/22).

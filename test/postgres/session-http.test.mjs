@@ -4,10 +4,13 @@ import { after, before, test } from 'node:test';
 import { hash } from 'argon2';
 import { decodeJwt, SignJWT } from 'jose';
 import { createApp } from '../../dist/app.js';
+import { AuditOutboxService } from '../../dist/audit/audit-outbox.service.js';
 import { Account } from '../../dist/auth/account.entity.js';
 import tokens from '../../dist/auth/session-token.js';
 import { AuthSession } from '../../dist/auth/session.entity.js';
+import { SessionExpiryWorker } from '../../dist/auth/session-expiry.worker.js';
 import { createPostgresDataSource } from '../../dist/database/data-source.js';
+import { DatabaseService } from '../../dist/database/database.service.js';
 
 const password = '  Synthetic technician passphrase  ';
 const username = 'QA.' + randomUUID();
@@ -41,6 +44,7 @@ after(async () => {
   if (!db?.isInitialized) return;
   try {
     if (account) {
+      await db.query("DELETE FROM public.audit_outbox WHERE payload->>'module'='auth' AND payload->>'recordId'=$1", [String(account.id)]);
       await db.query('DELETE FROM public.auth_events WHERE account_id = $1', [account.id]);
       await db.getRepository(AuthSession).delete({ accountId: account.id });
       await db.getRepository(Account).delete(account.id);
@@ -112,9 +116,48 @@ test('sixth attempt locks even with the correct password, one event under concur
   assert.deepEqual((await accounts.findOneByOrFail({ id: account.id })).lockedUntil, until);
   const alerts = await db.query("SELECT id FROM public.auth_events WHERE account_id=$1 AND kind='account_locked'", [account.id]);
   assert.equal(alerts.length, 1);
+  const [queued] = await db.query('SELECT payload FROM public.audit_outbox WHERE event_id=$1', [alerts[0].id]);
+  assert.deepEqual(queued.payload, { eventId: alerts[0].id, occurredAt: queued.payload.occurredAt, module: 'auth',
+    action: 'auth.account_locked', entity: 'account', recordId: account.id, actor: { kind: 'system' },
+    outcome: 'success', details: {} });
   await accounts.update(account.id, { lockedUntil: new Date(Date.now() - 1) });
   assert.equal((await login()).status, 200);
   assert.equal((await accounts.findOneByOrFail({ id: account.id })).failedAttempts, 0);
+});
+
+test('unattended idle and absolute expiry are queued once at the original deadline', async () => {
+  const sessions = db.getRepository(AuthSession);
+  const now = Date.now();
+  const minutes = 60_000;
+  const idleActivity = new Date(now - 45 * minutes);
+  const absoluteStart = new Date(now - 485 * minutes);
+  const revokedActivity = new Date(now - 60 * minutes);
+  const fixtures = [{ startedAt: idleActivity, lastActivityAt: idleActivity },
+    { startedAt: absoluteStart, lastActivityAt: new Date(now - 10 * minutes), revokedAt: new Date(now - minutes) },
+    { startedAt: revokedActivity, lastActivityAt: revokedActivity, revokedAt: new Date(now - 55 * minutes) },
+    { startedAt: new Date(now), lastActivityAt: new Date(now) }];
+  await sessions.insert(fixtures.map(fixture => ({ ...fixture, id: randomUUID(), accountId: account.id, roleAtLogin: 'technician' })));
+  const expected = new Map([
+    [new Date(idleActivity.getTime() + 30 * minutes).toISOString(), 'idle'],
+    [new Date(absoluteStart.getTime() + 480 * minutes).toISOString(), 'absolute'],
+  ]);
+  const worker = app.get(SessionExpiryWorker);
+  const concurrent = new SessionExpiryWorker(app.get(DatabaseService), app.get(AuditOutboxService));
+  await Promise.all([worker.sweep(), concurrent.sweep()]);
+  await worker.sweep();
+  const rows = await db.query(`SELECT payload FROM public.audit_outbox WHERE payload->>'action'='auth.session_expired'
+    AND payload->>'recordId'=$1`, [String(account.id)]);
+  for (const { payload } of rows) {
+    const reason = expected.get(payload.occurredAt);
+    if (!reason) continue;
+    assert.deepEqual(payload.actor, { kind: 'system' });
+    assert.deepEqual(payload.details, { reason });
+    expected.delete(payload.occurredAt);
+  }
+  const fixtureDeadlines = [idleActivity.getTime() + 30 * minutes, absoluteStart.getTime() + 480 * minutes,
+    revokedActivity.getTime() + 30 * minutes, now + 30 * minutes];
+  assert.equal(rows.filter(({ payload }) => fixtureDeadlines.includes(Date.parse(payload.occurredAt))).length, 2);
+  assert.equal(expected.size, 0);
 });
 
 test('independent sessions, passive lookup, role snapshot, explicit activity, replacement and logout', async () => {

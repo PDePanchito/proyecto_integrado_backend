@@ -33,6 +33,8 @@ test('history filters accept only documented, typed query parameters', () => {
     { limit: 20, offset: 0, module: 'costing', entity: 'job', recordId: 5 });
   assert.deepEqual(auditEventsQuery({ actor: 'system', module: 'files', action: 'file.delete', entity: 'file' }),
     { limit: 20, offset: 0, actor: 'system', module: 'files', action: 'file.delete', entity: 'file' });
+  assert.deepEqual(auditEventsQuery({ module: 'auth', action: 'auth.account_locked', entity: 'account', recordId: '7' }),
+    { limit: 20, offset: 0, module: 'auth', action: 'auth.account_locked', entity: 'account', recordId: 7 });
   for (const [query, field, code] of [
     [{ password: 'private' }, 'query', 'UNEXPECTED_PARAMETER'],
     [{ from: '2026-12-01' }, 'query.from', 'INVALID_FORMAT'],
@@ -45,7 +47,7 @@ test('history filters accept only documented, typed query parameters', () => {
     [{ module: 'billing' }, 'query.module', 'INVALID_FORMAT'],
     [{ action: 'movement.delete' }, 'query.action', 'INVALID_FORMAT'],
     [{ action: ['movement.create', 'count.create'] }, 'query.action', 'INVALID_TYPE'],
-    [{ entity: 'account' }, 'query.entity', 'INVALID_FORMAT'],
+    [{ entity: 'session' }, 'query.entity', 'INVALID_FORMAT'],
     [{ recordId: '7' }, 'query.entity', 'REQUIRED'],
     [{ entity: 'movement', recordId: '0' }, 'query.recordId', 'OUT_OF_RANGE'],
     [{ movementType: 'egreso_obra' }, 'query.action', 'REQUIRED'],
@@ -62,7 +64,7 @@ test('history filter values cover exactly the events the audit schema accepts', 
   assert.deepEqual(values('action'), [...auditActions].sort());
   assert.deepEqual(values('module'), [...auditModules].sort());
   assert.deepEqual(values('entity'), [...auditEntities].sort());
-  assert.equal(new Set(auditActions).size, 30);
+  assert.equal(new Set(auditActions).size, auditActions.length);
   for (const action of ['service_sheet.submit', 'service_sheet.approve', 'service_sheet.correct']) {
     assert.equal(auditEventsQuery({ module: 'service_sheets', action, entity: 'service_sheet', actor: 'system' }).action, action);
   }
@@ -72,6 +74,31 @@ test('history filter values cover exactly the events the audit schema accepts', 
   }
   const movement = options.find(option => option.shape.action.value === 'movement.create');
   assert.deepEqual([...movement.shape.details.shape.type.options].sort(), [...auditMovementTypes].sort());
+});
+
+test('access history projects only allowed reasons and account references', async () => {
+  const base = { eventId: randomUUID(), occurredAt: new Date(), module: 'auth', entity: 'account' };
+  const rejected = { ...base, action: 'auth.login_failed', actor: { kind: 'system' },
+    outcome: 'failure', recordId: null, details: { reason: 'invalid_credentials' } };
+  const expired = { ...base, eventId: randomUUID(), action: 'auth.session_expired', actor: { kind: 'system' },
+    outcome: 'success', recordId: 7, details: { reason: 'absolute' } };
+  const denied = { ...base, eventId: randomUUID(), action: 'auth.account_change_denied', actor: { kind: 'user', userId: 7 },
+    outcome: 'failure', recordId: null, details: { operation: 'reactivate', reason: 'FORBIDDEN' } };
+  for (const event of [rejected, expired, denied]) assert.equal(auditEventSchema.safeParse(event).success, true);
+  for (const invalid of [{ ...rejected, details: { ...rejected.details, username: 'sensitive' } },
+    { ...expired, details: { ...expired.details, sessionId: randomUUID() } }, { ...denied, recordId: 99 }]) {
+    assert.equal(auditEventSchema.safeParse(invalid).success, false);
+  }
+  const queries = [];
+  const views = await auditViews({ query: async (sql, params) => {
+    queries.push(params);
+    return [{ id: 7, label: 'Cuenta Demo' }];
+  } }, [rejected, expired, denied]);
+  assert.deepEqual(queries, [[[7]]]);
+  assert.equal(views[0].record, null);
+  assert.deepEqual(views[1].record, { kind: 'account', id: 7, label: 'Cuenta Demo' });
+  assert.equal(views[2].record, null);
+  assert.deepEqual(views[2].details, denied.details);
 });
 
 test('history views name their references and keep private values out', async () => {

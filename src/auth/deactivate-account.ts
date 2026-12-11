@@ -1,4 +1,6 @@
 import { type EntityManager, type FindOptionsWhere, In, IsNull } from 'typeorm';
+import type { AuditOutboxService } from '../audit/audit-outbox.service';
+import { recordAccountChange } from './access-audit';
 import { Account } from './account.entity';
 import type { AccountRole } from './account-role';
 import { activeSession } from './active-session';
@@ -12,7 +14,7 @@ function targetScope(role: AccountRole | undefined, actor: number, target: numbe
   }
 }
 
-export async function deactivateAccount(manager: EntityManager, identity: SessionIdentity, rawId: string) {
+export async function deactivateAccount(manager: EntityManager, outbox: AuditOutboxService, identity: SessionIdentity, rawId: string) {
   // Use the snapshot to narrow candidate rows. Check the live session after acquiring locks.
   const snapshot = await manager.findOne(AuthSession, {
     select: { roleAtLogin: true }, where: { ...identity, revokedAt: IsNull() },
@@ -31,7 +33,7 @@ export async function deactivateAccount(manager: EntityManager, identity: Sessio
   const { user } = await activeSession(manager, identity, actor, false);
   const target = rows.find(row => row.id === targetId);
   async function deny(code: 'FORBIDDEN' | 'NOT_FOUND' | 'LAST_ACTIVE_MANAGER') {
-    await manager.query("INSERT INTO public.account_deactivation_events (actor_id, outcome) VALUES ($1, 'denied')", [user.id]);
+    await recordAccountChange(manager, outbox, 'deactivate', user.id, { reason: code });
     return code;
   }
   if (user.role !== 'management' && user.role !== 'finance') return deny('FORBIDDEN');
@@ -42,9 +44,6 @@ export async function deactivateAccount(manager: EntityManager, identity: Sessio
       if (!survivor) return deny('LAST_ACTIVE_MANAGER');
     }
     await manager.update(Account, target.id, { isActive: false });
-    await manager.query(
-      "INSERT INTO public.account_deactivation_events (actor_id, target_id, outcome) VALUES ($1, $2, 'deactivated')",
-      [user.id, target.id],
-    );
+    await recordAccountChange(manager, outbox, 'deactivate', user.id, { targetId: target.id });
   }
 }
