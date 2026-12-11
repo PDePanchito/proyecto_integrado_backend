@@ -241,6 +241,23 @@ from immutable closure values. Do not recompute cost from stock balances, exclud
 originals, fabricate missing-source zeros or sum all historical sheet versions. D12 introduces
 no global aggregation/report endpoints and grants no extra roles to consumers.
 
+## Integration status and dashboard guidance (D13/D14)
+
+At master `4a65452`, PR #31 provides persisted rates, ledger material costs, per-job
+`GET /api/jobs/:id/costs` and guarded closure/snapshots. Cristopher can consume these now as
+**management only**; no global dashboard aggregation endpoint or extra consumer role exists.
+All four default ports remain `NOT_INTEGRATED`: D6 labor and sheet facts, D8 budget and D10
+collections. Closure cannot succeed with the default D6 ports. This changes only when the
+[D6 adapters](service-sheets-api-contract.md#audit-and-d12-integration) read persisted current
+versions and are registered in production; D8/D10 still need their own integrations.
+
+Show `partial:true`/`amount:null` as incomplete real cost and `knownAmount` as a known subtotal
+(UI: “Costo parcial”), never a complete total. Missing budget/margin/collections display
+“No disponible”, never zero. Preserve all decimal strings; round only for display, using decimal
+arithmetic. Separate current costs, closure snapshots, estimated margin and actual collections.
+Positive **ledger material cost** remains required to close, even for a labor-only service:
+Francisco's interim assumption awaits FYAG confirmation. Sheet declarations do not satisfy it.
+
 ## Other errors and UI mapping
 
 Error envelopes expose stable codes and safe validation `details:[{field,code}]` when applicable;

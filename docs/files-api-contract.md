@@ -97,12 +97,12 @@ type WorkActor = { id: number; role: AccountRole };
 canAccessWork(actor: WorkActor, jobId: number, manager: EntityManager): Promise<boolean>;
 ```
 
-The **current production provider** returns true only for management and an existing job.
-It returns false for technicians and supervisors because assignments do not exist yet.
-Consequently technicians can currently upload/manage unattached files, but cannot upload to,
-link to, list or read a job in production. Tests inject explicit actor/job pairs internally;
-there is no HTTP scope override. D3 must implement assignment/supervision checks using the
-caller's transaction. Excluded roles never reach this port through the file API.
+The **current production provider**, `src/jobs/default-work-access.ts` (D3, PR #35), uses the
+caller's transaction to check an existing job and active account. Management has global job
+scope; technicians/supervisors need a matching current assignment (`unassigned_at IS NULL`).
+Unassignment revokes scope; closure preserves scoped reads. There is no HTTP scope override.
+Excluded roles never reach this port. D6 additionally requires sheet authorship for technician
+access to version-linked files; see the [new D6 contract](service-sheets-api-contract.md).
 
 Job status is checked separately. `finalizada` blocks new associated uploads and new links
 with 409 `JOB_CLOSED`; existing files remain readable with scope. Job closure does not itself
@@ -197,10 +197,12 @@ For D6, `sheet_id` is already a nullable positive database column **without a sh
 requires `job_id`. `immutable_at` requires `sheet_id`, cannot coexist with deletion and cannot
 be cleared or changed after approval. HTTP never sets either field. D6 must add the sheet FK,
 validate that the sheet belongs to the same job, and link/approve within its transaction.
-The approved future helpers `requireUsableFiles(manager, actor, jobId, fileIds)` and
-`markFilesImmutable(manager, fileIds, approvedAt)` are **not implemented or exported in this
-delivery**. D6 must implement author/scope/context/deletion/object checks and transactional
-immutability before using those hooks. B5 creates neither sheets nor a sheet API.
+The future helpers `requireUsableFiles(manager, actor, jobId, fileIds)` and
+`markFilesImmutable(manager, fileIds, approvedAt)` are **not implemented or exported in master**.
+The [D6 contract](service-sheets-api-contract.md#files-atomicity-and-closure-concurrency) defines
+their author/scope/context/deletion/object checks and same-transaction immutability. D6 must
+implement them, make `sheet_id` reference a concrete version and extend direct Files privacy.
+B5 creates neither sheets nor a sheet API.
 
 ## Errors
 
