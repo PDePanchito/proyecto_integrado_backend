@@ -67,7 +67,7 @@ approved sheet version. No applicable rate makes labor unavailable, never zero.
 
 `GET /jobs/:id/costs` accepts no query or body, and returns 200. The example shows a
 delivery of two units followed by a return of one unit, and a current approved 3-hour sheet.
-The IDs, approval instant and rate are fictional. This job has no linked budget or collections:
+The IDs, approval instant and rate are fictional. This job has no linked budget or paid receipts.
 
 ```json
 {
@@ -87,7 +87,7 @@ The IDs, approval instant and rate are fictional. This job has no linked budget 
   "budget":{"status":"unavailable","reason":"NOT_INTEGRATED","amount":null},
   "realCost":{"amount":"139000.00000","partial":false,"knownAmount":"139000.00000"},
   "estimatedMargin":{"status":"unavailable","amount":null},
-  "collected":{"status":"unavailable","reason":"NOT_INTEGRATED","amount":null},
+  "collected":{"status":"available","amount":"0.00"},
   "closure":null
 }
 ```
@@ -98,8 +98,8 @@ is `{sheetKey,versionKey,approvedAt,hours,rateId,hourlyRate,amount}`. Budget is
 An available empty labor list yields `hours:"0.000",amount:"0.00000",contributions:[]`.
 Unavailable labor uses `NOT_INTEGRATED` or `LABOR_RATE_NOT_CONFIGURED`, with null totals/details.
 
-Money is net CLP without VAT/overheads. All monetary arithmetic is PostgreSQL `numeric`;
-responses retain decimal strings, including values exceeding JavaScript's safe integer range.
+Costs and the approved budget use net CLP without VAT or overheads. All monetary arithmetic uses
+PostgreSQL `numeric`, and responses retain decimal strings beyond JavaScript's safe integer range.
 Rates, budget and collected have two decimal places; quantities/hours have three; products,
 material/labor/real costs and margin have five. UI formatting can explicitly round for display,
 without changing API data. Materials for the V1 OBR-001 fixture equal `"117500.00000"`.
@@ -114,7 +114,8 @@ from its delivery price. Negative material costs remain negative.
 `realCost.amount = materials.amount + labor.amount` only when labor is available. Otherwise
 `amount:null`, `partial:true`, and `knownAmount` contains only known costs. Estimated margin is
 approved budget minus complete real cost. It stays unavailable if either is missing.
-Collected is independent: it is neither the budget nor margin nor a closure prerequisite.
+`collected` shows actual gross CLP received in the demo. It contributes only to the live collections
+total, independent of the estimated margin, closure prerequisites and historical closure snapshot.
 GET uses one `REPEATABLE READ` transaction/manager for all reads and ports, without writing facts.
 
 ## Closing a job
@@ -222,17 +223,16 @@ Symbol tokens: `APPROVED_LABOR_PORT`, `SHEET_CLOSURE_FACTS_PORT`, `APPROVED_BUDG
 that exact caller transaction/manager for all database reads.
 
 All ports return a strict discriminated source: `{status:"available",data:T}` or
-`{status:"unavailable",reason:"NOT_INTEGRATED"}`. D6 and D8 read with the supplied manager.
-D8 returns unavailable until a version is linked, and D10 returns unavailable through its
-default provider. No sheets yields available empty labor and zero counts. Malformed or
-contradictory data fails internally.
+`{status:"unavailable",reason:"NOT_INTEGRATED"}`. The integrated D6, D8 and D10 providers read with
+the supplied manager. D8 returns unavailable until a version is linked. No sheets yields available
+empty labor and zero counts. Malformed or contradictory data fails internally.
 
 | Owner/port | Method and data | Required semantics |
 | --- | --- | --- |
 | D6 `ApprovedLaborPort` | `currentApproved`: `[{sheetKey,versionKey,approvedAt,hours}]` | One CURRENT approved version per logical sheet, unique `sheetKey`, opaque stable keys (1–128 characters), ISO approval timestamp, nonnegative decimal string hours (max 15 integer/3 fractional digits). A pending/observed correction excludes its predecessor; never return simply the last approved version. D6 guarantees job ownership and retention of referenced versions. |
 | D6 `SheetClosureFactsPort` | `facts`: `{approvedSignedCount,pendingCount,observedCount}` | Nonnegative integer counts of CURRENT versions; an approved signed count must reflect a valid signature. Use the same current-version rules as labor. |
 | D8 `ApprovedBudgetPort` | `total`: `{budgetKey,versionKey,amount}` | The explicitly linked approved version. Stable opaque keys and a nonnegative decimal string for the net subtotal after discount and before VAT (max 16 integer digits and two decimal places). |
-| D10 `CollectedAmountPort` | `total`: `{amount}` | Independently collected amount for the job, nonnegative decimal string (max 16 integer/2 fractional digits). |
+| D10 `CollectedAmountPort` | `total`: `{amount}` | Exact sum of committed customer payments on receivables linked to the requested job. Returns a nonnegative CLP decimal string with up to 26 integer digits and two fractional digits, or `"0.00"` when there are no qualifying payments. |
 
 D6 locks `jobs` before creating/correcting/approving sheets, rejects `finalizada`, and preserves
 approved version identity, hours and approval time. Labor valuation uses immutable nonretroactive
@@ -243,6 +243,13 @@ are decimal IDs as strings. Signed facts require the current version's active au
 same-job signature frozen at `approvedAt`; current drafts count as pending and observed is zero.
 CostingModule's Symbol providers register these defaults without importing ServiceSheetsModule;
 `register(...)`/`createApp(...)` can still override each port independently in tests.
+
+The D10 adapter includes payments on open and finalized jobs. Open balances, client-only payments
+and supplier payments are outside the aggregate. For example, a CLP `"100000.00"` linked document
+with one `"30000.00"` payment contributes `"30000.00"`. The demo uses the gross amount paid, pending
+commercial review of VAT treatment. D8 still uses the linked quote's net subtotal for the estimated
+margin. Management's D12 response includes only the collections aggregate. Finance keeps access to
+receivable documents and payment history through D10.
 
 D13 dashboards and D14 reports should consume this contract or `JobCostsService` through their
 authorized server flow. Preserve decimal strings, distinguish incomplete real costs from known
@@ -262,8 +269,8 @@ correction contributes 1 → 0 → 1 rows, never both versions. Approval alone n
 Real cost is complete when labor is available, including a real zero for no approved sheets;
 closure still requires all conditions above. The [D8 adapter](job-budgets-api-contract.md#audit-and-the-d12-adapter)
 uses the formally linked approved quote. Jobs without a link retain `NOT_INTEGRATED` for
-budget and have no estimated margin. D10 collections remain unavailable through the default
-provider. Frontend and D13/D14 dashboard and report acceptance remain separate work.
+budget and have no estimated margin. The integrated D10 provider supplies the gross demo aggregate.
+Frontend and D13/D14 dashboard and report acceptance remain separate work.
 
 Show `partial:true`/`amount:null` as incomplete real cost and `knownAmount` as a known subtotal
 (UI: “Costo parcial”), never a complete total. Missing budget/margin/collections display

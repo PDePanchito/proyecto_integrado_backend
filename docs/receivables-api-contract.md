@@ -1,7 +1,7 @@
 # Customer receivables (MVP-D10)
 
-Integration contract for review with [frontend #25](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/25).
-This document fixes the proposed wire format for the demo. It does not indicate API availability.
+Integration contract for [frontend #25](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/25).
+Check the deployed revision before connecting the forms.
 The [shared proposal](collections-and-payables-api-proposal.md) tracks D11, evidence attachments,
 payment reversals and any future link to a quote. Those operations are outside this contract.
 
@@ -121,5 +121,15 @@ Recheck after a reload with the API running. The in-memory component example res
 For [D12](job-costing-api-contract.md), only committed customer payments linked to the requested
 job contribute to collections. Exclude open balances, client-only receipts and supplier payments.
 Use the caller's EntityManager for the aggregate. Collections remain independent of estimated
-margin and the historical closure snapshot. Keep the unavailable source until the adapter and
-the treatment of VAT in the collected amount have been validated. See [the closure regression](https://github.com/PDePanchito/proyecto_integrado_backend/pull/65).
+margin and the historical closure snapshot.
+
+For this demo, the proposed collections figure is the exact CLP amount received. D10 has no
+tax breakdown. It neither adds VAT to a payment nor estimates its pre-tax value. The aggregate
+allows 26 integer digits and two decimals. The per-payment limit remains 16 integer digits
+and two decimals. This convention requires review before integration and does not establish
+a commercial VAT policy.
+
+The [integrated closure case](../test/postgres/sheet-costing-http.test.mjs) uses a linked
+net quote of 75,600.03 and a document for 89,964.04. The first payment contributes 30,000.01.
+After closure, the remaining 59,964.03 brings collections to 89,964.04. Replaying either
+receipt must leave exactly two payments, the original quote, margin and closure unchanged.
