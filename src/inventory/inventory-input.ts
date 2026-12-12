@@ -57,6 +57,7 @@ export const movementInput = (value: unknown) => parse(movement, value);
 export const reversalInput = (value: unknown) => parse(z.strictObject({ reason: text(1000) }), value);
 export const decisionInput = (value: unknown) => parse(z.strictObject({ action: z.enum(['authorize', 'reject']), reason: text(1000) }), value);
 export const countInput = (value: unknown) => parse(z.strictObject({ warehouseId: id, itemId: id, countedQuantity: decimal(3, true), expectedVersion: version }), value);
+export const warehouseInput = (value: unknown) => parse(z.strictObject({ name: text(200) }), value);
 export const keyInput = (value: unknown) => parse(z.uuid({ error: 'INVALID_FORMAT' }), value, 'Idempotency-Key').toLowerCase();
 export const emptyQuery = (value: unknown) => parse(z.strictObject({}), value, 'query');
 const queryInt = (min: number, max = 2147483647) => z.string().regex(/^\d+$/, 'INVALID_FORMAT')

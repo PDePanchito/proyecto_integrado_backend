@@ -76,6 +76,33 @@ export class InventoryService {
     throw new InventoryError('MOVEMENT_IMMUTABLE');
   }
 
+  async createFirstWarehouse(identity: SessionIdentity | null, key: unknown, body: unknown, query: unknown) {
+    if (!identity) throw new AuthError('SESSION_REQUIRED');
+    const db = await this.database.get();
+    return db.transaction('READ COMMITTED', async manager => {
+      const user = await this.revalidate(manager, identity, 'management');
+      input.emptyQuery(query);
+      input.keyInput(key);
+      const { name } = input.warehouseInput(body);
+
+      // Every first-warehouse request contends on this lock, regardless of actor or key.
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext('inventory.first_warehouse')::bigint)");
+      await this.revalidate(manager, identity, 'management');
+      const existing = await manager.find(Warehouse, { take: 2 });
+      if (existing.length > 0) {
+        const [warehouse] = existing;
+        if (existing.length === 1 && warehouse.name === name) return { status: 200, body: warehouse };
+        throw new InventoryError('WAREHOUSE_ALREADY_INITIALIZED');
+      }
+
+      const [warehouse] = await manager.query<Warehouse[]>('INSERT INTO public.warehouses (name) VALUES ($1) RETURNING id, name', [name]);
+      await this.outbox.insert(manager, { ...this.auditEvent(user.id), action: 'warehouse.create', entity: 'warehouse',
+        recordId: warehouse.id, details: {} });
+      await this.revalidate(manager, identity, 'management');
+      return { status: 201, body: warehouse };
+    });
+  }
+
   async read(identity: SessionIdentity | null, kind: Read, query: unknown, rawId?: string) {
     const { user } = await this.authorize(identity, 'read');
     const costs = user.role === 'management';
