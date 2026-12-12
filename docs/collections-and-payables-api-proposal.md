@@ -1,6 +1,8 @@
 # Receivables (D10) and payables (D11) API proposal
 
-**Status** · Draft for Kesia Riquelme, Moisés Castillo and Francisco. Review the proposed rules and
+**Status** · The [D10 integration contract](receivables-api-contract.md) specifies the customer
+document, payment and history flow for review. The supplier workflow and backlog extensions below
+remain proposals for Kesia Riquelme, Moisés Castillo and Francisco. Review the proposed rules and
 endpoint shapes before implementation. D10 delivers the first document, payment, balance and history
 flow. D11 reuses that flow with supplier-specific references. The examples use fictional MVP data.
 [D10 issue](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/25) · [D11 issue](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26)
