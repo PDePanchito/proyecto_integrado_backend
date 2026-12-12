@@ -19,6 +19,10 @@ later consultation with its author and creation time. Creating an order never ch
 balances or catalog prices: goods enter only through the D4 purchase receipt (`ingreso_compra`),
 which already carries `purchaseOrderReference`. Orders cannot be edited or deleted in the MVP.
 
+This proposal uses manual order numbers and the existing D4 text reference. The October HU-21
+backlog items for a system-generated sequential order number, partial receipts against an order
+and outstanding quantities per line remain pending.
+
 ## Transport and session
 
 Identical to suppliers: same-origin `/api` proxy, the `__Host-omega_session` cookie, the
@@ -32,7 +36,7 @@ Only list routes accept query parameters; GET requests have no body.
 
 | Request | Input | Success |
 | --- | --- | --- |
-| `GET /api/purchase-orders` | Optional `q`, `supplierId`, `limit`, `offset`; no body | 200 list envelope |
+| `GET /api/purchase-orders` | Optional `q`, `supplierId`, `limit`, `offset`; or exact `orderNumber` with optional `limit` and `offset=0`; no body | 200 list envelope |
 | `GET /api/purchase-orders/:id` | No query or body | 200 PurchaseOrder |
 | `POST /api/purchase-orders` | CreatePurchaseOrder JSON | 201 PurchaseOrder; `Location: /api/purchase-orders/:id` |
 | `GET /api/purchase-orders/item-options` | Optional `q`, `limit`, `offset`; no body | 200 list envelope of item options |
@@ -115,6 +119,11 @@ A summary is the PurchaseOrder without `lines`. The order is `order_date DESC, i
 Optional `supplierId` (positive integer) filters by supplier; an unknown supplier gives an empty
 page.
 
+`GET /api/purchase-orders?orderNumber=OC-DEMO-0001` matches the entire normalized order number by
+equality and returns the same envelope with zero or one item. Normalization is identical to create.
+This lookup excludes `q` and `supplierId` and accepts only the first page. The recovery client sends
+only `orderNumber`, using the default `limit=20` and `offset=0`.
+
 `GET /api/purchase-orders/item-options` uses the same envelope and paging, orders by
 `item_code ASC, id ASC`, and matches `q` against `itemCode` and `name`.
 
@@ -135,11 +144,13 @@ line amounts or totals; those keys fail as `UNEXPECTED_PARAMETER`.
 | `lines.N.quantity` | Same rule as the D4 `quantity`: decimal string > 0 accepted by numeric(18,3), no exponent, comma or whitespace; it is validated against the unit captured under lock for that line (see Persistence), and when that unit is `UN` the quantity must be integral. |
 | `lines.N.unitPrice` | Decimal string ≥ 0 accepted by numeric(18,2) (at most 16 integer and 2 fractional digits), no exponent, comma or whitespace. Zero is allowed; negative gives `OUT_OF_RANGE`. |
 | `q`, `supplierId`, `limit`, `offset` (query) | As in the suppliers list. |
+| `query.orderNumber` | Optional single string on the purchase-order list. Use the create field's trim, uppercase, format and control-character checks. Blank or malformed values give `INVALID_FORMAT`; repeated or nested values give `INVALID_TYPE`. |
+| Exact lookup combinations | With `orderNumber`, `query.q` and `query.supplierId` give `UNEXPECTED_PARAMETER`, and a positive `query.offset` gives `OUT_OF_RANGE`. `limit` retains the normal range. |
 
 Structural validation runs before any reference or uniqueness check, and every independently
 detectable field error is returned together in `details`. Reference checks (supplier and items) run
 next, then the `orderNumber` uniqueness check. Any failure saves nothing: there are no partial
-orders.
+orders. Invalid list queries return 400 `VALIDATION_FAILED` with safe `query.*` details.
 
 ## Persistence and calculation
 
@@ -168,8 +179,39 @@ the line still reports `unit: "M"` and `quantity: "2.500"`, never the new catalo
 `POST /api/purchase-orders` has no `Idempotency-Key` and no replay, as for suppliers. The unique
 `orderNumber` protects against a repeated confirm: resending the same order returns 400
 `VALIDATION_FAILED` with `orderNumber` / `DUPLICATE` and saves nothing. Two concurrent creates with
-the same number produce one order. The screen disables the confirm button while the request is
-pending; after an uncertain response it searches the list with `q=<orderNumber>` before retrying.
+the same normalized number produce one order and one duplicate failure. The screen disables the
+confirm button while the request is pending and retains the submitted payload for recovery.
+
+After an uncertain response, recover through the exact `orderNumber` lookup and load any matching
+order's detail by ID. The exact match identifies the candidate to compare against the submitted
+payload. Compare the normalized `orderNumber`, `supplier.id` against `supplierId`, `orderDate`,
+trimmed `notes` (omitted notes are null), and each line's `itemId`, `quantity` and `unitPrice` in
+`lineNumber` order. Compare decimal quantities and prices at their stored scales (three and two
+decimal places) using exact arithmetic. Catalog display fields and server-generated fields are
+outside the comparison.
+
+- An exact detail match confirms an order with the submitted contents.
+- Any difference is a recovery conflict. Keep the original input and show the existing order for
+  review without confirming the submission or creating another order.
+- An empty result leaves the submission unconfirmed and can precede the first transaction's commit.
+  A user-initiated retry uses the same normalized order number and original payload. If it receives
+  `DUPLICATE`, repeat the exact lookup and detail comparison. If either read fails, retry that read
+  before deciding whether to submit again.
+
+### Recovery acceptance checks
+
+- Store only `OC-DEMO-00010` and verify `q=OC-DEMO-0001` can match it while `orderNumber=OC-DEMO-0001`
+  returns `{items:[],total:0,limit:20,offset:0}`. Add `OC-DEMO-0001` and verify the exact lookup of
+  its padded lowercase form returns that order alone, including where a supplier name contains
+  the same text. Verify blank, malformed, repeated and nested order numbers return 400, as does
+  combining `orderNumber` with `q`, `supplierId` or nonzero `offset`.
+- Lose the 201 response and recover an order whose supplier, date, notes and ordered lines match
+  the original submission. Equivalent decimal strings such as `24` and `24.000` match. A different
+  note, line value or line order produces a conflict.
+- Create concurrently from two finance sessions using spellings that normalize to the same number
+  and different payloads. Verify one 201 and one 400 `orderNumber` / `DUPLICATE`, with one stored
+  order. Recovery confirms only the payload that matches the saved detail. The other submission
+  stays unconfirmed and produces no further create.
 
 ## Receipt link with D4
 
