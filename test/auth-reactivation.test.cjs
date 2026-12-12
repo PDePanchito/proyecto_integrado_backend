@@ -37,6 +37,7 @@ test('reactivation validates IDs after the session and role, and locks accounts 
     for (const rawId of ['0', '-1', '01', '1.0', '1e0', '2147483648', 'bad']) {
       let locked = false;
       const session = { roleAtLogin: role, startedAt: new Date(), lastActivityAt: new Date() };
+      const denied = role === 'management' ? 'NOT_FOUND' : 'FORBIDDEN';
       const manager = {
         async findOne(_entity, options) { if (options.lock) assert.ok(locked); return session; },
         async find(_entity, options) {
@@ -45,10 +46,18 @@ test('reactivation validates IDs after the session and role, and locks accounts 
         },
         async query(sql, args) {
           if (sql.startsWith('SELECT')) return [{ now: new Date() }];
-          assert.match(sql, /\(actor_id, outcome\).*'denied'/); assert.deepEqual(args, [1]);
+          assert.match(sql, /INSERT INTO public\.account_deactivation_events/);
+          assert.deepEqual(args, [1, null, 'denied']);
+          return [{ id: 'audit-event', occurred_at: session.startedAt }];
         },
       };
-      assert.equal(await reactivateAccount(manager, { accountId: 1, id: 'synthetic' }, rawId), role === 'management' ? 'NOT_FOUND' : 'FORBIDDEN');
+      const outbox = { insert: async (transaction, event) => {
+        assert.equal(transaction, manager);
+        assert.deepEqual(event, { eventId: 'audit-event', occurredAt: session.startedAt, module: 'auth', entity: 'account',
+          actor: { kind: 'user', userId: 1 }, action: 'auth.account_change_denied', recordId: null, outcome: 'failure',
+          details: { operation: 'reactivate', reason: denied } });
+      } };
+      assert.equal(await reactivateAccount(manager, outbox, { accountId: 1, id: 'synthetic' }, rawId), denied);
     }
   }
 });

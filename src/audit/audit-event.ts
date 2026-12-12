@@ -110,7 +110,28 @@ const jobEvent = z.strictObject({
 });
 const jobIds = z.array(recordId).max(100).refine(ids => ids.every((id, i) => i === 0 || id > ids[i - 1]));
 
+const authUser = z.strictObject({ kind: z.literal('user'), userId: recordId });
+const authSystem = z.strictObject({ kind: z.literal('system') });
+const authEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(), module: z.literal('auth'), entity: z.literal('account'),
+});
+const authSuccess = authEvent.extend({
+  actor: authUser, recordId, outcome: z.literal('success'), details: z.strictObject({}),
+});
+
 export const auditEventSchema = z.discriminatedUnion('action', [
+  authSuccess.extend({ action: z.literal('auth.login_succeeded') }),
+  authSuccess.extend({ action: z.literal('auth.logout') }),
+  authSuccess.extend({ action: z.literal('auth.account_deactivate') }),
+  authSuccess.extend({ action: z.literal('auth.account_reactivate') }),
+  authSuccess.extend({ action: z.literal('auth.account_locked'), actor: authSystem }),
+  authSuccess.extend({ action: z.literal('auth.session_expired'), actor: authSystem,
+    details: z.strictObject({ reason: z.enum(['idle', 'absolute']) }) }),
+  authEvent.extend({ action: z.literal('auth.login_failed'), actor: authSystem, recordId: recordId.nullable(),
+    outcome: z.literal('failure'), details: z.strictObject({ reason: z.literal('invalid_credentials') }) }),
+  authEvent.extend({ action: z.literal('auth.account_change_denied'), actor: authUser, recordId: z.null(),
+    outcome: z.literal('failure'), details: z.strictObject({ operation: z.enum(['deactivate', 'reactivate']),
+      reason: z.enum(['FORBIDDEN', 'NOT_FOUND', 'LAST_ACTIVE_MANAGER']) }) }),
   z.strictObject({ eventId: auditEventId, occurredAt: z.date(),
     actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
     module: z.literal('service_sheets'), action: z.literal('service_sheet.correct'), entity: z.literal('service_sheet'),

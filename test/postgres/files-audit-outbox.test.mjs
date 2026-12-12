@@ -106,6 +106,9 @@ before(async () => {
   outsider = await db.getRepository(Account).save({ username: randomUUID(), displayName: 'Other Demo', passwordHash, role: 'technician' });
   cookie = '__Host-omega_session=' + (await app.get(AuthService).login(account.username, password, null)).token;
   otherCookie = '__Host-omega_session=' + (await app.get(AuthService).login(outsider.username, password, null)).token;
+  // The delivery tests below count calls for file events. Keep the fixture logins out of that queue.
+  await db.query(`DELETE FROM public.audit_outbox WHERE payload->>'action'='auth.login_succeeded'
+    AND payload->>'recordId'=ANY($1::text[])`, [[String(account.id), String(outsider.id)]]);
   job = await completeJob(db.manager, { jobCode: randomUUID().toUpperCase(), name: 'Obra Demo', status: 'en_proceso' });
   jpeg = await image();
 });

@@ -28,6 +28,15 @@ function unhandled(event: never): never {
 
 function targets(event: AuditEvent): { record: Target | null; related: Target[] } {
   switch (event.action) {
+    case 'auth.login_succeeded':
+    case 'auth.login_failed':
+    case 'auth.account_locked':
+    case 'auth.logout':
+    case 'auth.session_expired':
+    case 'auth.account_deactivate':
+    case 'auth.account_reactivate':
+    case 'auth.account_change_denied':
+      return { record: target('account', event.recordId)[0] ?? null, related: [] };
     case 'service_sheet.create':
     case 'service_sheet.correct':
     case 'service_sheet.update':
@@ -123,6 +132,14 @@ function details(event: AuditEvent) {
     case 'file.upload':
     case 'file.attach':
     case 'file.delete':
+    case 'auth.login_succeeded':
+    case 'auth.login_failed':
+    case 'auth.account_locked':
+    case 'auth.logout':
+    case 'auth.session_expired':
+    case 'auth.account_deactivate':
+    case 'auth.account_reactivate':
+    case 'auth.account_change_denied':
       return event.details;
     default:
       return unhandled(event);
