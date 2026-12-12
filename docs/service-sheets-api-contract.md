@@ -85,8 +85,6 @@ D2 implements draft creation and scoped list/detail/history reads, with actor/ke
 for correction's 201 body and version Location.
 The placeholder remains disabled for API writes in every environment;
 minimal drafts can be captured without a service/checklist pair until the real catalog is approved.
-Approval integration tests replace the exported catalog only inside their test process;
-there is no environment flag or production override enabling the placeholder.
 Material/photo arrays in returned versions are ordered by item/file ID ascending.
 
 ## Fixed versioned catalog and material selector
@@ -98,6 +96,16 @@ Each service type identifies its checklist version; persist the pair and answers
 Retain old definitions for historical rendering and saved drafts; never reinterpret old answers
 against a new checklist. Changing type/version in a draft requires an explicit pair and a new
 answer set. Corrections initially retain their predecessor's catalog pair.
+
+For an isolated demonstration, set `SERVICE_SHEET_DEMO_CATALOG=true` before `yarn start`
+from the built checkout. The catalog loads at process startup and uses the exact types,
+labels, checklist versions and required answers in the [trial fixture](../test/fixtures/service-sheet-trial-catalog.json).
+These two `(prueba)` types appear in options and are accepted by the existing draft and
+submission validators. Standard assignment, evidence and applicable labor-rate rules still
+apply. Unset the variable and restart to restore the default disabled placeholder.
+Turning it off preserves stored IDs, answers and approved history. A correction still copies
+the prior pair into its new draft. Keep the demo catalog enabled in the demo instance while
+editing or submitting drafts that use these types.
 
 No explicit service-type catalog was found in the reviewed repo, FE #21 or prototype.
 Prototype job names (e.g. “Mantención cámara de frío”) are job examples, not an approved type enum.
