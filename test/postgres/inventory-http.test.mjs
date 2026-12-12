@@ -786,7 +786,7 @@ test('failure after balance and price writes rolls back the complete mutation an
   assert.equal((await balance(entry)).quantity, '2.000');
 });
 
-test('V1 M01–M15 / CP-22–32: official fictitious articles, documents, balances and OBR-001 cost', async () => {
+test('V1 M01–M15 and D5 corrections: official fictitious inventory, balances and OBR-001 cost', async () => {
   const gas = await item('UN', { itemCode: 'ART-001', name: 'Gas refrigerante R-410A, cilindro 11,3 kg',
     currentListPrice: '85000.00', minimumStock: '10', criticalStock: '5' });
   const filter = await item('UN', { itemCode: 'ART-002', name: 'Filtro secador 3/8 pulgada',
@@ -859,7 +859,7 @@ test('V1 M01–M15 / CP-22–32: official fictitious articles, documents, balanc
   await refused(ordinary('merma', [{ itemId: copper.id, quantity: '1' }]),
     400, 'VALIDATION_FAILED', 'reason', 'REQUIRED'); // M13 / CP-31
   assert.equal((await balance(copper)).quantity, '48.000');
-  await create(outgoing(filter, '2')); // M14 / CP-32 checks balances only; alert UI belongs to D7.
+  const m14 = await create(outgoing(filter, '2')); // M14 / CP-32 checks balances only; alert UI belongs to D7.
   assert.equal((await balance(filter)).quantity, '4.000');
   await create(outgoing(filter, '3')); // M15
   assert.equal((await balance(filter)).quantity, '1.000');
@@ -882,6 +882,70 @@ test('V1 M01–M15 / CP-22–32: official fictitious articles, documents, balanc
     noCosts(found);
   }
   assert.deepEqual(await snapshot(), beforeLookup);
+
+  // CP-36: a reversal request and a denied warehouse decision leave the ledger and balances unchanged.
+  const beforeLossReview = await snapshot();
+  const lossRequests = `/movements/${loss.id}/reversal-requests`;
+  await error(await request('POST', lossRequests, {}), 400, 'VALIDATION_FAILED', 'reason', 'REQUIRED');
+  const lossRequest = await success(await request('POST', lossRequests, { reason: 'Merma registrada por error (demo).' }));
+  assert.equal(lossRequest.status, 'pending');
+  await error(await decision('reversal-requests', lossRequest.id, 'authorize', { role: 'warehouse' }), 403, 'FORBIDDEN');
+  assert.deepEqual(await snapshot(), beforeLossReview);
+
+  // CP-37: approval restores the two metres. Replay returns the first receipt.
+  const reversalKey = randomUUID();
+  const authorizeLoss = () => decision('reversal-requests', lossRequest.id, 'authorize', { key: reversalKey });
+  const authorized = await success(await authorizeLoss(), 200);
+  assert.equal(authorized.status, 'authorized');
+  const restoredCopper = await balance(copper);
+  assert.equal(restoredCopper.quantity, '50.000');
+  assert.deepEqual(await success(await authorizeLoss(), 200), authorized);
+  assert.deepEqual(await balance(copper), restoredCopper);
+  const lossHistory = await success(await request('GET', `/movements?itemId=${copper.id}&type=reversa`), 200);
+  assert.equal(lossHistory.total, 1);
+  const [lossReversal] = lossHistory.items;
+  assert.deepEqual([lossReversal.id, lossReversal.reversesId, lossReversal.reason, lossReversal.author.id],
+    [authorized.reversalMovementId, loss.id, authorized.decisionReason, accounts.management.id]);
+  assert.ok(Number.isFinite(Date.parse(lossReversal.occurredAt)));
+  assert.deepEqual([lossReversal.lines[0].reversesLineId, lossReversal.lines[0].stockDelta], [loss.lines[0].id, '2.000']);
+  assert.deepEqual(await detail(loss.id), loss);
+
+  // CP-38: rejection retains the original delivery and its audit fields.
+  const beforeReject = await snapshot();
+  const outputRequest = await reversal(m14.id);
+  const rejectionReason = 'La salida fue correcta (demo).';
+  const rejected = await success(await request('POST', `/reversal-requests/${outputRequest.id}/decision`,
+    { action: 'reject', reason: rejectionReason }, { role: 'management' }), 200);
+  assert.deepEqual([rejected.status, rejected.decisionReason, rejected.decidedBy, rejected.reversalMovementId],
+    ['rejected', rejectionReason, accounts.management.id, null]);
+  assert.ok(Number.isFinite(Date.parse(rejected.decidedAt)));
+  const rejectedHistory = await success(await request('GET', `/reversal-requests?movementId=${m14.id}&status=rejected`), 200);
+  assert.deepEqual(rejectedHistory.items, [rejected]);
+  assert.deepEqual(await snapshot(), beforeReject);
+
+  // CP-39: count approval creates exactly one adjustment, outside the job ledger.
+  const physicalCount = await count(filter, '0.000');
+  assert.deepEqual([physicalCount.status, physicalCount.expectedQuantity, physicalCount.countedQuantity,
+    physicalCount.difference, physicalCount.expectedVersion], ['pending', '1.000', '0.000', '-1.000', '3']);
+  assert.equal((await balance(filter)).quantity, '1.000');
+  const countKey = randomUUID();
+  const authorizeCount = () => decision('counts', physicalCount.id, 'authorize', { key: countKey });
+  const counted = await success(await authorizeCount(), 200);
+  assert.equal(counted.status, 'authorized');
+  assert.deepEqual(await success(await authorizeCount(), 200), counted);
+  assert.deepEqual(await success(await request('GET', `/counts/${physicalCount.id}`), 200), counted);
+  const countHistory = await success(await request('GET', `/movements?itemId=${filter.id}&type=ajuste_conteo`), 200);
+  assert.equal(countHistory.total, 1);
+  const [adjustment] = countHistory.items;
+  assert.deepEqual([adjustment.id, adjustment.countId, adjustment.jobId, adjustment.lines[0].stockDelta,
+    adjustment.lines[0].deliveredDelta], [counted.adjustmentMovementId, physicalCount.id, null, '-1.000', '0.000']);
+  const finalFilter = await balance(filter, work);
+  assert.deepEqual([finalFilter.quantity, finalFilter.version, finalFilter.netDelivered], ['0.000', '4', '5.000']);
+
+  const costs = await success(await fetch(`${await app.getUrl()}/api/jobs/${work.id}/costs`, {
+    headers: { cookie: cookies.management },
+  }), 200);
+  assert.equal(costs.materials.amount, cost.amount, 'CP-40: D5 actions preserve the CLP 117.500 job material cost');
 });
 
 async function waitForBlocked(pid, minimum = 1) {
