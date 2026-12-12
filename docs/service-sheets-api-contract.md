@@ -147,12 +147,25 @@ returns their existing 403 (`src/items/items.service.ts`). Do not broaden those 
 | `POST /service-sheets/:id/submit` | Exactly `{expectedVersion}`; idempotency key | 200 approved Sheet |
 | `POST /service-sheets/:id/corrections` | Exactly `{expectedVersion}`; idempotency key | 201 Sheet; `Location: /api/service-sheets/:id/versions/:versionId` |
 | `GET /service-sheets/:id/versions/:versionId` | No query/body | 200 Version (including preserved predecessors) |
+| `GET /service-sheets/:id/versions/:versionId/evidence` | No query/body | 200 saved evidence metadata |
 
 List uses the pagination defaults/ranges above, `createdAt DESC,id DESC` for logical sheets,
 one repeatable-read snapshot, and summaries with exactly
 `{id,jobId,author,version,currentVersionId,status,createdAt,updatedAt}`; status derives from current.
 Empty/beyond-end pages return `items:[]` and the full scoped total, never historical versions.
 `author` is `{id,displayName}` from the account, without username or credentials.
+
+The evidence route returns `{sheetId,versionId,revision,photos,signature}` for current and historical
+versions. `revision` is the logical sheet version in the same snapshot as the evidence. A client
+editing a current draft can compare it with the parent sheet before using the selection. `photos`
+contains the saved, available photos ordered by ID. `signature` contains the saved, available file
+or `null`. Each object uses the existing [Files metadata view](files-api-contract.md).
+
+The existing D6 session, job assignment and ownership checks authorize this read. Files must match
+the version, job and sheet author. Deleted files and files left bound after deselection are omitted.
+The client can compare the saved IDs on the Version with the returned metadata to identify deleted
+evidence and let the technician update the selection. File content still uses the authenticated
+`GET /api/files/:id/content` route.
 
 Create a minimal draft with `POST /api/jobs/31/service-sheets`, the transport headers above and
 `Idempotency-Key: 84e4fa68-8067-435d-8a3e-a29056100ec7`, body `{}`. Example 201 Sheet:
