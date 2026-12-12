@@ -19,7 +19,7 @@ import { InventoryReversalRequest } from './inventory-reversal-request.entity';
 import { InventoryBalance } from './inventory-balance.entity';
 import { InventoryError } from './inventory.error';
 import * as input from './inventory-input';
-import { movementView, reversalView, countView } from './inventory-view';
+import { countView, countViews, movementView, movementViews, reversalRecordView, reversalView, withMovementAuthor } from './inventory-view';
 import { lockIdempotency, storeIdempotency, type MutationResult } from './inventory-idempotency';
 
 type Operation = 'read' | 'warehouse' | 'management';
@@ -123,8 +123,11 @@ export class InventoryService {
         if (q.jobId) builder.andWhere('m.job_id=:jobId', q);
         if (q.type) builder.andWhere('m.type=:type', q);
         if (q.itemId) builder.andWhere(`EXISTS (SELECT 1 FROM public.inventory_movement_lines l WHERE l.movement_id=m.id AND l.item_id=:itemId)`, q);
-        const [rows, total] = await builder.orderBy('m.created_at', 'DESC').addOrderBy('m.id', 'DESC').take(q.limit).skip(q.offset).getManyAndCount();
-        const items = await Promise.all(rows.map(row => movementView(manager, row.id, costs)));
+        const total = await builder.getCount();
+        // The author join is to-one, so SQL can paginate without multiplying movement headers.
+        const rows = await withMovementAuthor(builder).orderBy('m.created_at', 'DESC').addOrderBy('m.id', 'DESC')
+          .limit(q.limit).offset(q.offset).getMany();
+        const items = await movementViews(manager, rows, costs);
         return { items, total, limit: q.limit, offset: q.offset };
       }
       if (kind === 'reversals') {
@@ -133,7 +136,7 @@ export class InventoryService {
         if (q.movementId) builder.andWhere('r.movement_id=:movementId', q);
         if (q.status) builder.andWhere('r.status=:status', q);
         const [rows, total] = await builder.orderBy('r.requested_at', 'DESC').addOrderBy('r.id', 'DESC').take(q.limit).skip(q.offset).getManyAndCount();
-        return { items: await Promise.all(rows.map(row => reversalView(manager, row.id))), total, limit: q.limit, offset: q.offset };
+        return { items: rows.map(reversalRecordView), total, limit: q.limit, offset: q.offset };
       }
       const q = input.countsQuery(query);
       const builder = manager.createQueryBuilder(InventoryCount, 'c');
@@ -141,7 +144,7 @@ export class InventoryService {
       if (q.itemId) builder.andWhere('c.item_id=:itemId', q);
       if (q.status) builder.andWhere('c.status=:status', q);
       const [rows, total] = await builder.orderBy('c.recorded_at', 'DESC').addOrderBy('c.id', 'DESC').take(q.limit).skip(q.offset).getManyAndCount();
-      return { items: await Promise.all(rows.map(row => countView(manager, row.id))), total, limit: q.limit, offset: q.offset };
+      return { items: await countViews(manager, rows), total, limit: q.limit, offset: q.offset };
     });
   }
 

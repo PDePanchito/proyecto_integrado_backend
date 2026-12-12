@@ -13,6 +13,7 @@ import { Account } from '../../dist/auth/account.entity.js';
 import { AuthService } from '../../dist/auth/auth.service.js';
 import { AuthSession } from '../../dist/auth/session.entity.js';
 import { createPostgresDataSource } from '../../dist/database/data-source.js';
+import { DatabaseService } from '../../dist/database/database.service.js';
 import { Item } from '../../dist/items/item.entity.js';
 import { Job } from '../../dist/jobs/job.entity.js';
 import { Party } from '../../dist/parties/party.entity.js';
@@ -227,6 +228,88 @@ test('first warehouse registration is management-only, serializes competing requ
     actor: { kind: 'user', userId: contenders[winner].id }, module: 'inventory', action: 'warehouse.create',
     entity: 'warehouse', recordId: created.id, outcome: 'success', details: {},
   });
+});
+
+test('inventory pages use constant SELECT budgets and match detail or receipt projections', async t => {
+  const entry = await item(), sibling = await item('M');
+  const first = await create(purchase([
+    { itemId: entry.id, quantity: '10', unitCost: '12.50' },
+    { itemId: sibling.id, quantity: '4.125', unitCost: '3.30' },
+  ]));
+  const second = await seed(entry, '2', '15.75');
+  const firstRequest = await reversal(first.id);
+  const rejected = await success(await decision('reversal-requests', firstRequest.id, 'reject'), 200);
+  const secondRequest = await reversal(first.id);
+  const pending = await count(entry, '14');
+  const adjusted = await success(await decision('counts', pending.id), 200);
+  const closed = await count(entry, '14');
+  assert.ok(adjusted.adjustmentMovementId);
+  assert.equal(closed.adjustmentMovementId, null);
+
+  // Observe the Nest-owned connection, after setup, and only SELECTs inside the page transaction.
+  const logger = (await app.get(DatabaseService).get()).logger;
+  const logQuery = logger.logQuery;
+  const pageRunners = new Set();
+  let reads;
+  const mock = t.mock.method(logger, 'logQuery', function (sql, params, runner) {
+    if (reads && sql === 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ') pageRunners.add(runner);
+    else if (pageRunners.has(runner) && /^\s*SELECT\b/i.test(sql)) reads.push(sql);
+    else if (sql === 'COMMIT' || sql === 'ROLLBACK') pageRunners.delete(runner);
+    return logQuery.call(this, sql, params, runner);
+  });
+
+  async function measured(path, limit, role, budget) {
+    reads = [];
+    try {
+      const page = await success(await request('GET', `${path}&limit=${limit}`, undefined, { role }), 200);
+      assert.equal(reads.length, budget, reads.join('\n'));
+      assert.deepEqual([page.total, page.limit, page.offset, page.items.length], [2, limit, 0, limit]);
+      return { page, statements: reads };
+    } finally {
+      reads = undefined;
+      pageRunners.clear();
+    }
+  }
+
+  try {
+    const movements = `/movements?warehouseId=${warehouse.id}&itemId=${entry.id}&type=ingreso_compra`;
+    for (const role of ['warehouse', 'management']) {
+      const single = await measured(movements, 1, role, 3);
+      const { page, statements } = await measured(movements, 2, role, 3);
+      assert.deepEqual(single.page.items, page.items.slice(0, 1));
+      assert.deepEqual(page.items, [await detail(second.id, role), await detail(first.id, role)]);
+      assert.deepEqual(page.items[1].lines.map(line => line.itemId), [entry.id, sibling.id]);
+      assert.deepEqual(page.items.map(row => Object.keys(row.author).sort()), [['displayName', 'id'], ['displayName', 'id']]);
+      const header = statements.find(sql => sql.includes('JOIN "public"."accounts" "author"'));
+      assert.ok(header, statements.join('\n'));
+      assert.deepEqual(header.split(' FROM ')[0].match(/"author"\."[^"]+"/g), ['"author"."id"', '"author"."display_name"']);
+      if (role === 'warehouse') {
+        noCosts(page);
+        assert.ok(statements.every(sql => !/unit_cost|unitCost|lineAmount/.test(sql)));
+      } else {
+        assert.equal(page.items[1].lines[0].unitCost, '12.50');
+        assert.equal(page.items[1].lines[1].lineAmount, '13.61250');
+      }
+    }
+
+    const counts = `/counts?warehouseId=${warehouse.id}&itemId=${entry.id}`;
+    const singleCount = await measured(counts, 1, 'warehouse', 3);
+    const fullCounts = await measured(counts, 2, 'warehouse', 3);
+    assert.deepEqual(singleCount.page.items, [closed]);
+    assert.deepEqual(fullCounts.page.items, [closed, adjusted]);
+    for (const entry of fullCounts.page.items) {
+      assert.deepEqual(entry, await success(await request('GET', `/counts/${entry.id}`), 200));
+    }
+    noCosts(fullCounts.page);
+
+    // Reversal requests have collection reads only. Compare with the current POST receipts.
+    const reversals = `/reversal-requests?movementId=${first.id}`;
+    const singleReversal = await measured(reversals, 1, 'management', 2);
+    const fullReversals = await measured(reversals, 2, 'management', 2);
+    assert.deepEqual(singleReversal.page.items, [secondRequest]);
+    assert.deepEqual(fullReversals.page.items, [secondRequest, rejected]);
+    noCosts(fullReversals.page);
+  } finally { mock.mock.restore(); }
 });
 
 test('six roles authorize every inventory route before looking up malformed or missing ids', async () => {
