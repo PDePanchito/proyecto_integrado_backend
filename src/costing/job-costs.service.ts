@@ -40,7 +40,7 @@ export class JobCostsService {
     const [totals] = await manager.query<{
       known: string; real: string | null; budget: string | null; collected: string | null; margin: string | null;
     }[]>(`WITH totals AS (SELECT $1::numeric + COALESCE($2::numeric, 0) AS known,
-        $1::numeric + $2::numeric AS real, $3::numeric(18,2) AS budget, $4::numeric(18,2) AS collected)
+        $1::numeric + $2::numeric AS real, $3::numeric(18,2) AS budget, $4::numeric(28,2) AS collected)
       SELECT known::text, real::text, budget::text, collected::text, (budget - real)::text AS margin FROM totals`,
     [materials.amount, labor.amount, budgetSource.status === 'available' ? budgetSource.data.amount : null,
       collectedSource.status === 'available' ? collectedSource.data.amount : null]);

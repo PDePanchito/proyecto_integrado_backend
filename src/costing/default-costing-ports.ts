@@ -24,5 +24,9 @@ export const defaultApprovedBudget: ApprovedBudgetPort = {
   },
 };
 export const defaultCollectedAmount: CollectedAmountPort = {
-  async total() { return { status: 'unavailable', reason: 'NOT_INTEGRATED' }; },
+  async total(jobId, manager) {
+    const [data] = await manager.query<{ amount: string }[]>(`SELECT COALESCE(SUM(p.amount),0.00)::text AS amount
+      FROM public.receivable_documents d JOIN public.receivable_payments p ON p.document_id=d.id WHERE d.job_id=$1`, [jobId]);
+    return { status: 'available', data };
+  },
 };

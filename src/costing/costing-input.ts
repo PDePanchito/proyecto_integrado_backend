@@ -4,9 +4,9 @@ import { RequestValidationError, type ValidationDetail } from '../http/request-v
 import { withoutControls } from '../parties/rut-input';
 
 // Validate textual decimals without passing money through floating point.
-export const costingDecimal = (scale: number, zero = false) => z.string().regex(/^\d+(\.\d+)?$/, 'INVALID_FORMAT')
+export const costingDecimal = (scale: number, zero = false, maxWholeDigits = 18 - scale) => z.string().regex(/^\d+(\.\d+)?$/, 'INVALID_FORMAT')
   .refine(value => (value.split('.')[1]?.length ?? 0) <= scale
-    && value.split('.')[0].replace(/^0+/, '').length <= 18 - scale, 'OUT_OF_RANGE')
+    && value.split('.')[0].replace(/^0+/, '').length <= maxWholeDigits, 'OUT_OF_RANGE')
   .refine(value => zero || /[1-9]/.test(value), 'OUT_OF_RANGE');
 export const costingDate = z.iso.datetime({ offset: true, error: 'INVALID_FORMAT' });
 const createRate = z.strictObject({
@@ -40,7 +40,8 @@ const laborSource = source(z.array(z.strictObject({
   sheetKey: key, versionKey: key, approvedAt: costingDate, hours: costingDecimal(3, true),
 })).refine(rows => new Set(rows.map(row => row.sheetKey)).size === rows.length));
 const budgetSource = source(z.strictObject({ budgetKey: key, versionKey: key, amount: costingDecimal(2, true) }));
-const collectedSource = source(z.strictObject({ amount: costingDecimal(2, true) }));
+// Collections sum multiple numeric(18,2) payments with integer IDs.
+const collectedSource = source(z.strictObject({ amount: costingDecimal(2, true, 26) }));
 
 // Contradictory provider data is an internal integration error, never silently deduplicated.
 export const approvedLaborSourceInput = (value: unknown) => laborSource.parse(value);

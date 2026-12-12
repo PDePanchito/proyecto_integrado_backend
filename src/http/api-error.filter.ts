@@ -1,5 +1,6 @@
 import { ItemsError } from '../items/items.error';
 import { ServiceSheetsError } from '../service-sheets/service-sheets.error';
+import { ReceivablesError } from '../receivables/receivables.error';
 import { BudgetsError } from '../budgets/budgets.error';
 import { JobsError } from '../jobs/jobs.error';
 import {
@@ -44,7 +45,7 @@ export class ApiErrorFilter implements ExceptionFilter {
         conditions: jobCloseConditions.filter(condition => error.conditions?.includes(condition)) });
       return;
     }
-    if (error instanceof ServiceSheetsError || error instanceof JobsError || error instanceof BudgetsError
+    if (error instanceof ServiceSheetsError || error instanceof JobsError || error instanceof BudgetsError || error instanceof ReceivablesError
       || error instanceof CostingError || error instanceof AuthError || error instanceof ClientsError
       || error instanceof ItemsError || error instanceof SuppliersError || error instanceof InventoryError || error instanceof FilesError || error instanceof AuditHistoryError) {
       response.status(error.getStatus()).json(auth ? error.getResponse() : { code: error.code });

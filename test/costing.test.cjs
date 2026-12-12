@@ -107,7 +107,7 @@ test('default sheet ports use the supplied manager and propagate failures', asyn
 });
 
 test('D12 default budget port queries its caller transaction and only accepts the explicitly linked approved net', async () => {
-  const { defaultApprovedBudget, defaultCollectedAmount } = defaults;
+  const { defaultApprovedBudget } = defaults;
   const data = { budgetKey: '1', versionKey: '2', amount: '900.00' };
   const manager = (rows) => ({ async query(sql, params) {
     assert.deepEqual(params, [17]);
@@ -117,7 +117,6 @@ test('D12 default budget port queries its caller transaction and only accepts th
   } });
   assert.deepEqual(await defaultApprovedBudget.total(17, manager([data])), { status: 'available', data });
   assert.deepEqual(await defaultApprovedBudget.total(17, manager([])), { status: 'unavailable', reason: 'NOT_INTEGRATED' });
-  assert.deepEqual(await defaultCollectedAmount.total(17, {}), { status: 'unavailable', reason: 'NOT_INTEGRATED' });
 });
 
 test('labor rate audit schema only accepts safe user success metadata', () => {
@@ -155,11 +154,13 @@ test('D6 contract accepts current versions once and rejects duplicate sheets, in
 });
 
 test('financial ports distinguish a real zero from missing integration and preserve decimal strings', () => {
-  for (const [parse, data] of [[approvedBudgetSourceInput, { budgetKey: 'B1', versionKey: 'v1', amount: '9999999999999999.99' }],
-    [collectedAmountSourceInput, { amount: '0' }]]) {
+  for (const [parse, data, overflow] of [
+    [approvedBudgetSourceInput, { budgetKey: 'B1', versionKey: 'v1', amount: '9999999999999999.99' }, '10000000000000000'],
+    [collectedAmountSourceInput, { amount: '0' }, '1' + '0'.repeat(26)],
+  ]) {
     assert.deepEqual(parse({ status: 'available', data }), { status: 'available', data });
     assert.deepEqual(parse({ status: 'unavailable', reason: 'NOT_INTEGRATED' }), { status: 'unavailable', reason: 'NOT_INTEGRATED' });
-    for (const amount of [0, null, 'NaN', '-1', '1.001', '10000000000000000']) {
+    for (const amount of [0, null, 'NaN', '-1', '1.001', overflow]) {
       assert.throws(() => parse({ status: 'available', data: { ...data, amount } }));
     }
     assert.throws(() => parse({ status: 'unavailable', reason: 'NOT_INTEGRATED', data }));

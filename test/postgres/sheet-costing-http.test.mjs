@@ -116,7 +116,8 @@ test('real sheets expose available zero sources; no rate prevents approval and c
   const current = await costs(job);
   assert.deepEqual(current.labor, { status: 'available', hours: '0.000', amount: '0.00000', contributions: [] });
   assert.deepEqual(current.realCost, { amount: '0.00000', knownAmount: '0.00000', partial: false });
-  assert.deepEqual(current.budget, unavailable); assert.deepEqual(current.collected, unavailable);
+  assert.deepEqual(current.budget, unavailable);
+  assert.deepEqual(current.collected, { status: 'available', amount: '0.00' });
   await h.error(await submit(sheet), 409, 'LABOR_RATE_NOT_CONFIGURED');
   await conditions(await close(job), ['NO_APPROVED_SIGNED_SHEET', 'PENDING_SHEETS', 'NON_POSITIVE_LABOR_COST', 'NON_POSITIVE_MATERIAL_COST']);
   assert.deepEqual(await h.db.query('SELECT job_id FROM public.job_closures WHERE job_id=$1', [job.id]), []);

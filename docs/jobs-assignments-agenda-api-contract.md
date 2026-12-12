@@ -38,7 +38,7 @@ the mistaken job remains `en_proceso`.
 
 Follow-up after this D3 implementation is merged, outside this ticket: a management-only annulment,
 allowed only when the job has no operational references (inventory movements including reversed history,
-files, and later D6 sheets, D8 budget and D10 receivables). It would introduce a new status `anulada`
+files, D6 sheets, D8 budgets and D10 receivables). It would introduce a new status `anulada`
 and must not reuse `finalizada` or a D12 costing snapshot.
 
 ## Transport and session
@@ -101,7 +101,7 @@ A role forbidden from the operation receives 403 regardless of ID validity or ex
 | `reader` | Global, basic detail | 403 | 403 | 403 | 403 | 403 |
 
 Missing, invalid, expired or deactivated sessions receive 401 for all protected operations.
-Finance needs job/client identification for future collections; reader gets a general job register.
+Finance uses job and client IDs to select a job for D10 receivables. The reader gets a general job register.
 The reader's register is an intended read-only navigation entry: list and basic detail, without agenda,
 create or edit. Neither finance nor reader receives assignment identities, assignment filters or agenda access.
 Warehouse continues using the minimal inventory lookup; D3 grants no additional warehouse permissions.
@@ -307,10 +307,10 @@ Validate the resulting date interval after merging.
 
 A different `clientId` is allowed only before operational references exist.
 Any inventory movement referencing the job, including reversed history, or any associated file blocks it.
-D6 must add every persisted sheet, including drafts, deleted records and historical versions, to this check.
-D8 adds a budget reference from quote creation, including before a formal link. D10 must
-register receivable references when integrated. Return 409 `JOB_CLIENT_LOCKED`.
-This preserves the customer identity of operational evidence; returning all materials does not unlock it.
+The same check includes all persisted D6 service sheets, D8 quotes from creation and D10
+receivable documents linked to the job. A linked receivable keeps the current client locked
+after full payment. An otherwise editable job returns 409 `JOB_CLIENT_LOCKED` for reassignment.
+Holding the job lock through the check and write preserves the customer identity of the linked records.
 An unchanged `clientId` is not a reassignment and does not trigger that restriction.
 
 Call `requireActiveClient(manager, clientId)` in the same transaction whenever creating or changing the FK.
@@ -660,7 +660,7 @@ D12 retains its separate `module:"costing"` / `job.close` event and immutable sn
 | Files B5 | Replace the default management-only `WorkAccessPort` provider with D3 scope using the caller's transaction. Preserve Files' own roles, author ownership, immutability and status checks. |
 | D6 | Add `canRegisterService`; use the job lock for registration/correction/approval and register sheet references that prevent changing client. |
 | D8 | Validate the job and client on quote creation, protect the client from reassignment, and expose `budgetId` after Finance links an approved version. See the [D8 API contract](job-budgets-api-contract.md). |
-| D10 | Associate receivables with `jobId`/`clientId` when applicable, validate consistency and block later client reassignment. No assignment or costing access follows from that association. |
+| D10 | Finance finds a client's jobs with `GET /api/jobs?clientId=N` and can link a receivable to an open or finalized job. For a linked document, D10 locks the job before the client and checks their relationship in the write transaction. |
 | D12 | Preserve management-only costs/close, closure conditions, lock order and status transition ownership. D3 never calls a direct status update as a shortcut. |
 
 Keep the existing port signature and token from `src/jobs/work-access.port.ts`:
@@ -690,7 +690,11 @@ The [D8 integration](job-budgets-api-contract.md) retains `budget:null` and adds
 from creation, while `budgetId` identifies the budget only after Finance links an approved
 version. D8 handles link writes and supplies D12's `ApprovedBudgetPort`. Quote amounts
 are available through the authorized D8 and D12 contracts.
-D10 independently supplies `CollectedAmountPort`. All downstream ports use the caller's transaction.
+Client-only D10 documents leave `jobId` null and retain their client reference. A receivable
+document blocks [client deletion](clients-api-contract.md) with 409 `CLIENT_IN_USE`.
+The D3 register keeps its existing response and role scope. Finance reads receivable details through
+`/api/receivables`. Management reads the per-job collections total through [D12](job-costing-api-contract.md).
+All downstream ports use the caller's transaction.
 
 ## V1 data loading and compatibility
 
