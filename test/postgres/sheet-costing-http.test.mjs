@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { before, after, test } from 'node:test';
 import { harness } from '../helpers/jobs-http.mjs';
@@ -8,6 +8,8 @@ import { EntityManager } from 'typeorm';
 import { Job } from '../../dist/jobs/job.entity.js';
 import { AuditOutboxService } from '../../dist/audit/audit-outbox.service.js';
 import { Item } from '../../dist/items/item.entity.js';
+import { Party } from '../../dist/parties/party.entity.js';
+import { Supplier } from '../../dist/suppliers/supplier.entity.js';
 import { Warehouse } from '../../dist/warehouses/warehouse.entity.js';
 import { InventoryMovement } from '../../dist/inventory/inventory-movement.entity.js';
 import { InventoryMovementLine } from '../../dist/inventory/inventory-movement-line.entity.js';
@@ -17,11 +19,13 @@ const catalogModule = createRequire(import.meta.url)('../../dist/service-sheets/
 const catalog = catalogModule.serviceSheetCatalog;
 const unavailable = { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null };
 const goodFacts = { approvedSignedCount: 1, pendingCount: 0, observedCount: 0 };
-let h, item, warehouse;
+const itemIds = [];
+let h, item, warehouse, acceptanceParty, acceptanceSupplier;
 before(async () => {
   h = await harness(); // Production costing registration, without any port overrides.
   catalogModule.serviceSheetCatalog = { ...catalog, serviceTypes: catalog.serviceTypes.map(t => ({ ...t, enabledInProduction: true })) };
   item = await h.db.manager.save(Item, { itemCode: randomUUID().toUpperCase(), name: 'C1 ficticio', unit: 'UN', currentListPrice: '2.50' });
+  itemIds.push(item.id);
   warehouse = await h.db.manager.save(Warehouse, { name: 'C1 ' + randomUUID() });
 });
 after(async () => {
@@ -40,10 +44,11 @@ after(async () => {
       AND payload #>> '{details,jobId}' IN (SELECT job_id::text FROM public.service_sheets WHERE author_id=ANY($1::int[]))`, [ids]);
     await m.query('DELETE FROM public.job_closures WHERE closed_by=ANY($1::int[])', [ids]);
     await m.query('DELETE FROM public.labor_rates WHERE created_by=ANY($1::int[])', [ids]);
+    await m.query('DELETE FROM public.inventory_idempotency WHERE actor_id=ANY($1::int[])', [ids]);
     await m.query('DELETE FROM public.inventory_movement_lines WHERE movement_id IN (SELECT id FROM public.inventory_movements WHERE author_id=ANY($1::int[]))', [ids]);
     await m.query('DELETE FROM public.inventory_movements WHERE author_id=ANY($1::int[])', [ids]);
-    await m.query('DELETE FROM public.inventory_job_balances WHERE item_id=$1', [item.id]);
-    await m.query('DELETE FROM public.inventory_balances WHERE item_id=$1', [item.id]);
+    await m.query('DELETE FROM public.inventory_job_balances WHERE item_id=ANY($1::int[])', [itemIds]);
+    await m.query('DELETE FROM public.inventory_balances WHERE item_id=ANY($1::int[])', [itemIds]);
     await m.query('DELETE FROM public.service_sheet_photos WHERE version_id IN (SELECT id FROM public.service_sheet_versions WHERE job_id IN (SELECT job_id FROM public.service_sheets WHERE author_id=ANY($1::int[])))', [ids]);
     await m.query('DELETE FROM public.service_sheet_materials WHERE version_id IN (SELECT id FROM public.service_sheet_versions WHERE sheet_id IN (SELECT id FROM public.service_sheets WHERE author_id=ANY($1::int[])))', [ids]);
     await m.query('UPDATE public.service_sheet_versions SET signature_file_id=NULL WHERE sheet_id IN (SELECT id FROM public.service_sheets WHERE author_id=ANY($1::int[]))', [ids]);
@@ -54,7 +59,10 @@ after(async () => {
     await m.query('ALTER TABLE public.service_sheet_versions ENABLE TRIGGER service_sheet_versions_history');
     await m.query('ALTER TABLE public.service_sheet_photos ENABLE TRIGGER service_sheet_photos_history');
     await m.query('ALTER TABLE public.service_sheet_materials ENABLE TRIGGER service_sheet_materials_history');
-    await m.delete(Item, item.id); await m.delete(Warehouse, warehouse.id);
+    if (itemIds.length) await m.delete(Item, itemIds);
+    if (warehouse) await m.delete(Warehouse, warehouse.id);
+    if (acceptanceSupplier) await m.delete(Supplier, acceptanceSupplier.id);
+    if (acceptanceParty) await m.delete(Party, acceptanceParty.id);
   });
   await h.cleanup();
 });
@@ -77,14 +85,14 @@ async function upload(jobId, slot) {
   return h.success(await fetch(await h.app.getUrl() + '/api/files', { method: 'POST', headers: {
     cookie: h.cookies.technician, origin: process.env.FRONTEND_ORIGIN, 'x-omega-request': '1' }, body: form }), 201);
 }
-async function ready(sheet) {
+async function ready(sheet, fields = {}) {
   sheet ??= await draft(await h.create());
   const photos = [];
   for (const slot of ['before', 'during', 'after']) photos.push((await upload(sheet.jobId, slot)).id);
   const signature = await upload(sheet.jobId, 'signature');
   return h.success(await patch(sheet, { serviceTypeId: catalog.serviceTypes[0].id, checklistVersion: 1,
     answers: catalog.serviceTypes[0].checklist.map(i => ({ itemId: i.id, checked: true })),
-    description: 'Servicio ficticio', hours: '3.125', photoFileIds: photos, signatureFileId: signature.id }));
+    description: 'Servicio ficticio', hours: '3.125', photoFileIds: photos, signatureFileId: signature.id, ...fields }));
 }
 async function approved() { return h.success(await submit(await ready())); }
 // Real D4 ledger fixture with deferred integrity checks; no costing/material port fake.
@@ -348,4 +356,106 @@ for (const first of ['submit', 'DELETE']) test(`D7 ${first} vs evidence mutation
     assert.equal(afterFirst.outbox.length, before.outbox.length + 1);
   }
   assert.deepEqual(await state(sheet), afterFirst);
+});
+
+test('CP-43 and CP-46: declared materials never move stock through approval, correction and closure', async () => {
+  const job = await h.create();
+  const filter = await h.db.manager.save(Item, { itemCode: randomUUID().toUpperCase(), name: 'Filtro ficticio CP-43',
+    unit: 'UN', currentListPrice: '2.50' });
+  itemIds.push(filter.id);
+  acceptanceParty = await h.db.manager.save(Party, { rut: `${randomInt(10000000, 100000000)}-K`,
+    legalName: 'Proveedor ficticio CP-43', businessLine: 'Materiales demo' });
+  acceptanceSupplier = await h.db.manager.save(Supplier, { supplierCode: randomUUID().toUpperCase(),
+    partyId: acceptanceParty.id, contactName: 'Contacto Demo', contactPhone: '+56900000001', paymentDays: 30 });
+
+  const movement = value => h.request('POST', '/inventory/movements', {
+    warehouseId: warehouse.id, occurredAt: '2026-01-01T12:00:00Z', ...value,
+  }, { role: 'warehouse' }).then(r => h.success(r, 201));
+  const received = await movement({ type: 'ingreso_compra', supplierId: acceptanceSupplier.id, documentNumber: 'FAC-CP-43',
+    lines: [{ itemId: filter.id, quantity: '6', unitCost: '6500.00' }] });
+  const delivered = await movement({ type: 'egreso_obra', jobId: job.id, lines: [{ itemId: filter.id, quantity: '2' }] });
+  const balancePath = `/inventory/balances?warehouseId=${warehouse.id}&itemId=${filter.id}&jobId=${job.id}`;
+  async function inventoryState() {
+    const balance = await h.success(await h.request('GET', balancePath, undefined, { role: 'warehouse' }));
+    const ledger = await h.db.query(`SELECT to_jsonb(m) AS movement, to_jsonb(l) AS line
+      FROM public.inventory_movements m JOIN public.inventory_movement_lines l ON l.movement_id=m.id
+      WHERE l.item_id=$1 ORDER BY m.id, l.line_number`, [filter.id]);
+    return { balance, ledger };
+  }
+  const inventoryBefore = await inventoryState();
+  assert.equal(inventoryBefore.balance.total, 1);
+  const { quantity, netDelivered, version } = inventoryBefore.balance.items[0];
+  assert.deepEqual({ quantity, netDelivered, version }, { quantity: '4.000', netDelivered: '2.000', version: '2' });
+  assert.deepEqual(inventoryBefore.ledger.map(({ movement }) => [movement.id, movement.type]),
+    [[received.id, 'ingreso_compra'], [delivered.id, 'egreso_obra']]);
+
+  const applied = await rate('18000.00'), declared = [{ itemId: filter.id, unit: 'UN', quantity: '2.000' }];
+  const initialDraft = await ready(await draft(job), { hours: '3', materials: declared });
+  const sheet = await h.success(await submit(initialDraft));
+  const managementView = await h.success(await h.request('GET', `/service-sheets/${sheet.id}`));
+  assert.deepEqual(managementView, sheet);
+  assert.equal(managementView.author.id, h.accounts.technician.id);
+  const original = managementView.currentVersion;
+  assert.equal(original.status, 'approved');
+  assert.equal(original.approvalOrigin, 'automatic');
+  assert.equal(original.submittedAt, original.approvedAt);
+  assert.equal(original.hours, '3.000');
+  assert.deepEqual(original.materials, declared);
+  const { photos, signature } = await h.success(await h.request('GET', `/service-sheets/${sheet.id}/versions/${original.id}/evidence`));
+  assert.deepEqual(photos.map(photo => photo.slot), ['before', 'during', 'after']);
+  assert.deepEqual(photos.map(photo => photo.id), original.photoFileIds);
+  assert.equal(signature.id, original.signatureFileId);
+  assert.deepEqual(await inventoryState(), inventoryBefore);
+
+  const first = await costs(job);
+  assert.equal(first.status, 'en_proceso');
+  assert.equal(first.materials.amount, '13000.00000');
+  assert.equal(first.materials.movementCount, 1);
+  assert.deepEqual(first.labor, { status: 'available', hours: '3.000', amount: '54000.00000',
+    contributions: [contribution(sheet, applied, '3.000', '54000.00000')] });
+  assert.equal(first.realCost.amount, '67000.00000');
+
+  const correction = await h.success(await correct(sheet), 201);
+  assert.deepEqual(correction.currentVersion.materials, declared);
+  assert.deepEqual(correction.currentVersion.photoFileIds, []);
+  assert.equal(correction.currentVersion.signatureFileId, null);
+  const pending = await costs(job);
+  assert.deepEqual(pending.labor, { status: 'available', hours: '0.000', amount: '0.00000', contributions: [] });
+  assert.deepEqual(pending.materials, first.materials);
+  const photoFileIds = [];
+  for (const slot of ['before', 'during', 'after']) photoFileIds.push((await upload(job.id, slot)).id);
+  const unsigned = await h.success(await patch(correction, { hours: '4', photoFileIds }));
+  await h.error(await submit(unsigned), 400, 'VALIDATION_FAILED', 'signatureFileId', 'REQUIRED');
+  assert.deepEqual(await inventoryState(), inventoryBefore);
+
+  const signatureFileId = (await upload(job.id, 'signature')).id;
+  const signed = await h.success(await patch(unsigned, { signatureFileId }));
+  const next = await h.success(await submit(signed));
+  assert.deepEqual(next.versionIds, [original.id, next.currentVersionId]);
+  assert.notEqual(next.currentVersionId, original.id);
+  assert.equal(next.currentVersion.replacesVersionId, original.id);
+  assert.equal(next.currentVersion.approvalOrigin, 'automatic');
+  assert.deepEqual(next.currentVersion.materials, declared);
+  assert.deepEqual(next.currentVersion.photoFileIds, photoFileIds);
+  assert.equal(next.currentVersion.signatureFileId, signatureFileId);
+  assert.notEqual(signatureFileId, original.signatureFileId);
+  assert.ok(photoFileIds.every(id => !original.photoFileIds.includes(id)));
+  assert.deepEqual(await h.success(await h.request('GET', `/service-sheets/${sheet.id}/versions/${original.id}`)), original);
+  assert.deepEqual(await inventoryState(), inventoryBefore);
+
+  const final = await costs(job);
+  assert.deepEqual(final.materials, first.materials);
+  assert.deepEqual(final.labor, { status: 'available', hours: '4.000', amount: '72000.00000',
+    contributions: [contribution(next, applied, '4.000', '72000.00000')] });
+  assert.deepEqual(final.realCost, { amount: '85000.00000', knownAmount: '85000.00000', partial: false });
+  const closed = await h.success(await close(job));
+  const { amount, movementCount, items } = final.materials;
+  const { hours, amount: laborAmount, contributions } = final.labor;
+  assert.deepEqual(closed.snapshot, { schemaVersion: 1, materials: { amount, movementCount, items },
+    labor: { hours, amount: laborAmount, contributions },
+    budget: unavailable, realCost: '85000.00000', sheetFacts: goodFacts });
+  const afterClose = await costs(job);
+  assert.equal(afterClose.status, 'finalizada');
+  assert.deepEqual(afterClose.closure.snapshot, closed.snapshot);
+  assert.deepEqual(await inventoryState(), inventoryBefore);
 });
