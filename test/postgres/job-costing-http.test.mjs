@@ -525,6 +525,41 @@ test('success persists snapshot/status/outbox atomically without budget or colle
   assert.deepEqual(current.closure, closure);
 });
 
+test('closure captures the approved budget while later collections stay live and separate from margin', async () => {
+  const { work } = await closeable();
+  const approved = { budgetKey: 'B1', versionKey: 'v2', amount: '10.25' };
+  budgets.set(work.id, available(approved));
+  collections.set(work.id, available({ amount: '2.50' }));
+
+  const budget = { status: 'available', ...approved };
+  const realCost = { amount: '3.00000', partial: false, knownAmount: '3.00000' };
+  const margin = { status: 'available', amount: '7.25000' };
+  const before = await costs(work);
+  assert.deepEqual(before.budget, budget);
+  assert.deepEqual(before.realCost, realCost);
+  assert.deepEqual(before.estimatedMargin, margin);
+  assert.deepEqual(before.collected, { status: 'available', amount: '2.50' });
+
+  const { jobId, status, ...closure } = await success(await close(work));
+  assert.equal(jobId, work.id);
+  assert.equal(status, 'finalizada');
+  assert.deepEqual(closure.snapshot.budget, budget);
+  assert.equal(closure.snapshot.realCost, realCost.amount);
+  assert.deepEqual(Object.keys(closure.snapshot).sort(), ['budget', 'labor', 'materials', 'realCost', 'schemaVersion', 'sheetFacts']);
+
+  // Simulate the D10 aggregate at closure, after an additional payment, and after a partial reversal.
+  for (const amount of ['2.50', '6.50', '4.50']) {
+    collections.set(work.id, available({ amount }));
+    const current = await costs(work);
+    assert.equal(current.status, 'finalizada');
+    assert.deepEqual(current.collected, { status: 'available', amount });
+    assert.deepEqual(current.estimatedMargin, margin);
+    assert.deepEqual(current.budget, budget);
+    assert.deepEqual(current.realCost, realCost);
+    assert.deepEqual(current.closure, closure);
+  }
+});
+
 test('budget/collected zero never block closure, and concurrent double close commits once', async () => {
   const { work } = await closeable();
   budgets.set(work.id, available({ budgetKey: 'B1', versionKey: 'v1', amount: '0' }));
