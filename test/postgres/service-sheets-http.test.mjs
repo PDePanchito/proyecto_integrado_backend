@@ -893,6 +893,33 @@ describe('D5 submit / D6 corrections', () => {
       [h.accounts.management.id, sheet.jobId, h.accounts.technician.id]);
     await h.error(await submit(sheet, { key }), 404, 'NOT_FOUND');
   });
+  test('trial service types publish distinct checklists and approve only with their own required answers', async () => {
+    const trialCatalog = createRequire(import.meta.url)('../fixtures/service-sheet-trial-catalog.json');
+    const enabled = catalogModule.serviceSheetCatalog;
+    catalogModule.serviceSheetCatalog = trialCatalog;
+    try {
+      const options = await h.success(await h.request('GET', '/service-sheet-options', undefined, { role: 'technician' }));
+      assert.deepEqual(options.serviceTypes, trialCatalog.serviceTypes);
+      await h.success(await h.request('POST', '/costing/labor-rates', { hourlyRate: '1.00', reason: 'Catálogo ficticio' }), 201);
+      for (const [index, type] of trialCatalog.serviceTypes.entries()) {
+        const required = type.checklist.filter(item => item.required).map(item => ({ itemId: item.id, checked: true }));
+        const foreignItem = trialCatalog.serviceTypes[1 - index].checklist.find(item => !type.checklist.some(own => own.id === item.id));
+        assert.ok(foreignItem, 'Each trial type has a checklist item exclusive to it.');
+        const sheet = await ready({ serviceTypeId: type.id, checklistVersion: type.checklistVersion, answers: required.slice(0, 1) });
+        await h.error(await patch(sheet, { expectedVersion: sheet.version, answers: [{ itemId: foreignItem.id, checked: true }] }),
+          400, 'VALIDATION_FAILED', 'answers.0.itemId', 'OUT_OF_RANGE');
+        const key = randomUUID();
+        await h.error(await submit(sheet, { key }), 400, 'VALIDATION_FAILED', 'answers', 'REQUIRED');
+        const saved = await h.success(await patch(sheet, { expectedVersion: sheet.version, answers: required }));
+        const approved = await h.success(await submit(saved, { key }));
+        assert.equal(approved.currentVersion.serviceTypeId, type.id);
+        assert.equal(approved.currentVersion.checklistVersion, type.checklistVersion);
+        assert.equal(approved.currentVersion.approvalOrigin, 'automatic');
+      }
+    } finally {
+      catalogModule.serviceSheetCatalog = enabled;
+    }
+  });
   for (const [name, extra, field, detail] of [
     ['two photos', { photoFileIds: [] }, 'photoFileIds', 'OUT_OF_RANGE'],
     ['signature', { signatureFileId: null }, 'signatureFileId', 'REQUIRED'],

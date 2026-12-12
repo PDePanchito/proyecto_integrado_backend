@@ -1,0 +1,25 @@
+{
+  "catalogVersion": 1,
+  "serviceTypes": [
+    {
+      "id": "trial-preventive",
+      "label": "Mantención preventiva (prueba)",
+      "checklistVersion": 1,
+      "enabledInProduction": true,
+      "checklist": [
+        { "id": "safety", "label": "Revisé las condiciones de seguridad", "required": true },
+        { "id": "operation", "label": "Comprobé el funcionamiento del equipo", "required": true }
+      ]
+    },
+    {
+      "id": "trial-inspection",
+      "label": "Inspección técnica (prueba)",
+      "checklistVersion": 1,
+      "enabledInProduction": true,
+      "checklist": [
+        { "id": "operation", "label": "Comprobé el funcionamiento del equipo", "required": true },
+        { "id": "cleanup", "label": "Dejé el área de trabajo limpia", "required": true }
+      ]
+    }
+  ]
+}
