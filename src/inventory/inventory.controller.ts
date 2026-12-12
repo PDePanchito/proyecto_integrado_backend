@@ -48,6 +48,13 @@ export class InventoryController {
   balances(@Req() req: Request) { return this.read(req, 'balances'); }
   @Get('lookups')
   lookups(@Req() req: Request) { return this.read(req, 'lookups'); }
+  @Post('warehouses')
+  async createFirstWarehouse(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const result = await this.inventory.createFirstWarehouse(await readSession(req.headers.cookie),
+      req.get('Idempotency-Key'), req.body, req.query);
+    res.status(result.status);
+    return result.body;
+  }
   @Delete('movements/:id')
   delete(@Req() req: Request, @Res({ passthrough: true }) res: Response) { return this.immutable(req, res); }
   @Patch('movements/:id')

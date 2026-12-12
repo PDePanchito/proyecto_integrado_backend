@@ -162,6 +162,73 @@ after(async () => {
   } finally { await db.destroy(); }
 });
 
+test('first warehouse registration is management-only, serializes competing requests, and emits one outbox event', async t => {
+  const warehouses = db.getRepository(Warehouse);
+  const name = `Primera bodega ficticia ${namespace}`;
+  const otherName = `${name} alternativa`;
+  const path = '/warehouses';
+  const body = { name };
+  await error(await request('POST', path, body, { cookie: '' }), 401, 'SESSION_REQUIRED');
+  for (const role of roles.filter(role => role !== 'management')) {
+    await error(await request('POST', path, body, { role }), 403, 'FORBIDDEN');
+  }
+
+  const otherManager = await actor('management');
+  const contenders = [
+    { cookie: cookies.management, key: randomUUID(), id: accounts.management.id },
+    { cookie: await login(otherManager), key: randomUUID(), id: otherManager.id },
+  ];
+  // Run before inventory fixtures reference the suite warehouse. Never remove unrelated rows.
+  assert.equal(await warehouses.count(), 1, 'The disposable catalog should contain only the suite fixture');
+  t.after(() => db.transaction(async manager => {
+    await manager.query('DELETE FROM public.warehouses WHERE btrim(name)=ANY($1::text[])', [[name, otherName]]);
+    await manager.query(`INSERT INTO public.warehouses (id, name) OVERRIDING SYSTEM VALUE
+      VALUES ($1, $2) ON CONFLICT (id) DO NOTHING`, [warehouse.id, warehouse.name]);
+  }));
+  assert.equal((await warehouses.delete(warehouse.id)).affected, 1);
+  assert.equal(await warehouses.count(), 0);
+
+  const runner = db.createQueryRunner();
+  await runner.connect();
+  let racing, responses;
+  try {
+    await runner.startTransaction();
+    await runner.query("SELECT pg_advisory_xact_lock(hashtext('inventory.first_warehouse')::bigint)");
+    const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+    racing = Promise.allSettled(contenders.map(options => request('POST', path, body, options)));
+    assert.ok(await waitForBlocked(pid, contenders.length), 'Both HTTP transactions must wait on warehouse initialization');
+    await runner.commitTransaction();
+    responses = (await racing).map(result => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+  } finally {
+    if (runner.isTransactionActive) await runner.rollbackTransaction();
+    await runner.release();
+    await racing;
+  }
+
+  assert.deepEqual(responses.map(response => response.status).sort(), [200, 201]);
+  assert.ok(responses.every(response => response.headers.get('location') === null));
+  const winner = responses.findIndex(response => response.status === 201);
+  const created = await success(responses[winner]);
+  assert.ok(Number.isInteger(created.id) && created.id > 0);
+  assert.deepEqual(created, { id: created.id, name });
+  assert.deepEqual(await success(responses[1 - winner], 200), created);
+  assert.deepEqual(await success(await request('POST', path, { name: `  ${name}  ` }, contenders[winner]), 200), created);
+  await error(await request('POST', path, { name: otherName }, { role: 'management' }), 409, 'WAREHOUSE_ALREADY_INITIALIZED');
+  assert.deepEqual(await db.query('SELECT id, name FROM public.warehouses'), [created]);
+
+  const events = await db.query(`SELECT payload FROM public.audit_outbox WHERE payload->>'action'='warehouse.create'
+    AND payload #>> '{actor,userId}'=ANY($1::text[])`, [accountIds.map(String)]);
+  assert.equal(events.length, 1);
+  const { actor: eventActor, module, action, entity, recordId, outcome, details } = events[0].payload;
+  assert.deepEqual({ actor: eventActor, module, action, entity, recordId, outcome, details }, {
+    actor: { kind: 'user', userId: contenders[winner].id }, module: 'inventory', action: 'warehouse.create',
+    entity: 'warehouse', recordId: created.id, outcome: 'success', details: {},
+  });
+});
+
 test('six roles authorize every inventory route before looking up malformed or missing ids', async () => {
   const entry = await item();
   const movement = await seed(entry);
