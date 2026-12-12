@@ -1,8 +1,10 @@
 # Files API contract (MVP-B5)
 
-Reference for Kesia's frontend and the D3/D6 integrations. This document describes the
-implemented B5 API; sheet workflows and inventory evidence HTTP are future deliveries.
-Authentication follows the [login/session contract](login-session-contract.md).
+Reference for the implemented B5 Files API and its D3 job scope and D6 sheet integration.
+The [D6 contract](service-sheets-api-contract.md) owns draft evidence selection, submission,
+approval and correction history. The inventory evidence FK protects referenced files. Inventory
+evidence has no HTTP workflow in this contract. Authentication follows the
+[login/session contract](login-session-contract.md).
 
 ## Transport and session
 
@@ -55,13 +57,13 @@ The server records authorship and timestamps; content and authorship cannot be r
 | `kind` | `photo`, `signature` or `document`, derived from the slot. |
 | `slot` | `before`, `during`, `after`, `signature` or `document`. |
 | `jobId` | Positive integer or null for an unattached file. |
-| `sheetId` | Positive integer or null; current HTTP uploads set null. Reserved for D6. |
+| `sheetId` | Positive ID of the concrete `service_sheet_versions` row after D6 binding, or null. B5 uploads set null. |
 | `contentType` | Stored MIME: `image/jpeg`, `image/png`, `image/webp` or `application/pdf`. |
 | `byteSize` | Stored byte length, after any photo processing. |
 | `checksumSha256` | Lowercase 64-character SHA-256 of the stored bytes. |
 | `uploadedBy` | Integer account ID of the author. |
 | `createdAt` | ISO 8601 UTC timestamp. |
-| `immutableAt` | ISO 8601 UTC approval timestamp or null. Current HTTP uploads set null. |
+| `immutableAt` | ISO 8601 UTC approval timestamp after D6 freezes selected evidence, or null. B5 uploads set null. |
 
 There is no `storageKey`, bucket, original filename, download token or URL field. The client
 constructs the relative `/api/files/:id/content` path from `id`. No route redirects to R2 or
@@ -102,7 +104,7 @@ caller's transaction to check an existing job and active account. Management has
 scope; technicians/supervisors need a matching current assignment (`unassigned_at IS NULL`).
 Unassignment revokes scope; closure preserves scoped reads. There is no HTTP scope override.
 Excluded roles never reach this port. D6 additionally requires sheet authorship for technician
-access to version-linked files; see the [new D6 contract](service-sheets-api-contract.md).
+access to version-linked files. [D6 transport and access](service-sheets-api-contract.md#transport-and-access)
 
 Job status is checked separately. `finalizada` blocks new associated uploads and new links
 with 409 `JOB_CLOSED`; existing files remain readable with scope. Job closure does not itself
@@ -206,7 +208,7 @@ Frozen evidence gives `FILE_IMMUTABLE`; an identical freeze instant is a no-op.
 D4 PATCH allows incomplete evidence and replacement/deselection without clearing file context.
 Direct Files reads/list/replay/mutations enforce technician sheet authorship as well as job scope.
 The [D6 contract](service-sheets-api-contract.md#files-atomicity-and-closure-concurrency)
-defines these checks. Submission and automatic approval remain D5.
+defines the D5 submission transaction that freezes the selected files and approves the version.
 
 ## Errors
 
@@ -269,6 +271,37 @@ Region defaults internally to `auto`. Missing R2 uses `UnconfiguredFilesStorage`
 invalid configuration fails startup with variable names only. Complete configuration performs
 no R2 connection at startup. `FakeFilesStorage` is for tests/development and is rejected in
 production/Render; absence of R2 alone does not select fake storage. File bytes persist only in
-private R2, never Render disk or PostgreSQL binary columns. Francisco must provision the private
-bucket, scoped access, private environment values, quota review, authorized live smoke test and
-recorded fictitious-data V4 rehearsal before real evidence is used.
+private R2, never Render disk or PostgreSQL binary columns. Review storage scope, private credentials,
+quota and the [manual V4 backup procedure](files-backup-v4.md) before accepting real evidence. The
+verification below concerns synthetic evidence.
+
+## Integrated flows and verification
+
+- **Job files.** From job detail, Gerencia, the assigned supervisor and assigned technicians can
+  open **Fotos y archivos**. Technicians can explicitly upload one photo or PDF at a time on an
+  open job. An uncertain upload can be retried with the same bytes and `uploadId` while the form
+  remains mounted. Current metadata is paginated. Authenticated content opens in a separate
+  tab, and delete is offered to the technician author for mutable files. The API still enforces
+  job scope, author checks and inventory references. [Integrated job-file tests](https://github.com/PDePanchito/proyecto_integrado_frontend/blob/7c96889/app/features/files/job-files.test.tsx)
+- **Sheet evidence.** The technician selects stored job photos and captures a signature separately
+  from the job-file picker. Explicit draft save binds the selection to one version. The editor
+  reads saved photo/signature metadata through `GET /api/service-sheets/:sheetId/versions/:versionId/evidence`.
+  The history view uses authenticated content links for each version. Submission requires
+  at least three distinct valid photos and a signature. Automatic approval freezes those files,
+  and a correction starts with a fresh evidence selection while preserving the original version.
+  The [B5 processing limits](#inputs-processing-and-limits) still apply, including the 8 MiB input
+  cap, 2 MiB stored-photo cap, allowed formats and the limits for files without a sheet binding.
+  [Backend PR #53](https://github.com/PDePanchito/proyecto_integrado_backend/pull/53) ·
+  [Integrated evidence UI tests](https://github.com/PDePanchito/proyecto_integrado_frontend/blob/7c96889/app/features/sheets/sheet-evidence-ui.test.tsx)
+
+| Evidence | Verified scope | Limit |
+| --- | --- | --- |
+| [Backend CI](https://github.com/PDePanchito/proyecto_integrado_backend/actions/runs/48995199556) | [Files HTTP](../test/postgres/files-http.test.mjs), [Files persistence](../test/postgres/files-persistence.test.mjs), [D6 HTTP](../test/postgres/service-sheets-http.test.mjs) and [outbox/cleanup](../test/postgres/files-audit-outbox.test.mjs) exercise strict upload limits, role/assignment and author boundaries, stream integrity, replay, rollback, frozen evidence and retention. | The suites use disposable databases and test storage. [Sheet-costing HTTP tests](../test/postgres/sheet-costing-http.test.mjs) exercise job closure in PostgreSQL. |
+| [Published D6 API rehearsal](https://github.com/PDePanchito/proyecto_integrado_backend/issues/40#issuecomment-7655138482) | Synthetic linked evidence, rejection for insufficient photos or missing signature, unchanged drafts after rejected submissions, replay, automatic approval and correction with new evidence. | The rehearsal covers one job and its two approved versions. |
+| [Published permissions and costs](https://github.com/PDePanchito/proyecto_integrado_backend/issues/16#issuecomment-7655296097) | Gerencia checked authenticated content for all eight frozen files in the two versions and matched each byte count and SHA-256. Bodega received 404 from Files and 403 from D6. Bodega and Técnico received 403 from D12 costs and rates. | The published QA job remained open. |
+
+For [B3 A6](login-session-contract.md#integrated-acceptance-a6), finish the hosted same-origin
+browser checks with separate authors, a same-job peer and an out-of-scope job, including direct
+metadata/content after unassignment. Exercise real picker or camera, upload timeout/retry and
+interrupted authenticated downloads on the supported devices. Keep evidence for the synthetic
+role, revision and environment of each check.

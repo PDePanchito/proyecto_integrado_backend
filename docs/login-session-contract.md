@@ -24,7 +24,7 @@
 
 ## HTTP contract
 
-Serve the browser API under the app origin at `/api`. In development, proxy this path to Nest. In production, the frontend host must forward it to the backend and preserve cookie headers. This deployment dependency should be tested before connecting the hosted login. Every response below uses `Cache-Control: no-store`. Success bodies and validation errors use JSON. Dates are UTC ISO 8601 strings.
+Serve the browser API under the app origin at `/api`. In development, proxy this path to Nest. In production, the frontend host must forward it to the backend and preserve cookie headers. Hosted verification is tracked under [A6](#integrated-acceptance-a6). Every response below uses `Cache-Control: no-store`. Success bodies and validation errors use JSON. Dates are UTC ISO 8601 strings.
 
 | Request | Success | Behavior |
 | --- | --- | --- |
@@ -83,66 +83,62 @@ Retain the existing B1 responses for malformed JSON, unsupported media types and
 
 ## Role and record checks
 
-Use the role identifiers already consumed by frontend navigation. The API owns the authorization decision. These are representative B3 checks to exercise when the corresponding operation exists.
+The frontend uses the session role to select navigation and screens. The API authorizes each operation and record. This matrix summarizes implemented boundaries and links to the owning contracts.
 
-| Role | Authorized scope or operation | Boundary to exercise |
+| Role | Authorized scope or operation | Direct API boundary |
 | --- | --- | --- |
-| `management` | Manage access, authorize inventory corrections and close jobs | Only management may reactivate accounts (204); all five other roles receive 403 regardless of target ID. Self-deactivation requires another currently active management account. Deactivation must preserve the last active management account, including during concurrent requests. A rejected transition returns 409 `LAST_ACTIVE_MANAGER`. |
-| `finance` | Commercial and financial operations, limited access administration | Deny reactivation, self-deactivation and deactivation of management. Prevent escalation to management. |
-| `warehouse` | Inventory and material movements, request corrections | Deny financial views and correction approval. |
-| `supervisor` | Assigned team and jobs | Deny financial data and out-of-team records. |
-| `technician` | Assigned jobs and their service sheets | Deny another technician’s record even when its ID is supplied directly. |
-| `reader` | Explicitly authorized records | Deny writes. |
-
-## Parallel delivery
-
-1. **Backend, Francisco.** Deliver TypeORM account/session migrations and synthetic account setup, then login/lookup/logout, lock notifications, activity/expiry and guards in focused PRs. Extend the B1 error filter and validation-detail types for the codes above. Test concurrent failures and expiry with a controlled clock.
-2. **Frontend, Kesia.** Build the Spanish HeroUI login and root session loader against test-only examples from this contract. Follow with expiry, protected navigation and logout. Test failure, retry and keyboard focus at mobile and desktop widths. Keep the production login connected to the real API when enabled.
-3. **Joint acceptance.** Use two distinct synthetic technicians plus fixtures for the other five roles. Verify login and reload, attempt 6, one admin alert, lock expiry, multi-tab logout, idle expiry with a partially filled form, the 8-hour boundary during activity, role change on next login and immediate deactivation across devices. Exercise direct forbidden requests and swapped record IDs with the real guards. Record live browser/API results separately from fixture-based checks on the story.
+| `management` | Account transitions, associated job files and sheet history, job costing and audit. | Only management may reactivate accounts (204). All five other roles receive 403 regardless of target ID. Deactivation preserves the last active manager under concurrent requests (409 `LAST_ACTIVE_MANAGER`). Files and sheets allow consultation and reject capture mutations. [Files](files-api-contract.md#permissions-and-job-scope) · [D6](service-sheets-api-contract.md#transport-and-access) · [D12](job-costing-api-contract.md#transport-and-permissions) · [D15](audit-api-contract.md#endpoints-and-permissions) |
+| `finance` | Client/supplier operations, job reads and restricted account deactivation. | Self-deactivation and deactivation of management return 404. Reactivation and D6/D12 reads return 403. B5 returns 404. [Account authorization tests](../test/postgres/account-authorization.test.mjs) · [D3](jobs-assignments-agenda-api-contract.md) · [Files](files-api-contract.md#permissions-and-job-scope) |
+| `warehouse` | Inventory reads with the warehouse projection, movement creation and reversal requests. | Inventory costs stay hidden. Correction approval and D6/D12 reads return 403. B5 returns 404. [Inventory](inventory-api-contract.md#endpoints-and-permissions) · [D6](service-sheets-api-contract.md#transport-and-access) · [Files](files-api-contract.md#permissions-and-job-scope) |
+| `supervisor` | Reads for currently supervised jobs, associated files and sheet history. | An out-of-scope job or evidence ID returns 404. D12 and sheet capture mutations return 403. [D3](jobs-assignments-agenda-api-contract.md) · [D6](service-sheets-api-contract.md#transport-and-access) · [Files](files-api-contract.md#permissions-and-job-scope) |
+| `technician` | Assigned jobs and own sheets, with Files capture and evidence selection within server scope. | An assigned peer's sheet and version-linked files return 404. D12 reads return 403. [D6](service-sheets-api-contract.md#transport-and-access) · [Files](files-api-contract.md#permissions-and-job-scope) · [D12](job-costing-api-contract.md#transport-and-permissions) |
+| `reader` | Authorized D3 job reads. | D3 writes and D6/D12 reads return 403. B5 returns 404. [D3](jobs-assignments-agenda-api-contract.md) · [D6](service-sheets-api-contract.md#transport-and-access) · [Files](files-api-contract.md#permissions-and-job-scope) |
 
 ## MVP-B3 status (issue #11)
 
-At master `4a65452`, PRs #5/#6 deliver the contract and account/session persistence; #8 adds
-Argon2id login, signed JWT/cookie, session/activity/logout, lockout and 30-minute idle/8-hour
-absolute expiry. #9 adds role authorization, deactivation and immediate session revocation;
-#35 supplies real job assignment scope, also consumed by Files. These are backend results,
-not evidence of deployment or real frontend acceptance. Consolidate backend #7's remaining
-acceptance checks into #11; administrative closure of #7 must not imply all B3 work is complete.
+PRs #5/#6 delivered the contract and account/session persistence. PR #8 added login,
+session/activity/logout, lockout and both expiry deadlines. PR #9 added role authorization,
+deactivation and session revocation. PR #35 added the job assignment scope used by Files.
 
-A2 now implements **management-only reactivation** without restoring sessions. It preserves
+**A2** added management-only reactivation without restoring sessions. It preserves
 `failed_attempts` and `locked_until`; the temporary lock expires through the normal login flow.
 Both transitions lock accounts by ascending ID with `for_no_key_update`, then revalidate the
 actor with `activeSession`. Concurrent transitions/login serialize; logout retains revocation.
 A revoked token or cookie remains unusable after reactivation, including after a fresh login.
+[Backend PR #50](https://github.com/PDePanchito/proyecto_integrado_backend/pull/50)
 
 The backend queues login, logout, lock and account-transition events to the D15 outbox within
-the same PostgreSQL transaction as the security operation. Gerencia can query one notice per
-temporary lock through `GET /api/audit/events?module=auth&action=auth.account_locked`.
-The audit worker delivers notices after the transaction commits. The frontend notification
-still needs integration with this feed.
+the same PostgreSQL transaction as the security operation. The worker delivers them after commit.
+A PostgreSQL sweep runs every minute and records natural expiry once at the earlier of the idle
+and absolute deadlines, even when a browser never returns. Sessions revoked before that deadline
+are excluded. The audit projection includes the internal account ID, expiry time and reason.
+Broader role-change and permission-denial auditing outside account transitions remains pending.
+[Backend PR #52](https://github.com/PDePanchito/proyecto_integrado_backend/pull/52)
 
-A PostgreSQL sweep runs every minute and records natural expiry at the earlier of the idle and
-absolute deadlines. It can recover due expirations for sessions retained in PostgreSQL. Sessions
-revoked before that deadline are excluded. The audit projection contains the internal account ID,
-expiry time and reason. Broader role-change and permission-denial auditing remains pending.
+The integrated frontend has the Spanish login form and a session boundary that checks the cookie-backed
+session after hydration, masks suspended workspaces and unmounts protected content on expiry or logout.
+`AccountLockNotice` appears on Gerencia's **Resumen** (`/panel/summary`). It reads the last 15 minutes
+from `GET /api/audit/events?module=auth&action=auth.account_locked` on mount or after session suspension
+ends. When a recent event exists, it displays the count, the latest affected account and a link to
+`/panel/audit?bloqueos=1`. Other roles have no **Resumen** notice entry and the audit API enforces its
+management-only scope. [Frontend PR #65](https://github.com/PDePanchito/proyecto_integrado_frontend/pull/65) ·
+[Notice tests](https://github.com/PDePanchito/proyecto_integrado_frontend/blob/7c96889/app/features/audit/audit-history.test.tsx) ·
+[Audit contract](audit-api-contract.md#filters-and-pagination)
 
 ### Integrated acceptance (A6)
 
-Use [the V1 test cases](mvp-v1-test-data-and-cases.md) with synthetic accounts and the real frontend,
-HTTPS proxy and Nest API. Record the frontend and backend versions, environment, actual result
-and evidence for each case.
+Use [the V1 test cases](mvp-v1-test-data-and-cases.md) with synthetic accounts and the hosted frontend,
+same-origin HTTPS proxy and Nest API. Record the role, frontend/backend revisions, environment,
+actual result and evidence for each case. [Backend CI](https://github.com/PDePanchito/proyecto_integrado_backend/actions/runs/48995199556)
+ran HTTP, PostgreSQL and MongoDB suites against disposable services. The frontend suites use
+controlled responses. The published API rehearsal and browser readback cover selected integrated
+paths in the table.
 
-1. Sign in, reload the protected shell and confirm the cookie attributes. Check that a passive
-   reload preserves the deadline and explicit input extends it within the absolute limit.
-2. Leave an unfinished form open in two tabs. Verify expiry clears both tabs without submitting
-   the form, then repeat the tab check with explicit logout and account deactivation.
-3. Check the sixth failed sign-in, repeated attempts during the lock, and successful sign-in after
-   the lock expires. Verify one lock notice as Gerencia and HTTP 403 from the same feed as other roles.
-4. Use two different technicians assigned to the same job and another job outside their scope.
-   Check job scope, [sheet authorship](service-sheets-api-contract.md) and direct
-   [file metadata and content](files-api-contract.md#deletion-retention-and-d6) with both accounts and Gerencia.
-   Repeat after unassignment, and use attachments stored by the deployed configuration.
+| Area | Automated coverage | Published evidence | Remaining A6 evidence |
+| --- | --- | --- | --- |
+| Session and browser transport | [Session HTTP](../test/postgres/session-http.test.mjs), [frontend session boundary](https://github.com/PDePanchito/proyecto_integrado_frontend/blob/7c96889/app/features/auth/session-boundary.test.tsx) and [Worker proxy tests](https://github.com/PDePanchito/proyecto_integrado_frontend/blob/7c96889/tests/api-proxy.test.ts) cover passive reads, activity, deadlines, guarded navigation, local form cleanup and header forwarding. | [Authenticated browser readback](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/21#issuecomment-7655188694) shows Gerencia reading both D6 versions after reload. [Chrome with a technician](https://github.com/PDePanchito/proyecto_integrado_backend/issues/11#issuecomment-7655626078) verified protected cookie attributes, unchanged deadlines on reload and opening a second tab, idle-only renewal on input, a 403 on direct cost access, and logout clearing both tabs followed by a 401. | Verify both natural deadlines. Check an unfinished form in two tabs during idle expiry, explicit logout and account deactivation. Verify no form is submitted and protected content stays hidden. |
+| Lockout, account transitions and audit | [Session HTTP](../test/postgres/session-http.test.mjs), [all-role account checks](../test/postgres/account-authorization.test.mjs), [audit authorization](../test/postgres/audit-http.test.mjs) and the frontend notice test cover locks, transitions, feed access and notice rendering. | The linked published rehearsal covers D6/D12 and selected role boundaries. | Demonstrate the sixth failed sign-in, one rendered Gerencia notice, 403 for another role, and login after lock expiry. Verify immediate cross-device revocation, management-only reactivation with a fresh login, the last-manager rule and role change on next login. |
+| Operation and record scope | [Jobs](../test/postgres/jobs-http.test.mjs), [Files](../test/postgres/files-http.test.mjs) and [D6](../test/postgres/service-sheets-http.test.mjs) cover assignments, direct IDs and sheet authorship. | [D6 API rehearsal](https://github.com/PDePanchito/proyecto_integrado_backend/issues/40#issuecomment-7655138482) records submission, corrections and evidence readback. [Published permissions and costs](https://github.com/PDePanchito/proyecto_integrado_backend/issues/16#issuecomment-7655296097) record selected role denials and Gerencia's checks on the synthetic job. | Repeat direct job, sheet, file metadata and content requests with two same-job technicians, an out-of-scope job and after unassignment. Cover the remaining role fixtures and browser upload, retry and content handling on supported devices. [Files acceptance notes](files-api-contract.md#integrated-flows-and-verification) |
 
-The HTTP backend suites cover session transitions, role checks and D6 scope. V1 evidence from the
-deployed frontend, HTTPS proxy and storage remains pending. Issue #11 stays open for that acceptance.
+The linked evidence is partial A6 coverage. Track the remaining checks in [issue #11](https://github.com/PDePanchito/proyecto_integrado_backend/issues/11).
 Password recovery is tracked separately in [#22](https://github.com/PDePanchito/proyecto_integrado_backend/issues/22).
