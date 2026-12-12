@@ -230,3 +230,30 @@ test('origin, JSON media/encoding, parser limit, query/body and session failures
   await h.db.manager.update(AuthSession, { accountId: h.accounts.reader.id }, { startedAt: new Date(Date.now() - 60 * 60000), lastActivityAt: new Date(Date.now() - 31 * 60000) });
   await h.error(await h.request('GET', '/jobs', undefined, { role: 'reader' }), 401, 'SESSION_REQUIRED');
 });
+
+test('B3 account reactivation keeps both old technician sessions out of an assigned job', async () => {
+  const technician = h.accounts.technician2;
+  const job = await h.create({ technicianIds: [technician.id] });
+  const readJob = cookie => h.request('GET', `/jobs/${job.id}`, undefined, { cookie });
+  const accountPath = `/auth/accounts/${technician.id}`;
+  const first = h.cookies.technician2;
+  await h.login('technician2');
+  const second = h.cookies.technician2;
+  assert.ok(first !== second, 'Device sessions must use distinct cookies');
+
+  const detail = await h.success(await readJob(first));
+  assert.equal(detail.id, job.id);
+  assert.deepEqual(await h.success(await readJob(second)), detail);
+
+  assert.equal((await h.request('POST', `${accountPath}/deactivate`)).status, 204);
+  for (const cookie of [first, second]) await h.error(await readJob(cookie), 401, 'SESSION_REQUIRED');
+
+  assert.equal((await h.request('POST', `${accountPath}/reactivate`)).status, 204);
+  for (const cookie of [first, second]) await h.error(await readJob(cookie), 401, 'SESSION_REQUIRED');
+
+  await h.login('technician2');
+  const fresh = h.cookies.technician2;
+  assert.ok(fresh !== first && fresh !== second, 'Reactivated account must open a new session');
+  assert.deepEqual(await h.success(await readJob(fresh)), detail);
+  for (const cookie of [first, second]) await h.error(await readJob(cookie), 401, 'SESSION_REQUIRED');
+});
