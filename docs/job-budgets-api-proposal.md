@@ -2,6 +2,9 @@
 
 **Status** — Draft for Kesia’s review. Requirements below trace to the October backlog `Backlog_Proyecto_Omega_FYAG-4.xlsx`, sheet `Historias de usuario`, rows 20–21. The proposed API and decision rules require agreement. The existing D3 and D12 contracts govern integration.
 
+For the first backend integration, see the [D8 API contract](job-budgets-api-contract.md).
+This proposal retains the original requirements and API candidates for reference.
+
 ## Requirements and frontend scope
 
 | Story | Required behavior |

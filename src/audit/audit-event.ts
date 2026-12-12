@@ -110,6 +110,15 @@ const jobEvent = z.strictObject({
 });
 const jobIds = z.array(recordId).max(100).refine(ids => ids.every((id, i) => i === 0 || id > ids[i - 1]));
 
+export const budgetAuditActions = [
+  'budget.create', 'budget.revise', 'budget.update', 'budget.send', 'budget.approve', 'budget.reject', 'budget.link',
+] as const;
+const budgetEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(), actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+  module: z.literal('budgets'), entity: z.literal('budget'), recordId, outcome: z.literal('success'),
+  details: z.strictObject({ jobId: recordId, versionId: recordId }),
+});
+
 const authUser = z.strictObject({ kind: z.literal('user'), userId: recordId });
 const authSystem = z.strictObject({ kind: z.literal('system') });
 const authEvent = z.strictObject({
@@ -121,6 +130,7 @@ const authSuccess = authEvent.extend({
 
 export const auditEventSchema = z.discriminatedUnion('action', [
   authSuccess.extend({ action: z.literal('auth.login_succeeded') }),
+  ...budgetAuditActions.map(action => budgetEvent.extend({ action: z.literal(action) })),
   authSuccess.extend({ action: z.literal('auth.logout') }),
   authSuccess.extend({ action: z.literal('auth.account_deactivate') }),
   authSuccess.extend({ action: z.literal('auth.account_reactivate') }),

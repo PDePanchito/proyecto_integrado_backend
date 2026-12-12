@@ -93,7 +93,7 @@ test('labor rate pagination shares bounded strict pagination rules', () => {
   }
 });
 
-test('default sheet ports use the supplied manager and propagate failures; D8/D10 remain unavailable', async () => {
+test('default sheet ports use the supplied manager and propagate failures', async () => {
   for (const [port, method, rows, data] of [
     [defaults.defaultApprovedLabor, 'currentApproved', [], []],
     [defaults.defaultSheetClosureFacts, 'facts', [{ approvedSignedCount: 0, pendingCount: 0, observedCount: 0 }],
@@ -104,9 +104,20 @@ test('default sheet ports use the supplied manager and propagate failures; D8/D1
     const failure = new Error('database failure');
     await assert.rejects(port[method](17, { async query() { throw failure; } }), error => error === failure);
   }
-  for (const [port, method] of [[defaults.defaultApprovedBudget, 'total'], [defaults.defaultCollectedAmount, 'total']]) {
-    assert.deepEqual(await port[method](1, {}), { status: 'unavailable', reason: 'NOT_INTEGRATED' });
-  }
+});
+
+test('D12 default budget port queries its caller transaction and only accepts the explicitly linked approved net', async () => {
+  const { defaultApprovedBudget, defaultCollectedAmount } = defaults;
+  const data = { budgetKey: '1', versionKey: '2', amount: '900.00' };
+  const manager = (rows) => ({ async query(sql, params) {
+    assert.deepEqual(params, [17]);
+    assert.match(sql, /v.id=b.linked_version_id AND v.status='approved'/);
+    assert.match(sql, /v.net_subtotal::text AS amount/);
+    return rows;
+  } });
+  assert.deepEqual(await defaultApprovedBudget.total(17, manager([data])), { status: 'available', data });
+  assert.deepEqual(await defaultApprovedBudget.total(17, manager([])), { status: 'unavailable', reason: 'NOT_INTEGRATED' });
+  assert.deepEqual(await defaultCollectedAmount.total(17, {}), { status: 'unavailable', reason: 'NOT_INTEGRATED' });
 });
 
 test('labor rate audit schema only accepts safe user success metadata', () => {

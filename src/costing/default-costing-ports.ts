@@ -15,7 +15,13 @@ export const defaultSheetClosureFacts: SheetClosureFactsPort = {
   },
 };
 export const defaultApprovedBudget: ApprovedBudgetPort = {
-  async total() { return { status: 'unavailable', reason: 'NOT_INTEGRATED' }; },
+  async total(jobId, manager) {
+    const [data] = await manager.query<{ budgetKey: string; versionKey: string; amount: string }[]>(`SELECT
+      b.id::text AS "budgetKey", v.id::text AS "versionKey", v.net_subtotal::text AS amount
+      FROM public.job_budgets b JOIN public.job_budget_versions v
+        ON v.budget_id=b.id AND v.id=b.linked_version_id AND v.status='approved' WHERE b.job_id=$1`, [jobId]);
+    return data ? { status: 'available', data } : { status: 'unavailable', reason: 'NOT_INTEGRATED' };
+  },
 };
 export const defaultCollectedAmount: CollectedAmountPort = {
   async total() { return { status: 'unavailable', reason: 'NOT_INTEGRATED' }; },

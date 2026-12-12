@@ -65,9 +65,9 @@ approved sheet version. No applicable rate makes labor unavailable, never zero.
 
 ## Current job costs
 
-`GET /jobs/:id/costs` accepts no query or body, and returns 200. Example with a fictional
-delivery of two units followed by a return of one unit and a current approved 3-hour sheet
-(fictional IDs, approval instant and applicable rate); D8/D10 remain unavailable:
+`GET /jobs/:id/costs` accepts no query or body, and returns 200. The example shows a
+delivery of two units followed by a return of one unit, and a current approved 3-hour sheet.
+The IDs, approval instant and rate are fictional. This job has no linked budget or collections:
 
 ```json
 {
@@ -222,16 +222,16 @@ Symbol tokens: `APPROVED_LABOR_PORT`, `SHEET_CLOSURE_FACTS_PORT`, `APPROVED_BUDG
 that exact caller transaction/manager for all database reads.
 
 All ports return a strict discriminated source: `{status:"available",data:T}` or
-`{status:"unavailable",reason:"NOT_INTEGRATED"}`. D8/D10 defaults return unavailable;
-D6 defaults read the repository with exactly the supplied manager, without their own connection
-or transaction. No sheets yields available empty labor and zero counts. Malformed/contradictory data fails
-internally; it is never silently deduplicated, coerced or partially summed.
+`{status:"unavailable",reason:"NOT_INTEGRATED"}`. D6 and D8 read with the supplied manager.
+D8 returns unavailable until a version is linked, and D10 returns unavailable through its
+default provider. No sheets yields available empty labor and zero counts. Malformed or
+contradictory data fails internally.
 
 | Owner/port | Method and data | Required semantics |
 | --- | --- | --- |
 | D6 `ApprovedLaborPort` | `currentApproved`: `[{sheetKey,versionKey,approvedAt,hours}]` | One CURRENT approved version per logical sheet, unique `sheetKey`, opaque stable keys (1–128 characters), ISO approval timestamp, nonnegative decimal string hours (max 15 integer/3 fractional digits). A pending/observed correction excludes its predecessor; never return simply the last approved version. D6 guarantees job ownership and retention of referenced versions. |
 | D6 `SheetClosureFactsPort` | `facts`: `{approvedSignedCount,pendingCount,observedCount}` | Nonnegative integer counts of CURRENT versions; an approved signed count must reflect a valid signature. Use the same current-version rules as labor. |
-| D8 `ApprovedBudgetPort` | `total`: `{budgetKey,versionKey,amount}` | Current approved budget/version only, stable opaque keys, nonnegative decimal string (max 16 integer/2 fractional digits). |
+| D8 `ApprovedBudgetPort` | `total`: `{budgetKey,versionKey,amount}` | The explicitly linked approved version. Stable opaque keys and a nonnegative decimal string for the net subtotal after discount and before VAT (max 16 integer digits and two decimal places). |
 | D10 `CollectedAmountPort` | `total`: `{amount}` | Independently collected amount for the job, nonnegative decimal string (max 16 integer/2 fractional digits). |
 
 D6 locks `jobs` before creating/correcting/approving sheets, rejects `finalizada`, and preserves
@@ -260,9 +260,10 @@ The production [D6 adapters](service-sheets-api-contract.md#audit-and-d12-integr
 persisted current versions for labor and closure facts. Approval → pending correction → approved
 correction contributes 1 → 0 → 1 rows, never both versions. Approval alone never closes a job.
 Real cost is complete when labor is available, including a real zero for no approved sheets;
-closure still requires all conditions above. Only D8 budget and D10 collections remain
-`NOT_INTEGRATED`, so estimated margin and collected money remain unavailable. Their backends and
-adapters, frontend/proxy acceptance and D13/D14 dashboard/report acceptance remain separate work.
+closure still requires all conditions above. The [D8 adapter](job-budgets-api-contract.md#audit-and-the-d12-adapter)
+uses the formally linked approved quote. Jobs without a link retain `NOT_INTEGRATED` for
+budget and have no estimated margin. D10 collections remain unavailable through the default
+provider. Frontend and D13/D14 dashboard and report acceptance remain separate work.
 
 Show `partial:true`/`amount:null` as incomplete real cost and `knownAmount` as a known subtotal
 (UI: “Costo parcial”), never a complete total. Missing budget/margin/collections display

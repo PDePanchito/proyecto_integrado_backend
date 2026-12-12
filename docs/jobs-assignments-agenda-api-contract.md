@@ -308,7 +308,8 @@ Validate the resulting date interval after merging.
 A different `clientId` is allowed only before operational references exist.
 Any inventory movement referencing the job, including reversed history, or any associated file blocks it.
 D6 must add every persisted sheet, including drafts, deleted records and historical versions, to this check.
-D8/D10 must add budget and receivable associations when integrated. Return 409 `JOB_CLIENT_LOCKED`.
+D8 adds a budget reference from quote creation, including before a formal link. D10 must
+register receivable references when integrated. Return 409 `JOB_CLIENT_LOCKED`.
 This preserves the customer identity of operational evidence; returning all materials does not unlock it.
 An unchanged `clientId` is not a reassignment and does not trigger that restriction.
 
@@ -658,7 +659,7 @@ D12 retains its separate `module:"costing"` / `job.close` event and immutable sn
 | Inventory D4/D5 | Keep `kind=jobs` lookup `{id,jobCode,name,status}`, including closed jobs and existing role permissions. Ordinary outputs/returns retain `JOB_CLOSED`; authorized reversals remain possible after closure. |
 | Files B5 | Replace the default management-only `WorkAccessPort` provider with D3 scope using the caller's transaction. Preserve Files' own roles, author ownership, immutability and status checks. |
 | D6 | Add `canRegisterService`; use the job lock for registration/correction/approval and register sheet references that prevent changing client. |
-| D8 | Associate using stable `jobId`/`clientId`, validate their relationship, and introduce the real budget schema/FK and additive `budgetId` view field. |
+| D8 | Validate the job and client on quote creation, protect the client from reassignment, and expose `budgetId` after Finance links an approved version. See the [D8 API contract](job-budgets-api-contract.md). |
 | D10 | Associate receivables with `jobId`/`clientId` when applicable, validate consistency and block later client reassignment. No assignment or costing access follows from that association. |
 | D12 | Preserve management-only costs/close, closure conditions, lock order and status transition ownership. D3 never calls a direct status update as a shortcut. |
 
@@ -684,11 +685,11 @@ D6 first checks existence/scope, returning 404 if absent; then closed status, re
 It must not convert every false boolean into 403. Check under the job lock before persisting a service.
 Default D6 costing providers remain `NOT_INTEGRATED` until real sheet integration exists.
 
-For the smallest D8 extension, D3 emits only `budget:null` and accepts no budget input today.
-D8 adds nullable `budgetId` to job summary/detail once a real relationship exists; old clients may ignore it.
-Keep `budget:null` as the unpopulated detail placeholder until a separately documented budget projection is approved.
-Do not interpret that placeholder as absence of a future `budgetId`, or put amounts into D3 views.
-D8 defines association writes and supplies D12's `ApprovedBudgetPort`; an association alone is not approval.
+The [D8 integration](job-budgets-api-contract.md) retains `budget:null` and adds nullable
+`budgetId` to job summary/detail. A quote's job reference protects the client assignment
+from creation, while `budgetId` identifies the budget only after Finance links an approved
+version. D8 handles link writes and supplies D12's `ApprovedBudgetPort`. Quote amounts
+are available through the authorized D8 and D12 contracts.
 D10 independently supplies `CollectedAmountPort`. All downstream ports use the caller's transaction.
 
 ## V1 data loading and compatibility

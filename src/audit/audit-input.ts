@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { RequestValidationError, type ValidationDetail } from '../http/request-validation.error';
-import type { AuditEvent } from './audit-event';
+import { budgetAuditActions, type AuditEvent } from './audit-event';
 
-export const auditModules = ['inventory', 'items', 'clients', 'suppliers', 'jobs', 'costing', 'files', 'service_sheets', 'auth'] as const satisfies readonly AuditEvent['module'][];
+export const auditModules = ['inventory', 'items', 'clients', 'suppliers', 'jobs', 'costing', 'files', 'service_sheets', 'auth', 'budgets'] as const satisfies readonly AuditEvent['module'][];
 export const auditEntities = [
-  'warehouse', 'movement', 'reversal_request', 'count', 'item', 'client', 'supplier', 'job', 'labor_rate', 'file', 'service_sheet', 'account',
+  'warehouse', 'movement', 'reversal_request', 'count', 'item', 'client', 'supplier', 'job', 'labor_rate', 'file', 'service_sheet', 'account', 'budget',
 ] as const satisfies readonly AuditEvent['entity'][];
 export const auditActions = [
   'warehouse.create', 'movement.create', 'reversal.request', 'reversal.authorize', 'reversal.reject',
@@ -13,6 +13,7 @@ export const auditActions = [
   'item.create', 'item.update',
   'supplier.create', 'supplier.update', 'supplier.contact.update',
   'job.create', 'job.update', 'job.assign', 'job.close', 'labor_rate.create',
+  ...budgetAuditActions,
   'file.upload', 'file.attach', 'file.delete', 'service_sheet.create', 'service_sheet.update', 'service_sheet.correct', 'service_sheet.submit', 'service_sheet.approve',
   'auth.login_succeeded', 'auth.login_failed', 'auth.account_locked', 'auth.logout', 'auth.session_expired',
   'auth.account_deactivate', 'auth.account_reactivate', 'auth.account_change_denied',

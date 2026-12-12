@@ -161,6 +161,7 @@ Client updates list the changed field paths, never their values:
 | `job.update` | Job | Client before and after (once when equal) | `clientIdBefore`, `clientIdAfter` |
 | `job.assign` | Job | Supervisor before and after (once when equal), added technicians, removed technicians | `supervisorIdBefore`, `supervisorIdAfter`, `addedTechnicianIds`, `removedTechnicianIds` |
 | `job.close` | Job | None | `status` (`finalizada`), `snapshotVersion` |
+| `budget.create`, `budget.revise`, `budget.update`, `budget.send`, `budget.approve`, `budget.reject`, `budget.link` | Budget | Job | `jobId`, `versionId` |
 | `labor_rate.create` | Labor rate | None | `{}` |
 | `file.upload` | File | Job, when linked | `jobId`, `sheetId`, `kind`, `slot`, `contentType`, `byteSize` |
 | `file.attach` | File | Job | `jobId`, `sheetId`, `slot` |
@@ -230,9 +231,9 @@ order across pages.
 | `from` | ISO 8601 datetime with seconds and `Z` or `±HH:MM`; inclusive (`occurredAt >= from`). |
 | `to` | Same format; exclusive (`occurredAt < to`). With `from`, it must be later than `from`. |
 | `actor` | `system`, or a positive account ID from `GET /actors`. |
-| `module` | `inventory`, `items`, `clients`, `suppliers`, `jobs`, `costing`, `files`, `service_sheets` or `auth`. |
+| `module` | `inventory`, `items`, `clients`, `suppliers`, `jobs`, `budgets`, `costing`, `files`, `service_sheets` or `auth`. |
 | `action` | One of the action codes in the event details table. |
-| `entity` | `warehouse`, `movement`, `reversal_request`, `count`, `item`, `client`, `supplier`, `job`, `labor_rate`, `file`, `service_sheet` or `account`. |
+| `entity` | `warehouse`, `movement`, `reversal_request`, `count`, `item`, `client`, `supplier`, `job`, `budget`, `labor_rate`, `file`, `service_sheet` or `account`. |
 | `recordId` | Positive integer; requires `entity`, because record IDs repeat across entities. |
 | `movementType` | `ingreso_compra`, `egreso_obra`, `devolucion_obra`, `merma`, `reversa` or `ajuste_conteo`; requires `action=movement.create`. |
 

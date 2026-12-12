@@ -191,9 +191,11 @@ export class JobsService {
       const total = await qb.getCount();
       const supervisor = !agenda && ['management', 'supervisor'].includes(actor.role);
       if (supervisor) qb.leftJoin(JobAssignment, 's', "s.job_id=j.id AND s.role='supervisor' AND s.unassigned_at IS NULL").leftJoin(Account, 'sa', 'sa.id=s.account_id');
+      if (!agenda) qb.leftJoin('(SELECT id,job_id FROM public.job_budgets WHERE linked_version_id IS NOT NULL)',
+        'b', 'b.job_id=j.id');
       const rows = await qb.select(['j.id AS id', 'j.job_code AS "jobCode"', 'j.name AS name', 'j.location AS location',
         'j.client_id AS "clientId"', 'p.legal_name AS "clientName"', 'j.start_date::text AS "startDate"', 'j.end_date::text AS "endDate"', 'j.status AS status',
-        ...(!agenda ? ['j.version AS version'] : []), ...(supervisor ? ['sa.id AS "supervisorId"', 'sa.display_name AS "supervisorName"'] : [])])
+        ...(!agenda ? ['j.version AS version', 'b.id AS "budgetId"'] : []), ...(supervisor ? ['sa.id AS "supervisorId"', 'sa.display_name AS "supervisorName"'] : [])])
         .orderBy("CASE WHEN j.status='en_proceso' THEN 0 ELSE 1 END", 'ASC').addOrderBy('j.start_date', 'ASC').addOrderBy('j.id', 'ASC')
         .limit(input.limit).offset(input.offset).getRawMany();
       return { items: rows.map(({ clientId, clientName, supervisorId, supervisorName, ...row }) => ({ ...row,
