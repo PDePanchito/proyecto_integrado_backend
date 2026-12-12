@@ -5,6 +5,22 @@ endpoint shapes before implementation. D10 delivers the first document, payment,
 flow. D11 reuses that flow with supplier-specific references. The examples use fictional MVP data.
 [D10 issue](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/25) · [D11 issue](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26)
 
+## Backlog traceability
+
+Frontend #25 covers customer documents, payment history, balances and pending or overdue status.
+Frontend #26 reuses the payment, history and balance flow for supplier documents and adds supplier
+reference validation. The earlier `Backlog_Proyecto_Omega_FYAG-4.xlsx`, sheet `Historias de usuario`,
+records the following additional requirements. Confirm their scope and acceptance criteria before
+including them in D10 or D11.
+
+| Backlog source | Requirement to confirm |
+| --- | --- |
+| Row 23 · HU-22 · Administration and Finance · D10 | Highlight overdue customer invoices with days past due. Associate proof of payment with the payment. Correct errors through a traceable reversal that preserves the original payment. |
+| Row 24 · HU-23 · Finance · D11 | List the month's outstanding supplier payments in due-date order with the supplier and amount. Record manual payments with supporting evidence and use the same traceable reversal pattern. Keep the workflow manual and outside bank integration. |
+
+The V1 fixture labels CP-50–53 as HU-23. This proposal keeps those case IDs and uses the backlog
+and issue mapping above for HU-22 receivables and HU-23 payables.
+
 ## Shared rules
 
 - Proposed direct access is `finance` for list, detail, history, document registration and payment
@@ -17,8 +33,9 @@ flow. D11 reuses that flow with supplier-specific references. The examples use f
   Accept only documented fields and query parameters. Return stable codes and safe field details.
 - Use CLP decimal strings with up to 16 integer digits and two decimal places on input. Reject
   zero, negatives, JSON numbers and exponent notation. Store and calculate with PostgreSQL
-  `numeric`, returning two decimal places. The backend derives `paidAmount = SUM(committed payments)`
-  and `balance = amount - paidAmount`; it derives list and detail totals from consistent snapshots.
+  `numeric`, returning two decimal places. For the issue scope, the backend derives
+  `paidAmount = SUM(committed payments)` and `balance = amount - paidAmount`. It derives list and
+  detail totals from consistent snapshots.
 - Store due and payment dates as calendar dates (`YYYY-MM-DD`). Proposed status is `paid` when
   `balance = 0`, `overdue` when `balance > 0` and `dueOn` is before today's date in `America/Santiago`,
   and `pending` for the remaining open documents. A document due today stays pending. Evaluate
@@ -29,6 +46,22 @@ flow. D11 reuses that flow with supplier-specific references. The examples use f
   this proposal. Corrections and overpayments need an agreed workflow before they are enabled.
 - D10 surfaces overdue documents in the app. D11 records supplier payments through the same
   financial flow. Automated emails and bank or gateway integrations are outside the MVP scope.
+
+## Proposed backlog behavior
+
+- D10 highlights open overdue invoices and displays elapsed calendar days from `dueOn`, using the
+  same Chile business date as the status. An invoice due today stays pending. A fully paid invoice
+  leaves the overdue view.
+- D11 shows documents with a positive balance and a due date within the selected business month,
+  sorted by due date, then ID. Show supplier and outstanding amount. Confirm whether to carry
+  earlier overdue balances into that view.
+- Keep supporting evidence linked to the specific payment alongside its transfer reference.
+  Agree on evidence requirements, storage, authorized access and retention before implementation.
+- Propose an append-only reversal linked to the original payment on the same document. Show both
+  entries in history, with the reversal date, actor and reason. Preserve the original payment
+  and its evidence association. Serialize against the document balance and protect the reversal
+  from duplicate submission so the same amount cannot be reversed twice. Confirm who may reverse,
+  whether partial reversals are allowed, and how the supporting evidence should be handled.
 
 ## Proposed endpoints
 
@@ -112,8 +145,10 @@ emits no additional success event.
 
 D10 supplies `CollectedAmountPort.total(jobId, manager)` through the existing D12 injection token.
 Read the sum of committed customer payments for receivables with that `jobId` using exactly the
-supplied `EntityManager` and its snapshot. Exclude client-only receivables and D11 supplier
-payments. When integrated, a job with no applicable payments returns `{status:"available",data:
+supplied `EntityManager` and its snapshot. If reversals are approved, subtract each committed
+reversal from the original payment's contribution once. Use the same net payment total for
+the receivable's balance and retain both entries in history. Exclude client-only receivables
+and D11 supplier payments. When integrated, a job with no net collections returns `{status:"available",data:
 {amount:"0.00"}}`. Until integration, keep `NOT_INTEGRATED`. Confirm the mapping from actual
 settlement amounts to D12's net CLP basis if customer documents include VAT before enabling the
 adapter. Preserve exact decimal arithmetic and the port's 16-integer-digit/two-decimal limit.
@@ -133,6 +168,15 @@ gate closure, and later payments leave the immutable closure snapshot intact.
 | CP-54–56 | Post `20000.00` against the `80000.00` CXP-01 and verify `60000.00` plus the dated history. Replay, then try a negative payment and a nonexistent source document/target. Verify one payment and the same balance. |
 | Concurrent writes | Send the same payment key in parallel and verify one payment. Reuse the key with a different amount and verify 409. With `70000.00` remaining, send two payments of `50000.00` using different keys. Verify one commit, one balance conflict and `20000.00` remaining. |
 | D3 and D12 | Race client reassignment against receivable registration and verify one consistent relationship. For OBR-003, the fixture's `30000.00` paid contributes to the collected sum, subject to the agreed CLP basis. Its `70000.00` remaining, client-only CXC-03 and supplier payments contribute nothing. |
+
+Add the following cases if the backlog extensions are approved. They are separate from the
+existing issue acceptance checks.
+
+| Backlog case | Verify |
+| --- | --- |
+| HU-22 · overdue days | Freeze the business date at 2026-12-12. Highlight CXC-01 with 17 days past due, keep a positive-balance invoice due that day pending, and exclude the paid CXC-03 from overdue results. |
+| HU-23 · monthly queue | Show December CXP-01 and CXP-02 with their suppliers and outstanding amounts. Add an earlier due document in December, one outside the month and one settled document. Verify due-date order and the agreed treatment of prior overdue documents. |
+| HU-22 and HU-23 · evidence and reversal | Record a manual payment with agreed evidence, reverse it and verify both entries remain visible with their link, actor, date and reason. For the CXC-01 example, a full reversal restores `100000.00` outstanding and reduces OBR-003's net collections to `0.00` if this was its only receipt. For CXP-01, it restores `80000.00` outstanding without changing D12. Repeat the reversal request and verify balances change only once. |
 
 These are proposed verification steps. Existing execution status remains in the
 [MVP fixtures and cases](mvp-v1-test-data-and-cases.md#e-cobros-y-pagos).
