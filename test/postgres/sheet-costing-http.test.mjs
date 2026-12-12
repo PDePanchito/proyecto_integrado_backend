@@ -34,6 +34,17 @@ after(async () => {
   await h.db.transaction(async m => {
     const ids = Object.values(h.accounts).map(a => a.id);
     // Teardown only this suite's disposable histories; restore every guard before commit.
+    for (const table of ['receivable_receipts', 'receivable_payments']) {
+      await m.query(`DELETE FROM public.${table} WHERE document_id IN (
+        SELECT id FROM public.receivable_documents WHERE client_id=ANY($1::int[]))`, [h.clientIds]);
+    }
+    await m.query('DELETE FROM public.receivable_documents WHERE client_id=ANY($1::int[])', [h.clientIds]);
+    await m.query('UPDATE public.job_budgets SET linked_version_id=NULL WHERE client_id=ANY($1::int[])', [h.clientIds]);
+    await m.query('ALTER TABLE public.job_budget_versions DISABLE TRIGGER job_budget_versions_history');
+    await m.query(`DELETE FROM public.job_budget_versions WHERE budget_id IN (
+      SELECT id FROM public.job_budgets WHERE client_id=ANY($1::int[]))`, [h.clientIds]);
+    await m.query('DELETE FROM public.job_budgets WHERE client_id=ANY($1::int[])', [h.clientIds]);
+    await m.query('ALTER TABLE public.job_budget_versions ENABLE TRIGGER job_budget_versions_history');
     for (const table of ['labor_rates', 'job_closures', 'inventory_movements', 'inventory_movement_lines']) {
       await m.query(`ALTER TABLE public.${table} DISABLE TRIGGER ${table}_immutable`);
     }
@@ -165,6 +176,71 @@ test('real HTTP closure stores exact current labor/rate/material snapshot and fo
   for (const type of ['egreso_obra', 'devolucion_obra']) await h.error(await h.request('POST', '/inventory/movements', {
     type, jobId: job.id, warehouseId: warehouse.id, occurredAt: new Date().toISOString(),
     lines: [{ itemId: item.id, quantity: '1' }] }, { role: 'warehouse' }), 409, 'JOB_CLOSED');
+});
+
+test('real closure captures approved net budget and costs while later payments update only live collections', async () => {
+  const applied = await rate('12.34'), job = await h.create();
+  const sheet = await h.success(await submit(await ready(await draft(job))));
+  await materials(job);
+
+  const finance = { role: 'finance' };
+  const { budget, version: quote } = await h.success(await h.request('POST', '/budgets', {
+    jobId: job.id, clientId: job.client.id, discountRate: '0.10',
+    lines: [
+      { kind: 'material', description: 'Material ficticio', quantity: '2.500', unitPrice: '12000.01' },
+      { kind: 'labor', description: 'Instalación ficticia', quantity: '3.000', unitPrice: '18000.00' },
+    ],
+  }, finance), 201);
+  const budgetPath = `/budgets/${budget.id}`, versionPath = `${budgetPath}/versions/${quote.id}`;
+  const sent = await h.success(await h.request('POST', `${versionPath}/send`, { version: quote.version }, finance));
+  const approved = await h.success(await h.request('POST', `${versionPath}/decision`, { version: sent.version, decision: 'approve' }, finance));
+  assert.equal(approved.status, 'approved');
+  assert.equal(approved.netSubtotal, '75600.03');
+  assert.equal(approved.total, '89964.04');
+  const linked = await h.success(await h.request('POST', `${versionPath}/link`, { version: approved.version }, finance));
+  assert.equal(linked.linkedVersionId, approved.id);
+
+  const document = await h.success(await h.request('POST', '/receivables', {
+    clientId: job.client.id, jobId: job.id, documentNumber: 'C1-' + randomUUID(), amount: approved.total, dueOn: '2026-12-31',
+  }, finance), 201);
+  const documentPath = `/receivables/${document.id}`, paymentsPath = `${documentPath}/payments`;
+  const pay = (body, key) => h.request('POST', paymentsPath, body, { ...finance, key }).then(r => h.success(r, 201));
+  const first = { paidOn: '2026-12-04', amount: '30000.01', reference: 'C1-PARTIAL' }, firstKey = randomUUID();
+  const partial = await pay(first, firstKey);
+  assert.equal(partial.balance, '59964.03');
+  assert.deepEqual(await pay(first, firstKey), partial);
+
+  const before = await costs(job);
+  const expectedBudget = { status: 'available', budgetKey: String(budget.id), versionKey: String(approved.id), amount: '75600.03' };
+  assert.deepEqual(before.budget, expectedBudget);
+  assert.deepEqual(before.labor.contributions, [contribution(sheet, applied, '3.125', '38.56250')]);
+  assert.deepEqual(before.realCost, { amount: '43.56250', knownAmount: '43.56250', partial: false });
+  assert.deepEqual(before.estimatedMargin, { status: 'available', amount: '75556.46750' });
+  assert.deepEqual(before.collected, { status: 'available', amount: '30000.01' });
+
+  const { jobId, status, ...closure } = await h.success(await close(job));
+  assert.equal(jobId, job.id);
+  assert.equal(status, 'finalizada');
+  assert.deepEqual(closure.snapshot.budget, expectedBudget);
+  assert.equal(closure.snapshot.realCost, '43.56250');
+  assert.deepEqual(closure.snapshot.sheetFacts, goodFacts);
+  assert.equal(Object.hasOwn(closure.snapshot, 'collected'), false);
+  assert.deepEqual(await costs(job), { ...before, status, closure });
+
+  const final = { paidOn: '2026-12-05', amount: '59964.03', reference: 'C1-FINAL' }, finalKey = randomUUID();
+  const settled = await pay(final, finalKey);
+  assert.equal(settled.balance, '0.00');
+  assert.deepEqual(await pay(final, finalKey), settled);
+  assert.deepEqual(await pay(first, firstKey), partial);
+  assert.deepEqual(await h.success(await h.request('GET', paymentsPath, undefined, finance)),
+    { items: [settled.payment, partial.payment], total: 2, limit: 20, offset: 0 });
+  const paid = await h.success(await h.request('GET', documentPath, undefined, finance));
+  assert.deepEqual(paid, { ...document, paidAmount: '89964.04', paymentCount: 2, balance: '0.00', status: 'paid' });
+
+  assert.deepEqual(await costs(job), { ...before, status, closure, collected: { status: 'available', amount: '89964.04' } });
+  assert.deepEqual(await h.success(await h.request('GET', budgetPath, undefined, finance)), linked);
+  assert.deepEqual(await h.success(await h.request('GET', versionPath, undefined, finance)), approved);
+  assert.deepEqual(await h.db.query('SELECT snapshot FROM public.job_closures WHERE job_id=$1', [job.id]), [{ snapshot: closure.snapshot }]);
 });
 
 test('HTTP costing follows approval → pending correction → approved correction as 1→0→1 with the new rate', async () => {
