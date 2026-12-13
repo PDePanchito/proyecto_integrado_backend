@@ -1,0 +1,189 @@
+{
+  "caso": "CP-48-pantalla",
+  "environment": {
+    "fechaHoraChile": "13-12-26, 00:02:02",
+    "instanteUTC": "2026-12-13T03:02:02.192Z",
+    "backendCommit": "998c57c",
+    "frontendCommit": "1f8db47",
+    "grupo": "d6",
+    "baseDatos": "omega_v2_d6",
+    "baseAuditoria": "omega_audit_v2_d6"
+  },
+  "resumen": {
+    "tecnico2": [
+      {
+        "ruta": "/api/files/1/content",
+        "status": 404,
+        "code": "NOT_FOUND"
+      },
+      {
+        "ruta": "/api/files/1",
+        "status": 404,
+        "code": "NOT_FOUND"
+      },
+      {
+        "ruta": "/api/files/2/content",
+        "status": 404,
+        "code": "NOT_FOUND"
+      },
+      {
+        "ruta": "/api/files/999/content",
+        "status": 404,
+        "code": "NOT_FOUND"
+      }
+    ],
+    "sinSesion": {
+      "ruta": "/api/files/1/content",
+      "status": 401,
+      "code": "SESSION_REQUIRED"
+    },
+    "controlGerencia": {
+      "status": 200,
+      "hoja": 1,
+      "tipo": "before"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-13T03:02:02.092Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-13T11:02:02.081Z",
+        "idleExpiresAt": "2026-12-13T03:32:02.081Z"
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:02.125Z",
+      "actor": "tecnico2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 8,
+          "displayName": "Técnico Demo Dos",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-13T11:02:02.119Z",
+        "idleExpiresAt": "2026-12-13T03:32:02.119Z"
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:02.143Z",
+      "actor": "tecnico2.demo",
+      "label": "/api/files/1/content (tecnico2.demo)",
+      "method": "GET",
+      "path": "/api/files/1/content",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:02.156Z",
+      "actor": "tecnico2.demo",
+      "label": "/api/files/1 (tecnico2.demo)",
+      "method": "GET",
+      "path": "/api/files/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:02.165Z",
+      "actor": "tecnico2.demo",
+      "label": "/api/files/2/content (tecnico2.demo)",
+      "method": "GET",
+      "path": "/api/files/2/content",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:02.173Z",
+      "actor": "tecnico2.demo",
+      "label": "/api/files/999/content (tecnico2.demo)",
+      "method": "GET",
+      "path": "/api/files/999/content",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:02.175Z",
+      "actor": "tecnico2.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-13T03:02:02.189Z",
+      "actor": "gerencia.demo",
+      "label": "archivo 1 (Gerencia, control)",
+      "method": "GET",
+      "path": "/api/files/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "kind": "photo",
+        "slot": "before",
+        "jobId": 1,
+        "sheetId": 1,
+        "contentType": "image/jpeg",
+        "byteSize": 14180,
+        "checksumSha256": "f3cba79473ad1bb7c01d267fe8160df659dae40e9f868c767a72e3ef1891ab9f",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-13T02:38:43.209Z",
+        "immutableAt": "2026-12-13T02:41:10.700Z"
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:02.192Z",
+      "actor": "gerencia.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}
