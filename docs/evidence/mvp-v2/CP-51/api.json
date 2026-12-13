@@ -1,0 +1,89 @@
+{
+  "caso": "CP-51",
+  "environment": {
+    "fechaHoraChile": "12-12-26, 22:11:37",
+    "instanteUTC": "2026-12-13T01:11:37.526Z",
+    "backendCommit": "afbf4c7",
+    "frontendCommit": "af5701c",
+    "grupo": "g6",
+    "baseDatos": "omega_v2_g6",
+    "baseAuditoria": "omega_audit_v2_g6"
+  },
+  "resumen": {
+    "via": "misma petición reenviada dos veces desde el navegador, con la misma clave de idempotencia y el mismo cuerpo",
+    "reenvios": [
+      {
+        "estado": 201,
+        "mismoAbonoId": true,
+        "mismoRecibo": true
+      },
+      {
+        "estado": 201,
+        "mismoAbonoId": true,
+        "mismoRecibo": true
+      }
+    ],
+    "saldo": "70000.00",
+    "abonos": 1
+  },
+  "capturas": [
+    "pantalla-tras-reenvio-y-recarga.png"
+  ],
+  "interacciones": [
+    {
+      "at": "2026-12-13T01:11:37.521Z",
+      "actor": "finanzas.demo",
+      "label": "CXC-01 tras reenviar ABO-01",
+      "method": "GET",
+      "path": "/api/receivables/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "documentNumber": "FV-DEMO-0001",
+        "clientId": 1,
+        "clientName": "Agrícola Los Aromos Demo SpA",
+        "jobId": 3,
+        "jobName": "Revisión de túnel de frío (demo, finalizada)",
+        "currency": "CLP",
+        "amount": "100000.00",
+        "paidAmount": "30000.00",
+        "balance": "70000.00",
+        "paymentCount": 1,
+        "dueOn": "2026-11-25",
+        "status": "overdue"
+      }
+    },
+    {
+      "at": "2026-12-13T01:11:37.526Z",
+      "actor": "finanzas.demo",
+      "label": "historial de CXC-01 tras reenvío",
+      "method": "GET",
+      "path": "/api/receivables/1/payments",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 2,
+            "documentId": 1,
+            "paidOn": "2026-12-12",
+            "amount": "30000.00",
+            "reference": "TRANSF-DEMO-11",
+            "registeredAt": "2026-12-13T01:10:31.755Z",
+            "registeredBy": {
+              "id": 3,
+              "username": "finanzas.demo",
+              "displayName": "Analista Finanzas Demo"
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

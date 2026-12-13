@@ -2,7 +2,7 @@
 
 Responsable: Moisés Castillo. Revisión: Francisco. Tarea: [MVP-V1 (backend #19)](https://github.com/PDePanchito/proyecto_integrado_backend/issues/19).
 
-**Estado: ronda V2 del 11-12-2026 en local, completada con evidencia del 12-12-2026.** De 60 casos, 46 aprobados, 10 bloqueados, 4 sin ejecutar y ninguno fallido. El [registro de ejecución](#registro-de-ejecución) resume los entornos y lo que falta. Este documento define los datos y los pasos para probar el MVP, y guarda los resultados de [MVP-V2 (backend #20)](https://github.com/PDePanchito/proyecto_integrado_backend/issues/20).
+**Estado: ronda V2 del 11-12-2026 en local, completada con evidencia del 12-12-2026.** De 60 casos, 50 aprobados, 10 bloqueados y ninguno sin ejecutar ni fallido. El [registro de ejecución](#registro-de-ejecución) resume los entornos y lo que falta. Este documento define los datos y los pasos para probar el MVP, y guarda los resultados de [MVP-V2 (backend #20)](https://github.com/PDePanchito/proyecto_integrado_backend/issues/20).
 
 Los datos están en [`test/fixtures/mvp-v1-dataset.json`](../test/fixtures/mvp-v1-dataset.json). Ese archivo es la fuente única: las tablas de este documento lo resumen. `yarn test` comprueba que los datos sean consistentes (referencias, RUT, roles, saldos esperados) y que cada caso tenga todos sus campos.
 
@@ -239,10 +239,10 @@ Disponibilidad indica si la función ya existe en `master` al 12-12-2026. Estado
 | CP-47 | Archivo no permitido o sobre el límite | B5 | Ejecutable | Bloqueado |
 | CP-48 | Evidencia ajena por id o enlace | B5 | Ejecutable | Aprobado |
 | CP-49 | Fallo de subida durante el envío | B5, D6 | Ejecutable | Bloqueado |
-| CP-50 | Abono parcial a una cuenta por cobrar | D10 | Ejecutable | No ejecutado |
-| CP-51 | Doble envío del abono | D10 | Ejecutable | No ejecutado |
-| CP-52 | Abono con monto no válido | D10 | Ejecutable | No ejecutado |
-| CP-53 | Cálculo de vencimientos | D10 | Ejecutable | No ejecutado |
+| CP-50 | Abono parcial a una cuenta por cobrar | D10 | Ejecutable | Aprobado |
+| CP-51 | Doble envío del abono | D10 | Ejecutable | Aprobado |
+| CP-52 | Abono con monto no válido | D10 | Ejecutable | Aprobado |
+| CP-53 | Cálculo de vencimientos | D10 | Ejecutable | Aprobado |
 | CP-54 | Pago parcial a proveedor | D11 | Bloqueado | Bloqueado |
 | CP-55 | Doble envío del pago | D11 | Bloqueado | Bloqueado |
 | CP-56 | Pago no válido o con referencia inexistente | D11 | Bloqueado | Bloqueado |
@@ -945,9 +945,9 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
   1. Registrar ABO-01 por 30.000 con referencia TRANSF-DEMO-11.
   2. Abrir el historial de CXC-01.
 - **Resultado esperado:** El saldo de CXC-01 queda en 70.000. El historial muestra fecha, monto, referencia y `finanzas.demo`.
-- **Resultado real:** _Pendiente_
-- **Evidencia:** _Pendiente_
-- **Estado:** No ejecutado
+- **Resultado real:** 12-12-2026, local, backend `afbf4c7` y frontend `af5701c`. CXC-01 a CXC-03 y ABO-02 se cargaron por API ([escenario](evidence/mvp-v2/escenario-d10/api.json)). Con `finanzas.demo`, ABO-01 se registró en Cobros por 30.000 con TRANSF-DEMO-11. CXC-01 quedó con saldo 70.000. El historial muestra la fecha, el monto, la referencia y el responsable (la pantalla muestra el nombre de `finanzas.demo`).
+- **Evidencia:** [Respuestas de la API](evidence/mvp-v2/CP-50/api.json) · [captura del historial](evidence/mvp-v2/CP-50/pantalla-abono-historial.png)
+- **Estado:** Aprobado
 
 ### CP-51 · Doble envío del abono
 
@@ -958,9 +958,9 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
   1. Reenviar la misma petición de ABO-01 desde la pestaña de red.
   2. Consultar CXC-01.
 - **Resultado esperado:** El saldo sigue en 70.000 y el historial tiene un solo abono de 30.000.
-- **Resultado real:** _Pendiente_
-- **Evidencia:** _Pendiente_
-- **Estado:** No ejecutado
+- **Resultado real:** 12-12-2026, local, mismos commits. La petición de ABO-01 que envió la pantalla se reenvió dos veces desde el navegador, con la misma clave de idempotencia y el mismo cuerpo. Las dos respuestas fueron 201 con el recibo original (mismo abono, saldo 70.000). Después de recargar, CXC-01 sigue con saldo 70.000 y un solo abono de 30.000.
+- **Evidencia:** [Respuestas de la API](evidence/mvp-v2/CP-51/api.json) · [captura tras recargar](evidence/mvp-v2/CP-51/pantalla-tras-reenvio-y-recarga.png)
+- **Estado:** Aprobado
 
 ### CP-52 · Abono con monto no válido
 
@@ -971,9 +971,9 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
   1. Registrar un abono de 0 a CXC-01.
   2. Registrar un abono de -5.000, también llamando directamente la API.
 - **Resultado esperado:** Ambos abonos se rechazan con un error de validación del monto. El saldo sigue en 70.000.
-- **Resultado real:** _Pendiente_
-- **Evidencia:** _Pendiente_
-- **Estado:** No ejecutado
+- **Resultado real:** 12-12-2026, local, mismos commits. En Cobros, el formulario marca 0 y -5000 como inválidos y no los envía. Por API, los montos `"0"`, `"0.00"`, `"-5000"`, `"-5000.00"` y el número -5000 respondieron 400 `VALIDATION_FAILED` en `amount`. El saldo siguió en 70.000 con un solo abono.
+- **Evidencia:** [Respuestas de la API](evidence/mvp-v2/CP-52/api.json) · [captura con 0](evidence/mvp-v2/CP-52/pantalla-monto-cero.png) · [captura con -5000](evidence/mvp-v2/CP-52/pantalla-monto-negativo.png)
+- **Estado:** Aprobado
 
 ### CP-53 · Cálculo de vencimientos
 
@@ -983,9 +983,9 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
 - **Pasos:**
   1. Abrir la vista de documentos pendientes y vencidos.
 - **Resultado esperado:** CXC-01 aparece vencido con saldo 70.000. CXC-02 aparece pendiente y no vencido con saldo 50.000. CXC-03 aparece pagado y no vencido.
-- **Resultado real:** _Pendiente_
-- **Evidencia:** _Pendiente_
-- **Estado:** No ejecutado
+- **Resultado real:** 12-12-2026, local, mismos commits. En Cobros, CXC-01 aparece Vencido con saldo 70.000, CXC-02 Pendiente con 50.000 y CXC-03 Pagado con 0. El filtro Vencido muestra solo CXC-01. La API devuelve los mismos estados.
+- **Evidencia:** [Respuestas de la API](evidence/mvp-v2/CP-53/api.json) · [captura de la lista](evidence/mvp-v2/CP-53/pantalla-documentos.png) · [captura del filtro Vencido](evidence/mvp-v2/CP-53/pantalla-vencidos.png)
+- **Estado:** Aprobado
 
 ### CP-54 · Pago parcial a proveedor
 
@@ -1098,9 +1098,9 @@ Durante V2, al ejecutar un caso:
 - **Datos:** el dataset de este documento, cargado una vez en una base plantilla. Cada grupo de casos corrió sobre su propia copia de PostgreSQL y su propia base de auditoría en MongoDB, así que ningún caso cambió los datos de otro.
 - **Evidencia agregada el 12-12:** corridas publicadas por Francisco en el sitio y la API publicados, y en CI. CP-09 se aprobó con su espera natural de 1.810 s en el sitio ([backend #11](https://github.com/PDePanchito/proyecto_integrado_backend/issues/11#issuecomment-7656989778)). CP-41, CP-42, CP-44 y CP-46 se aprobaron por API con el catálogo de prueba ([backend #40](https://github.com/PDePanchito/proyecto_integrado_backend/issues/40#issuecomment-7655138482)) y CP-48 con un segundo Técnico en el sitio. CP-01, CP-04, CP-10, CP-36 a CP-40 y CP-59 suman variantes con su enlace. En cada caso, lo que falta probar en pantalla o en un dispositivo físico queda anotado como pendiente aparte.
 - **Hojas de servicio:** el 11-12 CP-41 a CP-44, CP-46, CP-48, CP-49 y CP-58 se probaron por API con el tipo de servicio marcador habilitado mediante un ajuste local. Desde el 12-12, `master` trae un catálogo de prueba que se activa con `SERVICE_SHEET_DEMO_CATALOG=true`; sin él, la API no permite crear una hoja ([evidencia del 11-12](evidence/mvp-v2/catalogo-hojas/api.json)). El catálogo real de FYAG sigue pendiente.
-- **Resultado:** de 60 casos, 46 aprobados, 10 bloqueados, 4 sin ejecutar y ninguno fallido.
+- **Cobros (D10), 12-12:** CP-50 a CP-53 corrieron en local con backend `afbf4c7` y frontend `af5701c`, sobre su propia copia de la base. Antes, Francisco había probado en CI, por API, un abono parcial, el pago del saldo y sus reintentos ([backend #16](https://github.com/PDePanchito/proyecto_integrado_backend/issues/16#issuecomment-7657507598)).
+- **Resultado:** de 60 casos, 50 aprobados, 10 bloqueados y ninguno sin ejecutar ni fallido.
 - **Evidencia:** [`evidence/mvp-v2/`](evidence/mvp-v2/), una carpeta por caso de la ronda local, más los enlaces a las corridas publicadas. Las respuestas HTTP se guardaron sin cookies ni frases de prueba y las capturas muestran solo datos ficticios.
-- **Sin ejecutar:** CP-50 a CP-53. D10 se integró el 12-12 ([backend #68](https://github.com/PDePanchito/proyecto_integrado_backend/pull/68), [frontend #90](https://github.com/PDePanchito/proyecto_integrado_frontend/pull/90)), después de la ronda local. Como variante en CI, Francisco probó por API un abono parcial, el pago del saldo después del cierre y sus reintentos sin pagos duplicados ([backend #16](https://github.com/PDePanchito/proyecto_integrado_backend/issues/16#issuecomment-7657507598)). Falta la corrida con CXC-01 a CXC-03 y la vista de vencimientos.
 - **Controles de sesión pendientes fuera de los 60 casos:** la desactivación entre dispositivos físicos, el vencimiento absoluto natural de ocho horas y el aviso de bloqueo con una cuenta aislada, sin usar las cuentas de la presentación ([backend #20](https://github.com/PDePanchito/proyecto_integrado_backend/issues/20#issuecomment-7657532718)).
 - **Bloqueados:**
   - Cuentas por pagar (D11): CP-14 y CP-54 a CP-56. Francisco pidió mantenerlos bloqueados hasta poder ejecutarlos ([frontend #26](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26#issuecomment-7654549196)). El paso 1 de CP-14 ya se puede ejecutar con D10.
