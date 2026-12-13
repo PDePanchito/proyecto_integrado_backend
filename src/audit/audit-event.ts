@@ -131,6 +131,12 @@ const purchaseOrderEvent = z.strictObject({
   module: z.literal('purchase_orders'), entity: z.literal('purchase_order'), recordId, outcome: z.literal('success'),
 });
 
+const payableEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(), actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+  module: z.literal('payables'), entity: z.literal('payable'), recordId, outcome: z.literal('success'),
+});
+const payableDetails = z.strictObject({ supplierId: recordId });
+
 const authUser = z.strictObject({ kind: z.literal('user'), userId: recordId });
 const authSystem = z.strictObject({ kind: z.literal('system') });
 const authEvent = z.strictObject({
@@ -145,6 +151,8 @@ export const auditEventSchema = z.discriminatedUnion('action', [
   ...budgetAuditActions.map(action => budgetEvent.extend({ action: z.literal(action) })),
   receivableEvent.extend({ action: z.literal('receivable.create'), details: receivableDetails }),
   receivableEvent.extend({ action: z.literal('receivable.payment'), details: receivableDetails.extend({ paymentId: recordId }) }),
+  payableEvent.extend({ action: z.literal('payable.create'), details: payableDetails }),
+  payableEvent.extend({ action: z.literal('payable.payment'), details: payableDetails.extend({ paymentId: recordId }) }),
   purchaseOrderEvent.extend({ action: z.literal('purchase_order.create'),
     details: z.strictObject({ supplierId: recordId, lineCount: z.int().min(1).max(100) }) }),
   authSuccess.extend({ action: z.literal('auth.logout') }),

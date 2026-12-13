@@ -105,6 +105,9 @@ document and how that relationship would coexist with client-only documents.
 
 ## D11 supplier documents
 
+The [D11 MVP API contract](payables-api-contract.md) defines the implemented slice. The wider
+source-reference proposal below is for future review.
+
 `POST /payables` proposes `{supplierId, documentNumber?, purchaseOrderId?, amount, dueOn}` with at
 least one verified source reference. Use an active D1 supplier at registration. Resolve a D9
 `purchaseOrderId` to an existing order for the same supplier and show its `orderNumber`. For a

@@ -13,7 +13,7 @@ const amount = z.string().regex(/^\d+(?:\.\d+)?$/, 'INVALID_FORMAT')
     return (whole.replace(/^0+(?=\d)/, '') + '.' + fraction.padEnd(2, '0'));
   });
 const text = z.string().refine(withoutControls, 'INVALID_FORMAT').trim().min(1, 'REQUIRED').max(200, 'OUT_OF_RANGE');
-const document = z.strictObject({
+export const receivableDocumentSchema = z.strictObject({
   clientId: id, jobId: id.optional().transform(value => value ?? null), documentNumber: text, amount, dueOn: civilDate,
 });
 const payment = z.strictObject({ paidOn: civilDate, amount, reference: text });
@@ -24,7 +24,7 @@ const page = { limit: queryInt(1, 100).default(20), offset: queryInt(0, 21474836
 const documents = z.strictObject({ status: z.enum(['pending', 'overdue', 'paid']).optional(), ...page });
 const payments = z.strictObject(page);
 
-export const documentInput = (body: unknown) => parseJobInput(document, body);
+export const documentInput = (body: unknown) => parseJobInput(receivableDocumentSchema, body);
 export const paymentInput = (body: unknown) => parseJobInput(payment, body);
 export const documentsQuery = (query: unknown) => parseJobInput(documents, query, 'query');
 export const paymentsQuery = (query: unknown) => parseJobInput(payments, query, 'query');

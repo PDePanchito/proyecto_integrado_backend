@@ -1,7 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import type { AuditEvent } from './audit-event';
 
-type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client' | 'supplier' | 'account' | 'labor_rate' | 'file' | 'service_sheet' | 'budget' | 'receivable' | 'purchase_order';
+type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client' | 'supplier' | 'account' | 'labor_rate' | 'file' | 'service_sheet' | 'budget' | 'receivable' | 'purchase_order' | 'payable';
 type Target = { kind: Kind; id: number };
 export type AuditReference = Target & { label: string | null };
 type Lookup = 'account' | 'warehouse' | 'movement' | 'job' | 'item';
@@ -37,6 +37,9 @@ function targets(event: AuditEvent): { record: Target | null; related: Target[] 
     case 'auth.account_reactivate':
     case 'auth.account_change_denied':
       return { record: target('account', event.recordId)[0] ?? null, related: [] };
+    case 'payable.create':
+    case 'payable.payment':
+      return { record: { kind: 'payable', id: event.recordId }, related: target('supplier', event.details.supplierId) };
     case 'receivable.create':
     case 'receivable.payment':
       return { record: { kind: 'receivable', id: event.recordId }, related: target('job', event.details.jobId) };
@@ -121,6 +124,8 @@ function details(event: AuditEvent) {
     }
     case 'receivable.create':
     case 'receivable.payment':
+    case 'payable.create':
+    case 'payable.payment':
     case 'purchase_order.create':
     case 'budget.create':
     case 'budget.revise':
