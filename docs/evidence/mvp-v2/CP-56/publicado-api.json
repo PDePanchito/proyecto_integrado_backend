@@ -1,0 +1,72 @@
+{
+  "base": "sitio publicado: frontend c7e9cf7 (Worker fd91a39a), backend 2044f38",
+  "run": "2026-12-13T14:11:54.163Z",
+  "nota": "Primero, sin cuentas por pagar en el sitio: rechazos contra el documento 9999. Después de CP-54: pago de -20.000 a la factura QA-D4-20261212-01 (id 1).",
+  "calls": [
+    {
+      "label": "lista antes",
+      "request": "GET /api/payables",
+      "status": 200,
+      "code": null,
+      "total": 0
+    },
+    {
+      "label": "pago -20.000 (documento 9999)",
+      "request": "POST /api/payables/9999/payments",
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "amount",
+          "code": "INVALID_FORMAT"
+        }
+      ]
+    },
+    {
+      "label": "pago 20.000 a documento inexistente",
+      "request": "POST /api/payables/9999/payments",
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    {
+      "label": "registrar FAC-DEMO-9999 sin recepción",
+      "request": "POST /api/payables",
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    {
+      "label": "lista después",
+      "request": "GET /api/payables",
+      "status": 200,
+      "code": null,
+      "total": 0
+    }
+  ],
+  "despuesDeCp54": [
+    {
+      "label": "pago -20.000 a QA-D4-20261212-01",
+      "request": "POST /api/payables/1/payments",
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "amount",
+          "code": "INVALID_FORMAT"
+        }
+      ]
+    },
+    {
+      "label": "detalle",
+      "request": "GET /api/payables/1",
+      "status": 200,
+      "balance": "60000.00",
+      "paymentCount": 1
+    },
+    {
+      "label": "historial",
+      "request": "GET /api/payables/1/payments",
+      "status": 200,
+      "total": 1
+    }
+  ]
+}
