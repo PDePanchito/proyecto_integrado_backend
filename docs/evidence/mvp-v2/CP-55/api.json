@@ -1,0 +1,95 @@
+{
+  "caso": "CP-55",
+  "environment": {
+    "fechaHoraChile": "13-12-26, 06:13:49",
+    "instanteUTC": "2026-12-13T09:13:49.368Z",
+    "backendCommit": "2044f38",
+    "frontendCommit": "c7e9cf7",
+    "grupo": "d11v2",
+    "baseDatos": "omega_v2_d11v2",
+    "baseAuditoria": "omega_audit_v2_d11v2"
+  },
+  "resumen": {
+    "reenvio": "201 pago id=1 saldo=60000.00",
+    "saldo": "60000.00",
+    "pagos": 1,
+    "pago": [
+      "2026-12-13 20000.00 TRANSF-DEMO-21 finanzas.demo"
+    ]
+  },
+  "reenvio": {
+    "como": "fetch desde la misma sesión del navegador con la misma Idempotency-Key y el mismo cuerpo de PAG-01",
+    "status": 201,
+    "respuesta": {
+      "balance": "60000.00",
+      "payment": {
+        "id": 1,
+        "amount": "20000.00",
+        "paidOn": "2026-12-13",
+        "reference": "TRANSF-DEMO-21",
+        "documentId": 2,
+        "registeredAt": "2026-12-13T08:13:01.830Z",
+        "registeredBy": {
+          "id": 3,
+          "username": "finanzas.demo",
+          "displayName": "Analista Finanzas Demo"
+        }
+      }
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-13T09:13:49.342Z",
+      "actor": "finanzas.demo",
+      "label": "detalle CXP-01",
+      "method": "GET",
+      "path": "/api/payables/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "documentNumber": "FAC-DEMO-2001",
+        "supplierId": 2,
+        "supplierName": "Cobres y Aislantes Demo Ltda.",
+        "currency": "CLP",
+        "amount": "80000.00",
+        "paidAmount": "20000.00",
+        "balance": "60000.00",
+        "paymentCount": 1,
+        "dueOn": "2026-12-20",
+        "status": "pending"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.349Z",
+      "actor": "finanzas.demo",
+      "label": "historial CXP-01",
+      "method": "GET",
+      "path": "/api/payables/2/payments",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 1,
+            "documentId": 2,
+            "paidOn": "2026-12-13",
+            "amount": "20000.00",
+            "reference": "TRANSF-DEMO-21",
+            "registeredAt": "2026-12-13T08:13:01.830Z",
+            "registeredBy": {
+              "id": 3,
+              "username": "finanzas.demo",
+              "displayName": "Analista Finanzas Demo"
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

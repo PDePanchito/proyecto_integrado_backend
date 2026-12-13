@@ -1,0 +1,344 @@
+{
+  "caso": "D11-escenario-v1",
+  "environment": {
+    "fechaHoraChile": "13-12-26, 03:29:49",
+    "instanteUTC": "2026-12-13T06:29:49.146Z",
+    "backendCommit": "2044f38",
+    "frontendCommit": "c7e9cf7",
+    "grupo": "d11v2",
+    "baseDatos": "omega_v2_d11v2",
+    "baseAuditoria": "omega_audit_v2_d11v2"
+  },
+  "resumen": {
+    "M01": "201 id=1",
+    "M02": "201 id=2",
+    "M03": "201 id=3",
+    "CXC-01": "201 id=1 saldo=100000.00",
+    "CXP-02": "201 id=1 saldo=2079000.00 estado=pending",
+    "lista": [
+      "1:FAC-DEMO-1001:Refrigeración Sur Demo SpA:2079000.00:pending"
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-13T06:29:48.952Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-13T14:29:48.887Z",
+        "idleExpiresAt": "2026-12-13T06:59:48.887Z"
+      }
+    },
+    {
+      "at": "2026-12-13T06:29:49.014Z",
+      "actor": "bodega.demo",
+      "label": "ingreso M01",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "occurredAt": "2026-11-20T12:00:00.000Z",
+        "supplierId": 1,
+        "documentNumber": "FAC-DEMO-1001",
+        "purchaseOrderReference": "OC-DEMO-0001",
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "24",
+            "unitCost": "85000"
+          }
+        ]
+      },
+      "idempotencyKey": "11007d3e-64cf-4e81-b1f2-0279803eda59",
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "folio": "MOV-1",
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "supplierId": 1,
+        "documentNumber": "FAC-DEMO-1001",
+        "purchaseOrderReference": "OC-DEMO-0001",
+        "jobId": null,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-11-20T12:00:00.000Z",
+        "createdAt": "2026-12-13T06:29:48.984Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 1,
+            "lineNumber": 1,
+            "itemId": 1,
+            "unit": "UN",
+            "quantity": "24.000",
+            "stockDelta": "24.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-13T06:29:49.028Z",
+      "actor": "bodega.demo",
+      "label": "ingreso M02",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "occurredAt": "2026-11-20T12:00:00.000Z",
+        "supplierId": 1,
+        "documentNumber": "FAC-DEMO-1001",
+        "purchaseOrderReference": "OC-DEMO-0001",
+        "lines": [
+          {
+            "itemId": 2,
+            "quantity": "6",
+            "unitCost": "6500"
+          }
+        ]
+      },
+      "idempotencyKey": "06e5f12f-386e-4d14-90ef-57deb6c2930d",
+      "status": 201,
+      "responseBody": {
+        "id": 2,
+        "folio": "MOV-2",
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "supplierId": 1,
+        "documentNumber": "FAC-DEMO-1001",
+        "purchaseOrderReference": "OC-DEMO-0001",
+        "jobId": null,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-11-20T12:00:00.000Z",
+        "createdAt": "2026-12-13T06:29:49.018Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 2,
+            "lineNumber": 1,
+            "itemId": 2,
+            "unit": "UN",
+            "quantity": "6.000",
+            "stockDelta": "6.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-13T06:29:49.046Z",
+      "actor": "bodega.demo",
+      "label": "ingreso M03",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "occurredAt": "2026-11-20T12:00:00.000Z",
+        "supplierId": 2,
+        "documentNumber": "FAC-DEMO-2001",
+        "purchaseOrderReference": null,
+        "lines": [
+          {
+            "itemId": 3,
+            "quantity": "50",
+            "unitCost": "1600"
+          }
+        ]
+      },
+      "idempotencyKey": "51a66b82-b76b-4950-ae68-fef40aa3fa0e",
+      "status": 201,
+      "responseBody": {
+        "id": 3,
+        "folio": "MOV-3",
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "supplierId": 2,
+        "documentNumber": "FAC-DEMO-2001",
+        "purchaseOrderReference": null,
+        "jobId": null,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-11-20T12:00:00.000Z",
+        "createdAt": "2026-12-13T06:29:49.033Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 3,
+            "lineNumber": 1,
+            "itemId": 3,
+            "unit": "M",
+            "quantity": "50.000",
+            "stockDelta": "50.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-13T06:29:49.050Z",
+      "actor": "bodega.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-13T06:29:49.078Z",
+      "actor": "finanzas.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "finanzas.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo",
+          "role": "finance"
+        },
+        "expiresAt": "2026-12-13T14:29:49.071Z",
+        "idleExpiresAt": "2026-12-13T06:59:49.071Z"
+      }
+    },
+    {
+      "at": "2026-12-13T06:29:49.105Z",
+      "actor": "finanzas.demo",
+      "label": "crear CXC-01",
+      "method": "POST",
+      "path": "/api/receivables",
+      "requestBody": {
+        "clientId": 1,
+        "jobId": 3,
+        "documentNumber": "FV-DEMO-0001",
+        "amount": "100000.00",
+        "dueOn": "2026-11-25"
+      },
+      "idempotencyKey": "45c0e1de-db95-4f40-b396-e1b0d236e0a5",
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "documentNumber": "FV-DEMO-0001",
+        "clientId": 1,
+        "clientName": "Agrícola Los Aromos Demo SpA",
+        "jobId": 3,
+        "jobName": "Revisión de túnel de frío (demo, finalizada)",
+        "currency": "CLP",
+        "amount": "100000.00",
+        "paidAmount": "0.00",
+        "balance": "100000.00",
+        "paymentCount": 0,
+        "dueOn": "2026-11-25",
+        "status": "overdue"
+      }
+    },
+    {
+      "at": "2026-12-13T06:29:49.125Z",
+      "actor": "finanzas.demo",
+      "label": "crear CXP-02",
+      "method": "POST",
+      "path": "/api/payables",
+      "requestBody": {
+        "supplierId": 1,
+        "documentNumber": "FAC-DEMO-1001",
+        "amount": "2079000.00",
+        "dueOn": "2026-12-20"
+      },
+      "idempotencyKey": "74f71f93-c8f0-4da4-965c-d3d3808824ee",
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "documentNumber": "FAC-DEMO-1001",
+        "supplierId": 1,
+        "supplierName": "Refrigeración Sur Demo SpA",
+        "currency": "CLP",
+        "amount": "2079000.00",
+        "paidAmount": "0.00",
+        "balance": "2079000.00",
+        "paymentCount": 0,
+        "dueOn": "2026-12-20",
+        "status": "pending"
+      }
+    },
+    {
+      "at": "2026-12-13T06:29:49.136Z",
+      "actor": "finanzas.demo",
+      "label": "lista de cuentas por pagar",
+      "method": "GET",
+      "path": "/api/payables",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "total": 1,
+        "items": [
+          {
+            "id": 1,
+            "dueOn": "2026-12-20",
+            "amount": "2079000.00",
+            "status": "pending",
+            "balance": "2079000.00",
+            "currency": "CLP",
+            "paidAmount": "0.00",
+            "supplierId": 1,
+            "paymentCount": 0,
+            "supplierName": "Refrigeración Sur Demo SpA",
+            "documentNumber": "FAC-DEMO-1001"
+          }
+        ],
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T06:29:49.145Z",
+      "actor": "finanzas.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

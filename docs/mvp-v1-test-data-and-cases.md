@@ -2,7 +2,7 @@
 
 Responsable: Moisés Castillo. Revisión: Francisco. Tarea: [MVP-V1 (backend #19)](https://github.com/PDePanchito/proyecto_integrado_backend/issues/19).
 
-**Estado: ronda V2 del 11-12-2026 en local, completada con evidencia del 12-12-2026.** De 60 casos, 55 aprobados, 5 bloqueados y ninguno sin ejecutar ni fallido. El [registro de ejecución](#registro-de-ejecución) resume los entornos y lo que falta. Este documento define los datos y los pasos para probar el MVP, y guarda los resultados de [MVP-V2 (backend #20)](https://github.com/PDePanchito/proyecto_integrado_backend/issues/20).
+**Estado: ronda V2 del 11-12-2026 en local, completada con evidencia del 12 y 13-12-2026.** De 60 casos, 59 aprobados, 1 bloqueado y ninguno sin ejecutar ni fallido. El [registro de ejecución](#registro-de-ejecución) resume los entornos y lo que falta. Este documento define los datos y los pasos para probar el MVP, y guarda los resultados de [MVP-V2 (backend #20)](https://github.com/PDePanchito/proyecto_integrado_backend/issues/20).
 
 Los datos están en [`test/fixtures/mvp-v1-dataset.json`](../test/fixtures/mvp-v1-dataset.json). Ese archivo es la fuente única: las tablas de este documento lo resumen. `yarn test` comprueba que los datos sean consistentes (referencias, RUT, roles, saldos esperados) y que cada caso tenga todos sus campos.
 
@@ -186,7 +186,7 @@ La pantalla registra actividad cuando se hace clic o se escribe en la página, c
 
 ## Casos de prueba
 
-Disponibilidad indica si la función ya existe en `master` al 12-12-2026. Estado guarda el resultado de la ronda V2: un caso "Bloqueado" indica qué falta y quién lo resuelve, y uno "No ejecutado" todavía no se prueba.
+Disponibilidad indica si la función ya existe en `master` al 13-12-2026. Estado guarda el resultado de la ronda V2: un caso "Bloqueado" indica qué falta y quién lo resuelve, y uno "No ejecutado" todavía no se prueba.
 
 | ID | Caso | Tarea | Disponibilidad | Estado |
 | --- | --- | --- | --- | --- |
@@ -203,7 +203,7 @@ Disponibilidad indica si la función ya existe en `master` al 12-12-2026. Estado
 | CP-11 | Supervisor solo ve las obras que supervisa | D3 | Ejecutable | Aprobado |
 | CP-12 | Consulta no puede modificar datos | B4, D4 | Ejecutable | Aprobado |
 | CP-13 | Bodega no recibe costos ni datos bancarios | D1, D2 | Ejecutable | Aprobado |
-| CP-14 | Técnico y Bodega no acceden a cobros ni pagos | D10, D11 | Bloqueado | Bloqueado |
+| CP-14 | Técnico y Bodega no acceden a cobros ni pagos | D10, D11 | Ejecutable | Aprobado |
 | CP-15 | RUT equivalente no crea un segundo cliente | B4 | Ejecutable | Aprobado |
 | CP-16 | RUT con dígito verificador inválido | B4, D1 | Ejecutable | Aprobado |
 | CP-17 | Un mismo RUT como cliente y proveedor | B4, D1 | Ejecutable | Aprobado |
@@ -243,9 +243,9 @@ Disponibilidad indica si la función ya existe en `master` al 12-12-2026. Estado
 | CP-51 | Doble envío del abono | D10 | Ejecutable | Aprobado |
 | CP-52 | Abono con monto no válido | D10 | Ejecutable | Aprobado |
 | CP-53 | Cálculo de vencimientos | D10 | Ejecutable | Aprobado |
-| CP-54 | Pago parcial a proveedor | D11 | Bloqueado | Bloqueado |
-| CP-55 | Doble envío del pago | D11 | Bloqueado | Bloqueado |
-| CP-56 | Pago no válido o con referencia inexistente | D11 | Bloqueado | Bloqueado |
+| CP-54 | Pago parcial a proveedor | D11 | Ejecutable | Aprobado |
+| CP-55 | Doble envío del pago | D11 | Ejecutable | Aprobado |
+| CP-56 | Pago no válido o con referencia inexistente | D11 | Ejecutable | Aprobado |
 | CP-57 | Una salida queda en la auditoría | D15 | Ejecutable | Aprobado |
 | CP-58 | Aprobación automática con actor Sistema | D15, D6 | Ejecutable | Aprobado |
 | CP-59 | Rol sin permiso no consulta la auditoría | D15 | Ejecutable | Aprobado |
@@ -444,15 +444,15 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
 ### CP-14 · Técnico y Bodega no acceden a cobros ni pagos
 
 - **Tarea:** D10, D11
-- **Disponibilidad:** Bloqueado: falta D11 para el paso 2. D10 ya está en `master` desde el 12-12-2026.
+- **Disponibilidad:** Ejecutable desde el 13-12-2026: D10 está en `master` desde el 12-12-2026 y D11 se integró en `master` ([backend #72](https://github.com/PDePanchito/proyecto_integrado_backend/pull/72)) y en `main` ([frontend #96](https://github.com/PDePanchito/proyecto_integrado_frontend/pull/96)).
 - **Precondición:** CXC-01 y CXP-01 cargados.
 - **Pasos:**
   1. Con `tecnico.demo`, pedir directamente el detalle de CXC-01.
   2. Con `bodega.demo`, pedir directamente la lista de cuentas por pagar y el detalle de CXP-01.
 - **Resultado esperado:** Todas las peticiones responden 403 `FORBIDDEN` y no incluyen montos ni saldos.
-- **Resultado real:** _Pendiente_
-- **Evidencia:** _Pendiente_
-- **Estado:** Bloqueado: falta D11 (cuentas por pagar), que Francisco pidió mantener bloqueado hasta poder ejecutarlo ([frontend #26](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26#issuecomment-7654549196)). El paso 1 ya se puede ejecutar con D10.
+- **Resultado real:** 13-12-2026, local, backend `2044f38` y frontend `c7e9cf7`, en la misma copia de la base que CP-54 a CP-56. Las peticiones de `tecnico.demo` al detalle de CXC-01 y de `bodega.demo` a la lista de cuentas por pagar, al detalle de CXP-01 y a su historial respondieron 403 `FORBIDDEN`, sin montos ni saldos. En pantalla, ninguno de los dos perfiles ve Cobros ni Pagos a proveedores en el menú, y al abrir esas páginas directamente aparece "Acceso restringido".
+- **Evidencia:** [Respuestas de la API](evidence/mvp-v2/CP-14/api.json) · [captura de Bodega](evidence/mvp-v2/CP-14/pantalla-bodega-pagos.png) · [captura de Técnico](evidence/mvp-v2/CP-14/pantalla-tecnico-cobros.png)
+- **Estado:** Aprobado
 
 ### B. Clientes, proveedores y artículos
 
@@ -990,42 +990,42 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
 ### CP-54 · Pago parcial a proveedor
 
 - **Tarea:** D11
-- **Disponibilidad:** Bloqueado: falta D11.
+- **Disponibilidad:** Ejecutable desde el 13-12-2026: D11 se integró en `master` ([backend #72](https://github.com/PDePanchito/proyecto_integrado_backend/pull/72)) y en `main` ([frontend #96](https://github.com/PDePanchito/proyecto_integrado_frontend/pull/96)).
 - **Precondición:** CXP-01 cargado por 80.000, sin pagos. Sesión de `finanzas.demo`.
 - **Pasos:**
   1. Registrar PAG-01 por 20.000 con referencia TRANSF-DEMO-21.
   2. Abrir el historial de CXP-01.
 - **Resultado esperado:** El saldo de CXP-01 queda en 60.000. El historial muestra fecha, monto, referencia y `finanzas.demo`.
-- **Resultado real:** _Pendiente_
-- **Evidencia:** _Pendiente_
-- **Estado:** Bloqueado: D11 no está en `master`. El 12-12-2026 Francisco pidió mantenerlo bloqueado hasta poder ejecutarlo y priorizar D9 para el corte del 13-12 ([frontend #26](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26#issuecomment-7654549196)).
+- **Resultado real:** 13-12-2026, local, backend `2044f38` y frontend `c7e9cf7`, sobre su propia copia de la base. Las compras M01 a M03, CXC-01 y CXP-02 se cargaron por API ([escenario](evidence/mvp-v2/escenario-d11/api.json)). Con `finanzas.demo`, CXP-01 se registró en Pagos a proveedores (FAC-DEMO-2001 de PRV-02 por 80.000, vence el 20-12-2026) y luego PAG-01 por 20.000 con TRANSF-DEMO-21. CXP-01 quedó con saldo 60.000. El historial muestra la fecha, el monto, la referencia y el responsable (la pantalla muestra el nombre de `finanzas.demo` y la API, el usuario). La variante en el sitio publicado queda pendiente aparte.
+- **Evidencia:** [Respuestas de la API](evidence/mvp-v2/CP-54/api.json) · [captura de la factura registrada](evidence/mvp-v2/CP-54/pantalla-factura-registrada.png) · [captura del pago](evidence/mvp-v2/CP-54/pantalla-pago-formulario.png) · [captura del historial](evidence/mvp-v2/CP-54/pantalla-pago-historial.png)
+- **Estado:** Aprobado
 
 ### CP-55 · Doble envío del pago
 
 - **Tarea:** D11
-- **Disponibilidad:** Bloqueado: falta D11.
+- **Disponibilidad:** Ejecutable desde el 13-12-2026: D11 se integró en `master` ([backend #72](https://github.com/PDePanchito/proyecto_integrado_backend/pull/72)) y en `main` ([frontend #96](https://github.com/PDePanchito/proyecto_integrado_frontend/pull/96)).
 - **Precondición:** CP-54 ejecutado.
 - **Pasos:**
   1. Reenviar la misma petición de PAG-01 desde la pestaña de red.
   2. Consultar CXP-01.
 - **Resultado esperado:** El saldo sigue en 60.000 y el historial tiene un solo pago de 20.000.
-- **Resultado real:** _Pendiente_
-- **Evidencia:** _Pendiente_
-- **Estado:** Bloqueado: D11 no está en `master`. El 12-12-2026 Francisco pidió mantenerlo bloqueado hasta poder ejecutarlo y priorizar D9 para el corte del 13-12 ([frontend #26](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26#issuecomment-7654549196)).
+- **Resultado real:** 13-12-2026, local, mismos commits. La petición de PAG-01 que envió la pantalla se reenvió desde el navegador, con la misma clave de idempotencia y el mismo cuerpo. La respuesta fue 201 con el recibo original (mismo pago, saldo 60.000). Después de recargar, CXP-01 sigue con saldo 60.000 y un solo pago de 20.000. La variante en el sitio publicado queda pendiente aparte.
+- **Evidencia:** [Respuestas de la API](evidence/mvp-v2/CP-55/api.json) · [captura tras recargar](evidence/mvp-v2/CP-55/pantalla-tras-reenvio-y-recarga.png)
+- **Estado:** Aprobado
 
 ### CP-56 · Pago no válido o con referencia inexistente
 
 - **Tarea:** D11
-- **Disponibilidad:** Bloqueado: falta D11.
+- **Disponibilidad:** Ejecutable desde el 13-12-2026: D11 se integró en `master` ([backend #72](https://github.com/PDePanchito/proyecto_integrado_backend/pull/72)) y en `main` ([frontend #96](https://github.com/PDePanchito/proyecto_integrado_frontend/pull/96)).
 - **Precondición:** CXP-01 con saldo 60.000.
 - **Pasos:**
   1. Registrar un pago de -20.000 a CXP-01.
   2. Registrar un pago de 20.000 contra el documento FAC-DEMO-9999, llamando directamente la API.
   3. Consultar CXP-01.
 - **Resultado esperado:** Ambos pagos se rechazan y no se guarda nada. CXP-01 sigue en 60.000.
-- **Resultado real:** _Pendiente_
-- **Evidencia:** _Pendiente_
-- **Estado:** Bloqueado: D11 no está en `master`. El 12-12-2026 Francisco pidió mantenerlo bloqueado hasta poder ejecutarlo y priorizar D9 para el corte del 13-12 ([frontend #26](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26#issuecomment-7654549196)).
+- **Resultado real:** 13-12-2026, local, mismos commits. En Pagos a proveedores, el formulario marca -20000 como inválido y no lo envía. Por API, el pago de -20.000 a CXP-01 respondió 400 `VALIDATION_FAILED`. FAC-DEMO-9999 no existe: el pago de 20.000 a un documento inexistente respondió 404 `NOT_FOUND`, y registrar FAC-DEMO-9999 como cuenta por pagar también respondió 404 `NOT_FOUND`, porque no tiene recepción de compra. CXP-01 siguió con saldo 60.000 y un solo pago, y no se creó ningún documento.
+- **Evidencia:** [Respuestas de la API](evidence/mvp-v2/CP-56/api.json) · [captura con -20000](evidence/mvp-v2/CP-56/pantalla-monto-negativo.png)
+- **Estado:** Aprobado
 
 ### F. Auditoría
 
@@ -1092,7 +1092,7 @@ Durante V2, al ejecutar un caso:
 
 `yarn test` falla si un caso `Aprobado` o `Fallido` sigue con el resultado real o la evidencia pendiente, si un caso `Fallido` no enlaza su issue, si un caso `Bloqueado` no indica qué falta o si el índice no coincide con el caso.
 
-### Ronda V2 · 11 y 12-12-2026
+### Ronda V2 · 11 al 13-12-2026
 
 - **Ronda local del 11-12:** sin Render. Backend `master` en `cb6b98b`, con Node 26, PostgreSQL 18 y MongoDB 8 en Docker. Frontend `main` en `c674a23`; CP-15 y CP-18 corrieron con `bec7a81`, que solo agrega los borradores de hojas de servicio, y CP-16 con la rama del [PR #40 del frontend](https://github.com/PDePanchito/proyecto_integrado_frontend/pull/40). Navegador Chromium controlado por agent-browser 0.37. El backend guardó los archivos en su almacenamiento falso (`FILES_STORAGE=fake`), no en R2.
 - **Datos:** el dataset de este documento, cargado una vez en una base plantilla. Cada grupo de casos corrió sobre su propia copia de PostgreSQL y su propia base de auditoría en MongoDB, así que ningún caso cambió los datos de otro.
@@ -1101,9 +1101,9 @@ Durante V2, al ejecutar un caso:
 - **Cobros (D10), 12-12:** CP-50 a CP-53 corrieron en local con backend `afbf4c7` y frontend `af5701c`, sobre su propia copia de la base. Antes, Francisco había probado en CI, por API, un abono parcial, el pago del saldo y sus reintentos ([backend #16](https://github.com/PDePanchito/proyecto_integrado_backend/issues/16#issuecomment-7657507598)).
 - **Órdenes de compra (D9), 12-12:** CP-21 corrió en local con backend `998c57c` y frontend `9e9d7d1`, ya con D9 integrado, sobre su propia copia de la base.
 - **Hojas de servicio en pantalla, 12-12:** CP-43, CP-47, CP-49 y CP-58 corrieron en local con backend `998c57c` y frontend `1f8db47`, con el catálogo de prueba y sobre su propia copia de la base. La Técnica usó el navegador al ancho de un teléfono (390 px). En CP-49 la conexión se cortó con el modo sin conexión del navegador; el modo avión en un teléfono real queda pendiente aparte. En la misma copia se completaron en pantalla los pendientes aparte de CP-41, CP-42, CP-44, CP-46 y CP-48.
-- **Resultado:** de 60 casos, 55 aprobados, 5 bloqueados y ninguno sin ejecutar ni fallido.
+- **Cuentas por pagar (D11), 13-12:** CP-14 y CP-54 a CP-56 corrieron en local con backend `2044f38` y frontend `c7e9cf7`, sobre su propia copia de la base. La variante de CP-54 y CP-55 en el sitio publicado queda pendiente aparte ([frontend #26](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26#issuecomment-7665605425)).
+- **Resultado:** de 60 casos, 59 aprobados, 1 bloqueado y ninguno sin ejecutar ni fallido.
 - **Evidencia:** [`evidence/mvp-v2/`](evidence/mvp-v2/), una carpeta por caso de la ronda local, más los enlaces a las corridas publicadas. Las respuestas HTTP se guardaron sin cookies ni frases de prueba y las capturas muestran solo datos ficticios.
 - **Controles de sesión pendientes fuera de los 60 casos:** la desactivación entre dispositivos físicos, el vencimiento absoluto natural de ocho horas y el aviso de bloqueo con una cuenta aislada, sin usar las cuentas de la presentación ([backend #20](https://github.com/PDePanchito/proyecto_integrado_backend/issues/20#issuecomment-7657532718)).
-- **Bloqueados:**
-  - Cuentas por pagar (D11): CP-14 y CP-54 a CP-56. Francisco pidió mantenerlos bloqueados hasta poder ejecutarlos ([frontend #26](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26#issuecomment-7654549196)). El paso 1 de CP-14 ya se puede ejecutar con D10.
+- **Bloqueado:**
   - Teléfono real: el paso 3 de CP-33, con el permiso de cámara denegado, lo completa Moisés.
