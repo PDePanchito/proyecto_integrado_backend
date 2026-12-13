@@ -81,7 +81,8 @@ export class AuthService {
   async listAccounts(identity: SessionIdentity | null, query: unknown) {
     if (!identity) throw new AuthError('SESSION_REQUIRED');
     const db = await this.database();
-    return db.transaction('REPEATABLE READ', async manager => {
+    // A lock acquired after an activity update or logout must see the current session row.
+    return db.transaction('READ COMMITTED', async manager => {
       const account = await manager.findOne(Account, {
         where: { id: identity.accountId, isActive: true }, lock: { mode: 'pessimistic_read' },
       });

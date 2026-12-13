@@ -193,6 +193,34 @@ async function waitsFor(pid) {
   }
 }
 
+test('the directory reads the live session after a concurrent activity update or logout', async () => {
+  const cases = [
+    { change: { lastActivityAt: () => 'clock_timestamp()' }, status: 200 },
+    { change: { revokedAt: () => 'clock_timestamp()' }, status: 401 },
+  ];
+  for (const { change, status } of cases) {
+    const cookie = await open(actors.management);
+    const id = decodeJwt(cookie.split('=')[1]).jti;
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.startTransaction();
+      await runner.manager.update(AuthSession, id, change);
+      const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+      const pending = fetch(base + '/accounts', { headers: { cookie }, signal: AbortSignal.timeout(7000) });
+      const blocked = await waitsFor(pid);
+      await runner.commitTransaction();
+      const response = await pending;
+      assert.ok(blocked, 'the directory waited for the concurrent session update');
+      assert.equal(response.status, status);
+      if (status === 401) assert.equal((await response.json()).code, 'SESSION_REQUIRED');
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+    }
+  }
+});
+
 test('caller role is fixed at login and target role is checked at the write', async () => {
   const actor = await fixture('reader');
   const before = await login(actor);
