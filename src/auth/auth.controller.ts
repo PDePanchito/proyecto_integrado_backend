@@ -34,6 +34,11 @@ export class AuthController {
     return this.auth.session(await readSession(req.headers.cookie), true);
   }
 
+  @Get('accounts')
+  async accounts(@Req() req: Request) {
+    return this.auth.listAccounts(await readSession(req.headers.cookie), req.query);
+  }
+
   @Post('accounts/:id/deactivate')
   @HttpCode(204)
   async deactivate(@Param('id') id: string, @Req() req: Request) {

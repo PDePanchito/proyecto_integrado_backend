@@ -74,6 +74,33 @@ after(async () => {
   } finally { await db.destroy(); }
 });
 
+test('only management can list active and inactive accounts with directory fields', async () => {
+  const directory = (cookie, query = '') => fetch(base + '/accounts' + query, {
+    headers: cookie ? { cookie } : {}, signal: AbortSignal.timeout(5000),
+  });
+  const target = targets.technician.id;
+  await setAccount(target, { isActive: false });
+  try {
+    assert.equal((await directory()).status, 401);
+    assert.equal((await directory(cookies.finance)).status, 403);
+    const response = await directory(cookies.management, '?limit=100');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const { items, total, limit, offset } = await response.json();
+    assert.equal(limit, 100);
+    assert.equal(offset, 0);
+    assert.ok(total >= items.length);
+    assert.deepEqual(items.find(item => item.id === target),
+      { id: target, username: targets.technician.username, displayName: 'QA', role: 'technician', isActive: false });
+    assert.equal(items.find(item => item.id === actors.management.id)?.isActive, true);
+    const next = await directory(cookies.management, '?limit=1&offset=1');
+    assert.deepEqual((await next.json()).items, items.slice(1, 2));
+    assert.equal((await directory(cookies.management, '?limit=101')).status, 400);
+  } finally {
+    await setAccount(target, { isActive: true });
+  }
+});
+
 test('direct POST enforces all 36 actor/target role combinations and all six self targets', async () => {
   for (const actor of roles) {
     for (const target of roles) {
@@ -165,6 +192,34 @@ async function waitsFor(pid) {
     await setTimeout(20);
   }
 }
+
+test('the directory reads the live session after a concurrent activity update or logout', async () => {
+  const cases = [
+    { change: { lastActivityAt: () => 'clock_timestamp()' }, status: 200 },
+    { change: { revokedAt: () => 'clock_timestamp()' }, status: 401 },
+  ];
+  for (const { change, status } of cases) {
+    const cookie = await open(actors.management);
+    const id = decodeJwt(cookie.split('=')[1]).jti;
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.startTransaction();
+      await runner.manager.update(AuthSession, id, change);
+      const [{ pid }] = await runner.query('SELECT pg_backend_pid() AS pid');
+      const pending = fetch(base + '/accounts', { headers: { cookie }, signal: AbortSignal.timeout(7000) });
+      const blocked = await waitsFor(pid);
+      await runner.commitTransaction();
+      const response = await pending;
+      assert.ok(blocked, 'the directory waited for the concurrent session update');
+      assert.equal(response.status, status);
+      if (status === 401) assert.equal((await response.json()).code, 'SESSION_REQUIRED');
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+    }
+  }
+});
 
 test('caller role is fixed at login and target role is checked at the write', async () => {
   const actor = await fixture('reader');

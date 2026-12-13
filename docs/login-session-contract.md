@@ -142,3 +142,15 @@ paths in the table.
 
 The linked evidence is partial A6 coverage. Track the remaining checks in [issue #11](https://github.com/PDePanchito/proyecto_integrado_backend/issues/11).
 Password recovery is tracked separately in [#22](https://github.com/PDePanchito/proyecto_integrado_backend/issues/22).
+
+## Account directory
+
+`GET /api/auth/accounts` requires a live management session and returns active
+and inactive accounts without caching. The response is `{ items, total, limit, offset }`.
+Only `id`, `username`, `displayName`, `role` and `isActive` are returned per
+account. Use the username to distinguish accounts with the same display name.
+Results are ordered by account ID. The default `limit` is 20 (maximum 100)
+and the default `offset` is 0.
+
+The directory reflects changes made with the existing deactivation and
+reactivation endpoints on the next read.
