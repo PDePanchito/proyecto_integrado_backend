@@ -1,0 +1,123 @@
+{
+  "caso": "CP-07",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:42:03",
+    "instanteUTC": "2026-12-11T17:42:03.524Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "sesionInicial": 200,
+    "desactivaGerencia2": {
+      "id": 2,
+      "status": 204,
+      "body": null
+    },
+    "autodesactivaUltimaGestion": {
+      "id": 1,
+      "status": 409,
+      "body": {
+        "code": "LAST_ACTIVE_MANAGER",
+        "message": "At least one management account must remain active."
+      }
+    },
+    "sesionGerencia": {
+      "status": 200,
+      "user": {
+        "id": 1,
+        "displayName": "Gerente Demo",
+        "role": "management"
+      }
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:42:03.502Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:42:03.492Z",
+        "idleExpiresAt": "2026-12-11T18:12:03.492Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:42:03.510Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia sesion inicial",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:42:03.492Z",
+        "idleExpiresAt": "2026-12-11T18:12:03.492Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:42:03.516Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia desactiva gerencia2",
+      "method": "POST",
+      "path": "/api/auth/accounts/2/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T17:42:03.521Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia se autodesactiva (unica gestion)",
+      "method": "POST",
+      "path": "/api/auth/accounts/1/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 409,
+      "responseBody": {
+        "code": "LAST_ACTIVE_MANAGER",
+        "message": "At least one management account must remain active."
+      }
+    },
+    {
+      "at": "2026-12-11T17:42:03.524Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia relee sesion",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:42:03.492Z",
+        "idleExpiresAt": "2026-12-11T18:12:03.492Z"
+      }
+    }
+  ]
+}

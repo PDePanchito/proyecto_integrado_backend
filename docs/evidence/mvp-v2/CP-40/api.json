@@ -1,0 +1,203 @@
+{
+  "caso": "CP-40",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:01:26",
+    "instanteUTC": "2026-12-11T17:01:26.634Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g4",
+    "baseDatos": "omega_v2_g4",
+    "baseAuditoria": "omega_audit_v2_g4"
+  },
+  "resumen": {
+    "status": 200,
+    "materials": {
+      "status": "available",
+      "amount": "117500.00000",
+      "movementCount": 4,
+      "items": [
+        {
+          "unit": "UN",
+          "itemId": 1,
+          "returned": {
+            "amount": "85000.00000",
+            "quantity": "1.000"
+          },
+          "delivered": {
+            "amount": "170000.00000",
+            "quantity": "2.000"
+          },
+          "netAmount": "85000.00000",
+          "netQuantity": "1.000",
+          "reversedReturns": {
+            "amountDelta": "0.00000",
+            "quantityDelta": "0.000"
+          },
+          "reversedDeliveries": {
+            "amountDelta": "0.00000",
+            "quantityDelta": "0.000"
+          }
+        },
+        {
+          "unit": "UN",
+          "itemId": 2,
+          "returned": {
+            "amount": "0.00000",
+            "quantity": "0.000"
+          },
+          "delivered": {
+            "amount": "32500.00000",
+            "quantity": "5.000"
+          },
+          "netAmount": "32500.00000",
+          "netQuantity": "5.000",
+          "reversedReturns": {
+            "amountDelta": "0.00000",
+            "quantityDelta": "0.000"
+          },
+          "reversedDeliveries": {
+            "amountDelta": "0.00000",
+            "quantityDelta": "0.000"
+          }
+        }
+      ]
+    },
+    "labor": {
+      "status": "available",
+      "hours": "0.000",
+      "amount": "0.00000",
+      "contributions": []
+    },
+    "realCost": {
+      "amount": "117500.00000",
+      "partial": false,
+      "knownAmount": "117500.00000"
+    },
+    "budget": {
+      "status": "unavailable",
+      "reason": "NOT_INTEGRATED",
+      "amount": null
+    },
+    "collected": {
+      "status": "unavailable",
+      "reason": "NOT_INTEGRATED",
+      "amount": null
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:01:26.626Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:01:26.623Z",
+        "idleExpiresAt": "2026-12-11T17:31:26.623Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.633Z",
+      "actor": "gerencia.demo",
+      "label": "CP-40 costos OBR-001",
+      "method": "GET",
+      "path": "/api/jobs/1/costs",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "jobId": 1,
+        "status": "en_proceso",
+        "currency": "CLP",
+        "materials": {
+          "status": "available",
+          "amount": "117500.00000",
+          "movementCount": 4,
+          "items": [
+            {
+              "unit": "UN",
+              "itemId": 1,
+              "returned": {
+                "amount": "85000.00000",
+                "quantity": "1.000"
+              },
+              "delivered": {
+                "amount": "170000.00000",
+                "quantity": "2.000"
+              },
+              "netAmount": "85000.00000",
+              "netQuantity": "1.000",
+              "reversedReturns": {
+                "amountDelta": "0.00000",
+                "quantityDelta": "0.000"
+              },
+              "reversedDeliveries": {
+                "amountDelta": "0.00000",
+                "quantityDelta": "0.000"
+              }
+            },
+            {
+              "unit": "UN",
+              "itemId": 2,
+              "returned": {
+                "amount": "0.00000",
+                "quantity": "0.000"
+              },
+              "delivered": {
+                "amount": "32500.00000",
+                "quantity": "5.000"
+              },
+              "netAmount": "32500.00000",
+              "netQuantity": "5.000",
+              "reversedReturns": {
+                "amountDelta": "0.00000",
+                "quantityDelta": "0.000"
+              },
+              "reversedDeliveries": {
+                "amountDelta": "0.00000",
+                "quantityDelta": "0.000"
+              }
+            }
+          ]
+        },
+        "labor": {
+          "status": "available",
+          "hours": "0.000",
+          "amount": "0.00000",
+          "contributions": []
+        },
+        "budget": {
+          "status": "unavailable",
+          "reason": "NOT_INTEGRATED",
+          "amount": null
+        },
+        "realCost": {
+          "amount": "117500.00000",
+          "partial": false,
+          "knownAmount": "117500.00000"
+        },
+        "estimatedMargin": {
+          "status": "unavailable",
+          "amount": null
+        },
+        "collected": {
+          "status": "unavailable",
+          "reason": "NOT_INTEGRATED",
+          "amount": null
+        },
+        "closure": null
+      }
+    }
+  ]
+}

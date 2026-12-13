@@ -1,0 +1,151 @@
+{
+  "caso": "CP-38",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:01:26",
+    "instanteUTC": "2026-12-11T17:01:26.761Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g4",
+    "baseDatos": "omega_v2_g4",
+    "baseAuditoria": "omega_audit_v2_g4"
+  },
+  "resumen": {
+    "req": {
+      "status": 201,
+      "id": 2,
+      "rrStatus": "pending"
+    },
+    "reject": {
+      "status": 200,
+      "rrStatus": "rejected",
+      "reversalMovementId": null
+    },
+    "stockBefore": "1.000",
+    "stockAfter": "1.000"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:01:26.727Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-002",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-002",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "1.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.733Z",
+      "actor": "bodega.demo",
+      "label": "CP-38 solicita reversa M14",
+      "method": "POST",
+      "path": "/api/inventory/movements/7/reversal-requests",
+      "requestBody": {
+        "reason": "Solicitud para probar rechazo (demo)."
+      },
+      "idempotencyKey": "8a16d89a-8f23-4bc1-a426-9033d9252f7a",
+      "status": 201,
+      "responseBody": {
+        "id": 2,
+        "movementId": 7,
+        "reason": "Solicitud para probar rechazo (demo).",
+        "requestedBy": 4,
+        "requestedAt": "2026-12-11T17:01:26.730Z",
+        "status": "pending",
+        "decisionReason": null,
+        "decidedBy": null,
+        "decidedAt": null,
+        "reversalMovementId": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.750Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:01:26.747Z",
+        "idleExpiresAt": "2026-12-11T17:31:26.747Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.757Z",
+      "actor": "gerencia.demo",
+      "label": "CP-38 gerencia rechaza",
+      "method": "POST",
+      "path": "/api/inventory/reversal-requests/2/decision",
+      "requestBody": {
+        "action": "reject",
+        "reason": "La salida fue correcta; no se revierte (demo)."
+      },
+      "idempotencyKey": "41011140-22c8-411c-8a7e-50d7153b8b87",
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "movementId": 7,
+        "reason": "Solicitud para probar rechazo (demo).",
+        "requestedBy": 4,
+        "requestedAt": "2026-12-11T17:01:26.730Z",
+        "status": "rejected",
+        "decisionReason": "La salida fue correcta; no se revierte (demo).",
+        "decidedBy": 1,
+        "decidedAt": "2026-12-11T17:01:26.754Z",
+        "reversalMovementId": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.761Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-002",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-002",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "1.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

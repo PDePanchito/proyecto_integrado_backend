@@ -1,0 +1,773 @@
+{
+  "caso": "CP-60-R2",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 15:33:01",
+    "instanteUTC": "2026-12-11T18:33:01.587Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "bajaPreparacion": 204,
+    "paso1Roles": {
+      "finanzas.demo": 403,
+      "bodega.demo": 403,
+      "supervisor.demo": 403,
+      "tecnico2.demo": 403,
+      "consulta.demo": 403,
+      "gerencia.demo": 204
+    },
+    "paso1ReintentoGerencia": 204,
+    "intentosFallidosSeConservan": true,
+    "paso2CookieAntigua": 401,
+    "paso3": {
+      "nuevaSesion": 200,
+      "cookieAntigua": 401
+    },
+    "paso4": {
+      "sinSesion": {
+        "status": 401,
+        "body": {
+          "code": "SESSION_REQUIRED",
+          "message": "A valid session is required."
+        }
+      },
+      "idInvalido": 404,
+      "idInexistente": 404
+    },
+    "eventosParteA": [
+      {
+        "outcome": "deactivated",
+        "actorId": 1,
+        "targetId": 10
+      },
+      {
+        "outcome": "denied",
+        "actorId": 3,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 4,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 5,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 8,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 9,
+        "targetId": null
+      },
+      {
+        "outcome": "reactivated",
+        "actorId": 1,
+        "targetId": 10
+      },
+      {
+        "outcome": "denied",
+        "actorId": 1,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 1,
+        "targetId": null
+      }
+    ],
+    "parteB": {
+      "sextoIntento": 401,
+      "baja": 204,
+      "reactivacion": 204,
+      "loginTrasReactivar": 401,
+      "bloqueoSeConserva": true
+    },
+    "eventosParteB": [
+      {
+        "outcome": "deactivated",
+        "actorId": 1,
+        "targetId": 10
+      },
+      {
+        "outcome": "denied",
+        "actorId": 3,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 4,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 5,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 8,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 9,
+        "targetId": null
+      },
+      {
+        "outcome": "reactivated",
+        "actorId": 1,
+        "targetId": 10
+      },
+      {
+        "outcome": "denied",
+        "actorId": 1,
+        "targetId": null
+      },
+      {
+        "outcome": "denied",
+        "actorId": 1,
+        "targetId": null
+      },
+      {
+        "outcome": "deactivated",
+        "actorId": 1,
+        "targetId": 10
+      },
+      {
+        "outcome": "reactivated",
+        "actorId": 1,
+        "targetId": 10
+      }
+    ],
+    "estadosBase": [
+      {
+        "label": "inicio",
+        "at": "2026-12-11T18:33:00.554Z",
+        "isActive": true,
+        "failedAttempts": 0,
+        "lockedUntil": null
+      },
+      {
+        "label": "A: con 2 intentos fallidos",
+        "at": "2026-12-11T18:33:00.708Z",
+        "isActive": true,
+        "failedAttempts": 2,
+        "lockedUntil": null
+      },
+      {
+        "label": "A: tras la baja",
+        "at": "2026-12-11T18:33:00.795Z",
+        "isActive": false,
+        "failedAttempts": 2,
+        "lockedUntil": null
+      },
+      {
+        "label": "A: tras los cinco rechazos",
+        "at": "2026-12-11T18:33:00.959Z",
+        "isActive": false,
+        "failedAttempts": 2,
+        "lockedUntil": null
+      },
+      {
+        "label": "A: tras la reactivación",
+        "at": "2026-12-11T18:33:01.035Z",
+        "isActive": true,
+        "failedAttempts": 2,
+        "lockedUntil": null
+      },
+      {
+        "label": "A: tras el nuevo inicio de sesión",
+        "at": "2026-12-11T18:33:01.130Z",
+        "isActive": true,
+        "failedAttempts": 0,
+        "lockedUntil": null
+      },
+      {
+        "label": "B: bloqueo vigente",
+        "at": "2026-12-11T18:33:01.357Z",
+        "isActive": true,
+        "failedAttempts": 5,
+        "lockedUntil": "2026-12-11T18:48:01.300Z"
+      },
+      {
+        "label": "B: tras la reactivación",
+        "at": "2026-12-11T18:33:01.431Z",
+        "isActive": true,
+        "failedAttempts": 5,
+        "lockedUntil": "2026-12-11T18:48:01.300Z"
+      },
+      {
+        "label": "B: tras intentar entrar con la frase correcta",
+        "at": "2026-12-11T18:33:01.513Z",
+        "isActive": true,
+        "failedAttempts": 5,
+        "lockedUntil": "2026-12-11T18:48:01.300Z"
+      }
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T18:33:00.596Z",
+      "actor": "consulta2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 10,
+          "displayName": "Consulta Demo Desactivable",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T02:33:00.587Z",
+        "idleExpiresAt": "2026-12-11T19:03:00.587Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.600Z",
+      "actor": "consulta2.demo",
+      "label": "cookie antigua: sesión antes de la baja",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 10,
+          "displayName": "Consulta Demo Desactivable",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T02:33:00.587Z",
+        "idleExpiresAt": "2026-12-11T19:03:00.587Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.616Z",
+      "actor": "consulta2.demo",
+      "label": "preparación: intento fallido 1",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.631Z",
+      "actor": "consulta2.demo",
+      "label": "preparación: intento fallido 2",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.727Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T02:33:00.722Z",
+        "idleExpiresAt": "2026-12-11T19:03:00.722Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.734Z",
+      "actor": "gerencia.demo",
+      "label": "preparación: baja (CP-04)",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T18:33:00.815Z",
+      "actor": "finanzas.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "finanzas.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo",
+          "role": "finance"
+        },
+        "expiresAt": "2026-12-12T02:33:00.809Z",
+        "idleExpiresAt": "2026-12-11T19:03:00.809Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.818Z",
+      "actor": "finanzas.demo",
+      "label": "paso 1: reactivar como finanzas.demo",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.836Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T02:33:00.831Z",
+        "idleExpiresAt": "2026-12-11T19:03:00.831Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.839Z",
+      "actor": "bodega.demo",
+      "label": "paso 1: reactivar como bodega.demo",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.855Z",
+      "actor": "supervisor.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "supervisor.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 5,
+          "displayName": "Supervisora Demo Uno",
+          "role": "supervisor"
+        },
+        "expiresAt": "2026-12-12T02:33:00.850Z",
+        "idleExpiresAt": "2026-12-11T19:03:00.850Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.857Z",
+      "actor": "supervisor.demo",
+      "label": "paso 1: reactivar como supervisor.demo",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.873Z",
+      "actor": "tecnico2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 8,
+          "displayName": "Técnico Demo Dos",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T02:33:00.868Z",
+        "idleExpiresAt": "2026-12-11T19:03:00.868Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.876Z",
+      "actor": "tecnico2.demo",
+      "label": "paso 1: reactivar como tecnico2.demo",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.892Z",
+      "actor": "consulta.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 9,
+          "displayName": "Consulta Demo",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T02:33:00.887Z",
+        "idleExpiresAt": "2026-12-11T19:03:00.887Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.894Z",
+      "actor": "consulta.demo",
+      "label": "paso 1: reactivar como consulta.demo",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:00.963Z",
+      "actor": "gerencia.demo",
+      "label": "paso 1: reactivar como gerencia.demo",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T18:33:00.966Z",
+      "actor": "gerencia.demo",
+      "label": "paso 1: reintento de Gerencia",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T18:33:01.038Z",
+      "actor": "consulta2.demo",
+      "label": "paso 2: cookie antigua",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "SESSION_REQUIRED",
+        "message": "A valid session is required."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.055Z",
+      "actor": "consulta2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 10,
+          "displayName": "Consulta Demo Desactivable",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T02:33:01.050Z",
+        "idleExpiresAt": "2026-12-11T19:03:01.050Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.058Z",
+      "actor": "consulta2.demo",
+      "label": "paso 3: cookie nueva",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 10,
+          "displayName": "Consulta Demo Desactivable",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T02:33:01.050Z",
+        "idleExpiresAt": "2026-12-11T19:03:01.050Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.059Z",
+      "actor": "consulta2.demo",
+      "label": "paso 3: cookie antigua otra vez",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "SESSION_REQUIRED",
+        "message": "A valid session is required."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.131Z",
+      "actor": "(sin sesión)",
+      "label": "paso 4: reactivar sin sesión",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/reactivate",
+      "requestBody": null,
+      "status": 401,
+      "responseBody": {
+        "code": "SESSION_REQUIRED",
+        "message": "A valid session is required."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.136Z",
+      "actor": "gerencia.demo",
+      "label": "paso 4: id inválido",
+      "method": "POST",
+      "path": "/api/auth/accounts/abc/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND",
+        "message": "The resource was not found."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.140Z",
+      "actor": "gerencia.demo",
+      "label": "paso 4: id inexistente",
+      "method": "POST",
+      "path": "/api/auth/accounts/99999/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND",
+        "message": "The resource was not found."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.222Z",
+      "actor": "consulta2.demo",
+      "label": "parte B: intento fallido 1/5",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.238Z",
+      "actor": "consulta2.demo",
+      "label": "parte B: intento fallido 2/5",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.255Z",
+      "actor": "consulta2.demo",
+      "label": "parte B: intento fallido 3/5",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.272Z",
+      "actor": "consulta2.demo",
+      "label": "parte B: intento fallido 4/5",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.289Z",
+      "actor": "consulta2.demo",
+      "label": "parte B: intento fallido 5/5",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.305Z",
+      "actor": "consulta2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:01.361Z",
+      "actor": "gerencia.demo",
+      "label": "parte B: baja con bloqueo vigente",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T18:33:01.364Z",
+      "actor": "gerencia.demo",
+      "label": "parte B: reactivación con bloqueo vigente",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/reactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T18:33:01.446Z",
+      "actor": "consulta2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    }
+  ]
+}

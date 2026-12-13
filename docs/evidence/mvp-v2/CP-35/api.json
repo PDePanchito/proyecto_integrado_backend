@@ -1,0 +1,277 @@
+{
+  "caso": "CP-35",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:22:44",
+    "instanteUTC": "2026-12-11T17:22:44.873Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "m04Id": 4,
+    "bodegaPatch": {
+      "status": 405,
+      "allow": "GET",
+      "code": "MOVEMENT_IMMUTABLE"
+    },
+    "bodegaDelete": {
+      "status": 405,
+      "allow": "GET",
+      "code": "MOVEMENT_IMMUTABLE"
+    },
+    "gerenciaPatch": {
+      "status": 405,
+      "allow": "GET",
+      "code": "MOVEMENT_IMMUTABLE"
+    },
+    "gerenciaDelete": {
+      "status": 405,
+      "allow": "GET",
+      "code": "MOVEMENT_IMMUTABLE"
+    },
+    "m04Actual": {
+      "status": 200,
+      "folio": "MOV-4",
+      "qty": "2.000",
+      "author": {
+        "id": 4,
+        "displayName": "Encargado Bodega Demo"
+      },
+      "occurredAt": "2026-11-23T17:00:00.000Z"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:22:44.812Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:22:44.799Z",
+        "idleExpiresAt": "2026-12-11T17:52:44.799Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:22:44.835Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:22:44.828Z",
+        "idleExpiresAt": "2026-12-11T17:52:44.828Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:22:44.849Z",
+      "actor": "bodega.demo",
+      "label": "localizar M04 (egreso ART-001 a OBR-001)",
+      "method": "GET",
+      "path": "/api/inventory/movements?jobId=1&type=egreso_obra",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 7,
+            "folio": "MOV-7",
+            "type": "egreso_obra",
+            "warehouseId": 1,
+            "supplierId": null,
+            "documentNumber": null,
+            "purchaseOrderReference": null,
+            "jobId": 1,
+            "reason": null,
+            "author": {
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "occurredAt": "2026-11-23T17:00:00.000Z",
+            "createdAt": "2026-12-11T17:21:14.733Z",
+            "reversesId": null,
+            "countId": null,
+            "lines": [
+              {
+                "id": 7,
+                "lineNumber": 1,
+                "itemId": 2,
+                "unit": "UN",
+                "quantity": "2.000",
+                "stockDelta": "-2.000",
+                "deliveredDelta": "2.000",
+                "reversesLineId": null
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "folio": "MOV-4",
+            "type": "egreso_obra",
+            "warehouseId": 1,
+            "supplierId": null,
+            "documentNumber": null,
+            "purchaseOrderReference": null,
+            "jobId": 1,
+            "reason": null,
+            "author": {
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "occurredAt": "2026-11-23T17:00:00.000Z",
+            "createdAt": "2026-12-11T17:21:14.219Z",
+            "reversesId": null,
+            "countId": null,
+            "lines": [
+              {
+                "id": 4,
+                "lineNumber": 1,
+                "itemId": 1,
+                "unit": "UN",
+                "quantity": "2.000",
+                "stockDelta": "-2.000",
+                "deliveredDelta": "2.000",
+                "reversesLineId": null
+              }
+            ]
+          }
+        ],
+        "total": 2,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:22:44.856Z",
+      "actor": "bodega.demo",
+      "label": "bodega PATCH M04",
+      "method": "PATCH",
+      "path": "/api/inventory/movements/4",
+      "requestBody": {
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "5.000"
+          }
+        ]
+      },
+      "idempotencyKey": null,
+      "status": 405,
+      "responseBody": {
+        "code": "MOVEMENT_IMMUTABLE"
+      }
+    },
+    {
+      "at": "2026-12-11T17:22:44.860Z",
+      "actor": "bodega.demo",
+      "label": "bodega DELETE M04",
+      "method": "DELETE",
+      "path": "/api/inventory/movements/4",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 405,
+      "responseBody": {
+        "code": "MOVEMENT_IMMUTABLE"
+      }
+    },
+    {
+      "at": "2026-12-11T17:22:44.863Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia PATCH M04",
+      "method": "PATCH",
+      "path": "/api/inventory/movements/4",
+      "requestBody": {
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "5.000"
+          }
+        ]
+      },
+      "idempotencyKey": null,
+      "status": 405,
+      "responseBody": {
+        "code": "MOVEMENT_IMMUTABLE"
+      }
+    },
+    {
+      "at": "2026-12-11T17:22:44.866Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia DELETE M04",
+      "method": "DELETE",
+      "path": "/api/inventory/movements/4",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 405,
+      "responseBody": {
+        "code": "MOVEMENT_IMMUTABLE"
+      }
+    },
+    {
+      "at": "2026-12-11T17:22:44.873Z",
+      "actor": "bodega.demo",
+      "label": "leer M04",
+      "method": "GET",
+      "path": "/api/inventory/movements/4",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 4,
+        "folio": "MOV-4",
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": 1,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-11-23T17:00:00.000Z",
+        "createdAt": "2026-12-11T17:21:14.219Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 4,
+            "lineNumber": 1,
+            "itemId": 1,
+            "unit": "UN",
+            "quantity": "2.000",
+            "stockDelta": "-2.000",
+            "deliveredDelta": "2.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    }
+  ]
+}

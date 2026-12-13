@@ -1,0 +1,73 @@
+{
+  "caso": "CP-47-R2",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 15:34:16",
+    "instanteUTC": "2026-12-11T18:34:16.716Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": null,
+    "baseDatos": null,
+    "baseAuditoria": null
+  },
+  "resumen": {
+    "textoRenombrado": {
+      "status": 415,
+      "code": "UNSUPPORTED_MEDIA_TYPE"
+    },
+    "mayorA8MiB": {
+      "status": 413,
+      "code": "PAYLOAD_TOO_LARGE",
+      "bytes": 9437184
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T18:34:16.681Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T02:34:16.671Z",
+        "idleExpiresAt": "2026-12-11T19:04:16.671Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:34:16.703Z",
+      "actor": "tecnico.demo",
+      "label": "subir texto-renombrado-.jpg",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 415,
+      "responseBody": {
+        "code": "UNSUPPORTED_MEDIA_TYPE"
+      }
+    },
+    {
+      "at": "2026-12-11T18:34:16.716Z",
+      "actor": "tecnico.demo",
+      "label": "subir archivo >8MiB",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 413,
+      "responseBody": {
+        "code": "PAYLOAD_TOO_LARGE"
+      }
+    }
+  ]
+}

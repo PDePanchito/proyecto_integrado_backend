@@ -1,0 +1,159 @@
+{
+  "caso": "CP-19",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:02:31",
+    "instanteUTC": "2026-12-11T17:02:31.595Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g2",
+    "baseDatos": "omega_v2_g2",
+    "baseAuditoria": "omega_audit_v2_g2"
+  },
+  "resumen": {
+    "versionInicial": 1,
+    "minimoInicial": "5.000",
+    "criticoInicial": "2.000",
+    "editCritGtMin": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "criticalStock",
+          "code": "OUT_OF_RANGE"
+        }
+      ],
+      "rechazado": true
+    },
+    "editNegative": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "minimumStock",
+          "code": "INVALID_FORMAT"
+        }
+      ],
+      "rechazado": true
+    },
+    "minimoFinal": "5.000",
+    "criticoFinal": "2.000",
+    "versionFinal": 1,
+    "conservaUmbrales": true
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:02:31.577Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:02:31.568Z",
+        "idleExpiresAt": "2026-12-11T17:32:31.568Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.584Z",
+      "actor": "gerencia.demo",
+      "label": "detalle ART-002 (id 2) inicial",
+      "method": "GET",
+      "path": "/api/items/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "itemCode": "ART-002",
+        "name": "Filtro secador 3/8 pulgada",
+        "unit": "UN",
+        "location": null,
+        "description": null,
+        "minimumStock": "5.000",
+        "criticalStock": "2.000",
+        "currentListPrice": "6500.00",
+        "isActive": true,
+        "version": 1
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.588Z",
+      "actor": "gerencia.demo",
+      "label": "editar ART-002 mínimo 5 crítico 8",
+      "method": "PATCH",
+      "path": "/api/items/2",
+      "requestBody": {
+        "expectedVersion": 1,
+        "minimumStock": "5",
+        "criticalStock": "8"
+      },
+      "idempotencyKey": null,
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "criticalStock",
+            "code": "OUT_OF_RANGE"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.592Z",
+      "actor": "gerencia.demo",
+      "label": "editar ART-002 mínimo -1 crítico 0",
+      "method": "PATCH",
+      "path": "/api/items/2",
+      "requestBody": {
+        "expectedVersion": 1,
+        "minimumStock": "-1",
+        "criticalStock": "0"
+      },
+      "idempotencyKey": null,
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "minimumStock",
+            "code": "INVALID_FORMAT"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.595Z",
+      "actor": "gerencia.demo",
+      "label": "detalle ART-002 (id 2) final",
+      "method": "GET",
+      "path": "/api/items/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "itemCode": "ART-002",
+        "name": "Filtro secador 3/8 pulgada",
+        "unit": "UN",
+        "location": null,
+        "description": null,
+        "minimumStock": "5.000",
+        "criticalStock": "2.000",
+        "currentListPrice": "6500.00",
+        "isActive": true,
+        "version": 1
+      }
+    }
+  ]
+}

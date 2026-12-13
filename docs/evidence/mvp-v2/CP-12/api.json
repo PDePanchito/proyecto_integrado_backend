@@ -1,0 +1,243 @@
+{
+  "caso": "CP-12",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:21:14",
+    "instanteUTC": "2026-12-11T17:21:14.182Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "consultaLogin": 200,
+    "crearCliente": {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "body": {
+        "code": "FORBIDDEN"
+      }
+    },
+    "salida": {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "body": {
+        "code": "FORBIDDEN"
+      }
+    },
+    "listaClientesCount": 3,
+    "clienteNuevoPresente": false,
+    "stockART001": "24.000"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:21:14.146Z",
+      "actor": "consulta.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 9,
+          "displayName": "Consulta Demo",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T01:21:14.142Z",
+        "idleExpiresAt": "2026-12-11T17:51:14.142Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.149Z",
+      "actor": "consulta.demo",
+      "label": "consulta crea cliente",
+      "method": "POST",
+      "path": "/api/clients",
+      "requestBody": {
+        "rut": "22.222.222-2",
+        "legalName": "Cliente Consulta Demo",
+        "businessLine": "Demo (ficticio)",
+        "address": {
+          "line": "Calle Demo 1",
+          "commune": "Chillán",
+          "region": "Ñuble",
+          "postalCode": null
+        },
+        "contact": {
+          "name": "Demo",
+          "email": "demo@demo.example",
+          "phone": "+56 9 0000 0000"
+        }
+      },
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.152Z",
+      "actor": "consulta.demo",
+      "label": "consulta egreso ART-001 a OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "jobId": 1,
+        "occurredAt": "2026-11-23T14:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "1.000"
+          }
+        ]
+      },
+      "idempotencyKey": "10a23f61-5f00-4ee8-afef-5dc7af15e024",
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.168Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:21:14.164Z",
+        "idleExpiresAt": "2026-12-11T17:51:14.164Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.175Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia lista clientes",
+      "method": "GET",
+      "path": "/api/clients",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 1,
+            "partyId": 1,
+            "rut": "77777777-7",
+            "legalName": "Agrícola Los Aromos Demo SpA",
+            "businessLine": "Agroindustria (ficticio)",
+            "address": {
+              "line": "Camino Demo 123",
+              "commune": "Chillán",
+              "region": "Ñuble",
+              "postalCode": null
+            },
+            "contact": {
+              "name": "Contacto Demo",
+              "email": "contacto@los-aromos-demo.example",
+              "phone": "+56900000011"
+            },
+            "representative": null,
+            "paymentTerms": "30 días",
+            "version": 1,
+            "createdAt": "2026-12-11T15:45:10.342Z",
+            "updatedAt": "2026-12-11T15:45:10.342Z"
+          },
+          {
+            "id": 2,
+            "partyId": 2,
+            "rut": "88888888-8",
+            "legalName": "Frutícola Valle Itata Demo Ltda.",
+            "businessLine": "Exportación de fruta (ficticio)",
+            "address": {
+              "line": "Camino Demo 123",
+              "commune": "Chillán",
+              "region": "Ñuble",
+              "postalCode": null
+            },
+            "contact": {
+              "name": "Contacto Demo",
+              "email": "contacto@valle-itata-demo.example",
+              "phone": "+56900000012"
+            },
+            "representative": null,
+            "paymentTerms": "45 días",
+            "version": 1,
+            "createdAt": "2026-12-11T15:45:10.355Z",
+            "updatedAt": "2026-12-11T15:45:10.355Z"
+          },
+          {
+            "id": 3,
+            "partyId": 3,
+            "rut": "99999999-9",
+            "legalName": "Servicios Térmicos Demo SpA",
+            "businessLine": "Servicios de climatización (ficticio)",
+            "address": {
+              "line": "Camino Demo 123",
+              "commune": "Chillán",
+              "region": "Ñuble",
+              "postalCode": null
+            },
+            "contact": {
+              "name": "Contacto Demo",
+              "email": "contacto@servicios-termicos-demo.example",
+              "phone": "+56900000013"
+            },
+            "representative": null,
+            "paymentTerms": "Contado",
+            "version": 1,
+            "createdAt": "2026-12-11T15:45:10.365Z",
+            "updatedAt": "2026-12-11T15:45:10.365Z"
+          }
+        ],
+        "total": 3,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.182Z",
+      "actor": "gerencia.demo",
+      "label": "stock ART-001",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-001",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "24.000",
+            "version": "1",
+            "currentListPrice": "85000.00"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

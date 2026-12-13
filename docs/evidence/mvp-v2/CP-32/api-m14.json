@@ -1,0 +1,151 @@
+{
+  "caso": "CP-32-M14",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:21:14",
+    "instanteUTC": "2026-12-11T17:21:14.749Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "m14": 201,
+    "ART-002": {
+      "quantity": "4.000",
+      "nivel": "bajo"
+    },
+    "ART-001": {
+      "quantity": "23.000",
+      "nivel": "ok"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:21:14.726Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:21:14.723Z",
+        "idleExpiresAt": "2026-12-11T17:51:14.723Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.738Z",
+      "actor": "bodega.demo",
+      "label": "M14 egreso ART-002 x2 a OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "jobId": 1,
+        "occurredAt": "2026-11-23T14:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 2,
+            "quantity": "2.000"
+          }
+        ]
+      },
+      "idempotencyKey": "cd499919-fc0d-4841-9188-bfcc73fc897f",
+      "status": 201,
+      "responseBody": {
+        "id": 7,
+        "folio": "MOV-7",
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": 1,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-11-23T17:00:00.000Z",
+        "createdAt": "2026-12-11T17:21:14.733Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 7,
+            "lineNumber": 1,
+            "itemId": 2,
+            "unit": "UN",
+            "quantity": "2.000",
+            "stockDelta": "-2.000",
+            "deliveredDelta": "2.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.743Z",
+      "actor": "bodega.demo",
+      "label": "stock ART-002",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-002",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "4.000",
+            "version": "2"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.749Z",
+      "actor": "bodega.demo",
+      "label": "stock ART-001",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-001",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "23.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,593 @@
+{
+  "caso": "CP-44",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 15:14:17",
+    "instanteUTC": "2026-12-11T18:14:17.537Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g5",
+    "baseDatos": "omega_v2_g5",
+    "baseAuditoria": "omega_audit_v2_g5"
+  },
+  "resumen": {
+    "sheetId": 2,
+    "versionInicial": 1,
+    "envio1Status": 200,
+    "envio2Status": 200,
+    "envio1VersionId": 2,
+    "envio2VersionId": 2,
+    "envio1ApprovedAt": "2026-12-11T18:14:15.466034Z",
+    "envio2ApprovedAt": "2026-12-11T18:14:15.466034Z",
+    "respuestaIdentica": false,
+    "versionTrasReenvio": 2,
+    "estado": "approved",
+    "numeroVersiones": 1,
+    "contribucionesHoja": 1,
+    "contribucionHoras": "3.000",
+    "approveTotal": 1
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T18:14:15.264Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T02:14:15.253Z",
+        "idleExpiresAt": "2026-12-11T18:44:15.253Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.313Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 1",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 5,
+        "kind": "photo",
+        "slot": "before",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T18:14:15.299Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.339Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 2",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 6,
+        "kind": "photo",
+        "slot": "during",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T18:14:15.334Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.362Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 3",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 7,
+        "kind": "photo",
+        "slot": "after",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T18:14:15.356Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.388Z",
+      "actor": "tecnico.demo",
+      "label": "subir firma",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 8,
+        "kind": "signature",
+        "slot": "signature",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/png",
+        "byteSize": 367,
+        "checksumSha256": "e22bb85f0db7643019999024a251681f9f6cd14b0393e1c2d42e3141e10f0d7e",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T18:14:15.384Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.430Z",
+      "actor": "tecnico.demo",
+      "label": "crear hoja HS-C (CP-44)",
+      "method": "POST",
+      "path": "/api/jobs/1/service-sheets",
+      "requestBody": {
+        "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+        "checklistVersion": 1,
+        "answers": [
+          {
+            "itemId": "safety",
+            "checked": true
+          },
+          {
+            "itemId": "operation",
+            "checked": true
+          },
+          {
+            "itemId": "cleanup",
+            "checked": true
+          }
+        ],
+        "description": "Hoja para prueba de reenvío idempotente",
+        "hours": "3",
+        "photoFileIds": [
+          5,
+          6,
+          7
+        ],
+        "signatureFileId": 8
+      },
+      "idempotencyKey": "ba0fddc9-cd9c-40cf-9f24-1f1c937f4049",
+      "status": 201,
+      "responseBody": {
+        "id": 2,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 1,
+        "currentVersionId": 2,
+        "createdAt": "2026-12-11T18:14:15.396319Z",
+        "updatedAt": "2026-12-11T18:14:15.396319Z",
+        "versionIds": [
+          2
+        ],
+        "currentVersion": {
+          "id": 2,
+          "sheetId": 2,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "draft",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Hoja para prueba de reenvío idempotente",
+          "hours": "3.000",
+          "materials": [],
+          "photoFileIds": [
+            5,
+            6,
+            7
+          ],
+          "signatureFileId": 8,
+          "createdAt": "2026-12-11T18:14:15.396712Z",
+          "updatedAt": "2026-12-11T18:14:15.396712Z",
+          "submittedAt": null,
+          "approvedAt": null,
+          "approvalOrigin": null
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.474Z",
+      "actor": "tecnico.demo",
+      "label": "enviar hoja (1er intento)",
+      "method": "POST",
+      "path": "/api/service-sheets/2/submit",
+      "requestBody": {
+        "expectedVersion": 1
+      },
+      "idempotencyKey": "3b78c3ba-165f-403b-b9ab-af0619517b00",
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 2,
+        "currentVersionId": 2,
+        "createdAt": "2026-12-11T18:14:15.396319Z",
+        "updatedAt": "2026-12-11T18:14:15.466034Z",
+        "versionIds": [
+          2
+        ],
+        "currentVersion": {
+          "id": 2,
+          "sheetId": 2,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "approved",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Hoja para prueba de reenvío idempotente",
+          "hours": "3.000",
+          "materials": [],
+          "photoFileIds": [
+            5,
+            6,
+            7
+          ],
+          "signatureFileId": 8,
+          "createdAt": "2026-12-11T18:14:15.396712Z",
+          "updatedAt": "2026-12-11T18:14:15.466034Z",
+          "submittedAt": "2026-12-11T18:14:15.466034Z",
+          "approvedAt": "2026-12-11T18:14:15.466034Z",
+          "approvalOrigin": "automatic"
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.482Z",
+      "actor": "tecnico.demo",
+      "label": "reenviar misma clave (replay)",
+      "method": "POST",
+      "path": "/api/service-sheets/2/submit",
+      "requestBody": {
+        "expectedVersion": 1
+      },
+      "idempotencyKey": "3b78c3ba-165f-403b-b9ab-af0619517b00",
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 2,
+        "createdAt": "2026-12-11T18:14:15.396319Z",
+        "updatedAt": "2026-12-11T18:14:15.466034Z",
+        "versionIds": [
+          2
+        ],
+        "currentVersion": {
+          "id": 2,
+          "hours": "3.000",
+          "number": 1,
+          "status": "approved",
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "sheetId": 2,
+          "createdAt": "2026-12-11T18:14:15.396712Z",
+          "materials": [],
+          "updatedAt": "2026-12-11T18:14:15.466034Z",
+          "approvedAt": "2026-12-11T18:14:15.466034Z",
+          "description": "Hoja para prueba de reenvío idempotente",
+          "submittedAt": "2026-12-11T18:14:15.466034Z",
+          "photoFileIds": [
+            5,
+            6,
+            7
+          ],
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "approvalOrigin": "automatic",
+          "signatureFileId": 8,
+          "checklistVersion": 1,
+          "replacesVersionId": null
+        },
+        "currentVersionId": 2
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.489Z",
+      "actor": "tecnico.demo",
+      "label": "ver hoja tras reenvío",
+      "method": "GET",
+      "path": "/api/service-sheets/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 2,
+        "currentVersionId": 2,
+        "createdAt": "2026-12-11T18:14:15.396319Z",
+        "updatedAt": "2026-12-11T18:14:15.466034Z",
+        "versionIds": [
+          2
+        ],
+        "currentVersion": {
+          "id": 2,
+          "sheetId": 2,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "approved",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Hoja para prueba de reenvío idempotente",
+          "hours": "3.000",
+          "materials": [],
+          "photoFileIds": [
+            5,
+            6,
+            7
+          ],
+          "signatureFileId": 8,
+          "createdAt": "2026-12-11T18:14:15.396712Z",
+          "updatedAt": "2026-12-11T18:14:15.466034Z",
+          "submittedAt": "2026-12-11T18:14:15.466034Z",
+          "approvedAt": "2026-12-11T18:14:15.466034Z",
+          "approvalOrigin": "automatic"
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.490Z",
+      "actor": "tecnico.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T18:14:15.506Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T02:14:15.503Z",
+        "idleExpiresAt": "2026-12-11T18:44:15.503Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.512Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia ve costos",
+      "method": "GET",
+      "path": "/api/jobs/1/costs",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "jobId": 1,
+        "status": "en_proceso",
+        "currency": "CLP",
+        "materials": {
+          "status": "available",
+          "amount": "0.00000",
+          "movementCount": 0,
+          "items": []
+        },
+        "labor": {
+          "status": "available",
+          "hours": "6.000",
+          "amount": "90000.00000",
+          "contributions": [
+            {
+              "hours": "3.000",
+              "amount": "45000.00000",
+              "rateId": 1,
+              "sheetKey": "1",
+              "approvedAt": "2026-12-11T17:59:09.404184Z",
+              "hourlyRate": "15000.00",
+              "versionKey": "1"
+            },
+            {
+              "hours": "3.000",
+              "amount": "45000.00000",
+              "rateId": 1,
+              "sheetKey": "2",
+              "approvedAt": "2026-12-11T18:14:15.466034Z",
+              "hourlyRate": "15000.00",
+              "versionKey": "2"
+            }
+          ]
+        },
+        "budget": {
+          "status": "unavailable",
+          "reason": "NOT_INTEGRATED",
+          "amount": null
+        },
+        "realCost": {
+          "amount": "90000.00000",
+          "partial": false,
+          "knownAmount": "90000.00000"
+        },
+        "estimatedMargin": {
+          "status": "unavailable",
+          "amount": null
+        },
+        "collected": {
+          "status": "unavailable",
+          "reason": "NOT_INTEGRATED",
+          "amount": null
+        },
+        "closure": null
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:15.521Z",
+      "actor": "gerencia.demo",
+      "label": "auditoria approve de la hoja",
+      "method": "GET",
+      "path": "/api/audit/events?entity=service_sheet&recordId=2&action=service_sheet.approve",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [],
+        "total": 0,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:17.532Z",
+      "actor": "gerencia.demo",
+      "label": "auditoria approve de la hoja",
+      "method": "GET",
+      "path": "/api/audit/events?entity=service_sheet&recordId=2&action=service_sheet.approve",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": "020e76fc-cfe8-48d8-b930-fdad5edf109f",
+            "occurredAt": "2026-12-11T18:14:15.466Z",
+            "actor": {
+              "kind": "system"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.approve",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2,
+              "submissionEventId": "f2846ff1-abef-49ab-a91a-9701843684e1"
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T18:14:17.536Z",
+      "actor": "gerencia.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

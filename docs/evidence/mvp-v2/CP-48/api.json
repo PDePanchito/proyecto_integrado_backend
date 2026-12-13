@@ -1,0 +1,203 @@
+{
+  "caso": "CP-48",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 15:05:17",
+    "instanteUTC": "2026-12-11T18:05:17.434Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g5",
+    "baseDatos": "omega_v2_g5",
+    "baseAuditoria": "omega_audit_v2_g5"
+  },
+  "resumen": {
+    "dueñoMetaStatus": 200,
+    "dueñoVeKind": "photo",
+    "dueñoVeSheetId": 1,
+    "idInexistenteStatus": 404,
+    "idInexistenteCode": "NOT_FOUND",
+    "tecnico2MetaStatus": 404,
+    "tecnico2MetaCode": "NOT_FOUND",
+    "tecnico2ContentStatus": 404,
+    "tecnico2ContentCode": "NOT_FOUND",
+    "consultaMetaStatus": 404,
+    "consultaMetaCode": "NOT_FOUND",
+    "sinSesionStatus": 401,
+    "sinSesionCode": "SESSION_REQUIRED"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T18:05:17.331Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T02:05:17.320Z",
+        "idleExpiresAt": "2026-12-11T18:35:17.320Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:05:17.353Z",
+      "actor": "tecnico.demo",
+      "label": "dueño ve metadatos archivo",
+      "method": "GET",
+      "path": "/api/files/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "kind": "photo",
+        "slot": "before",
+        "jobId": 1,
+        "sheetId": 1,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:59:09.214Z",
+        "immutableAt": "2026-12-11T17:59:09.404Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:05:17.362Z",
+      "actor": "tecnico.demo",
+      "label": "dueño pide id inexistente",
+      "method": "GET",
+      "path": "/api/files/999999",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-11T18:05:17.364Z",
+      "actor": "tecnico.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T18:05:17.382Z",
+      "actor": "tecnico2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 8,
+          "displayName": "Técnico Demo Dos",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T02:05:17.377Z",
+        "idleExpiresAt": "2026-12-11T18:35:17.377Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:05:17.394Z",
+      "actor": "tecnico2.demo",
+      "label": "tecnico2 pide archivo ajeno",
+      "method": "GET",
+      "path": "/api/files/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-11T18:05:17.406Z",
+      "actor": "tecnico2.demo",
+      "label": "tecnico2 pide contenido ajeno",
+      "method": "GET",
+      "path": "/api/files/1/content",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-11T18:05:17.408Z",
+      "actor": "tecnico2.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T18:05:17.427Z",
+      "actor": "consulta.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 9,
+          "displayName": "Consulta Demo",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T02:05:17.421Z",
+        "idleExpiresAt": "2026-12-11T18:35:17.421Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:05:17.431Z",
+      "actor": "consulta.demo",
+      "label": "rol consulta pide archivo",
+      "method": "GET",
+      "path": "/api/files/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-11T18:05:17.433Z",
+      "actor": "consulta.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+{
+  "caso": "CP-58",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 15:02:04",
+    "instanteUTC": "2026-12-11T18:02:04.642Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g5",
+    "baseDatos": "omega_v2_g5",
+    "baseAuditoria": "omega_audit_v2_g5"
+  },
+  "resumen": {
+    "intentos": 1,
+    "status": 200,
+    "total": 1,
+    "evento": {
+      "id": "1f77eae3-8a9f-4b31-9d98-e6eed5818fd9",
+      "occurredAt": "2026-12-11T17:59:09.404Z",
+      "actor": {
+        "kind": "system"
+      },
+      "module": "service_sheets",
+      "action": "service_sheet.approve",
+      "entity": "service_sheet",
+      "outcome": "success",
+      "record": {
+        "kind": "service_sheet",
+        "id": 1,
+        "label": null
+      },
+      "related": [
+        {
+          "kind": "job",
+          "id": 1,
+          "label": "OBR-001"
+        }
+      ],
+      "details": {
+        "jobId": 1,
+        "versionId": 1,
+        "submissionEventId": "40c5a14c-c92a-414e-9493-b0e4b8ede3d8"
+      }
+    },
+    "actorKind": "system",
+    "action": "service_sheet.approve",
+    "module": "service_sheets",
+    "entity": "service_sheet",
+    "recordId": 1,
+    "details": {
+      "jobId": 1,
+      "versionId": 1,
+      "submissionEventId": "40c5a14c-c92a-414e-9493-b0e4b8ede3d8"
+    },
+    "sistemaStatus": 200,
+    "sistemaTotal": 1,
+    "sistemaActions": [
+      "service_sheet.approve"
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T18:02:04.571Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T02:02:04.558Z",
+        "idleExpiresAt": "2026-12-11T18:32:04.558Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:02:04.630Z",
+      "actor": "gerencia.demo",
+      "label": "auditoria action=service_sheet.approve",
+      "method": "GET",
+      "path": "/api/audit/events?action=service_sheet.approve",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": "1f77eae3-8a9f-4b31-9d98-e6eed5818fd9",
+            "occurredAt": "2026-12-11T17:59:09.404Z",
+            "actor": {
+              "kind": "system"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.approve",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1,
+              "submissionEventId": "40c5a14c-c92a-414e-9493-b0e4b8ede3d8"
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T18:02:04.639Z",
+      "actor": "gerencia.demo",
+      "label": "auditoria actor=system module=service_sheets",
+      "method": "GET",
+      "path": "/api/audit/events?actor=system&module=service_sheets",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": "1f77eae3-8a9f-4b31-9d98-e6eed5818fd9",
+            "occurredAt": "2026-12-11T17:59:09.404Z",
+            "actor": {
+              "kind": "system"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.approve",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1,
+              "submissionEventId": "40c5a14c-c92a-414e-9493-b0e4b8ede3d8"
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T18:02:04.641Z",
+      "actor": "gerencia.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

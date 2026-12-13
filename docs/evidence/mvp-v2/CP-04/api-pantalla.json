@@ -1,0 +1,82 @@
+{
+  "caso": "CP-04-UI",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 15:13:58",
+    "instanteUTC": "2026-12-11T18:13:58.537Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "target": 10,
+    "primera": 204,
+    "segunda": 204
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T18:13:58.504Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T02:13:58.492Z",
+        "idleExpiresAt": "2026-12-11T18:43:58.492Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:13:58.519Z",
+      "actor": "gerencia.demo",
+      "label": "sesión gerencia",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T02:13:58.492Z",
+        "idleExpiresAt": "2026-12-11T18:43:58.492Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:13:58.532Z",
+      "actor": "gerencia.demo",
+      "label": "desactivar consulta2.demo",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T18:13:58.536Z",
+      "actor": "gerencia.demo",
+      "label": "repetir desactivación",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

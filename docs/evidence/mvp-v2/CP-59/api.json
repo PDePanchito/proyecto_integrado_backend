@@ -1,0 +1,70 @@
+{
+  "caso": "CP-59",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:02:24",
+    "instanteUTC": "2026-12-11T17:02:24.696Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g2",
+    "baseDatos": "omega_v2_g2",
+    "baseAuditoria": "omega_audit_v2_g2"
+  },
+  "resumen": {
+    "eventsStatus": 403,
+    "eventsCode": "FORBIDDEN",
+    "eventsSinEventos": true,
+    "actorsStatus": 403,
+    "actorsCode": "FORBIDDEN",
+    "forbidden": true
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:02:24.685Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:02:24.676Z",
+        "idleExpiresAt": "2026-12-11T17:32:24.676Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.692Z",
+      "actor": "tecnico.demo",
+      "label": "consulta de auditoría (eventos)",
+      "method": "GET",
+      "path": "/api/audit/events",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.695Z",
+      "actor": "tecnico.demo",
+      "label": "consulta de auditoría (actores)",
+      "method": "GET",
+      "path": "/api/audit/actors",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN"
+      }
+    }
+  ]
+}

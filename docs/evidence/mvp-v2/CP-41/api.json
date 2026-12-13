@@ -1,0 +1,295 @@
+{
+  "caso": "CP-41",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:53:47",
+    "instanteUTC": "2026-12-11T17:53:47.121Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g5",
+    "baseDatos": "omega_v2_g5",
+    "baseAuditoria": "omega_audit_v2_g5"
+  },
+  "resumen": {
+    "subidas": {
+      "p1": 201,
+      "p2": 201,
+      "firma": 201
+    },
+    "crearStatus": 201,
+    "sheetId": 1,
+    "version": 1,
+    "fotosEnBorrador": [
+      1,
+      2
+    ],
+    "enviarStatus": 400,
+    "enviarCode": "VALIDATION_FAILED",
+    "enviarDetails": [
+      {
+        "field": "photoFileIds",
+        "code": "OUT_OF_RANGE"
+      }
+    ],
+    "estadoTrasEnvio": "draft"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:53:46.920Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:53:46.908Z",
+        "idleExpiresAt": "2026-12-11T18:23:46.908Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:46.974Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 1 (before)",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "kind": "photo",
+        "slot": "before",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:53:46.959Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.002Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 2 (during)",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 2,
+        "kind": "photo",
+        "slot": "during",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:53:46.994Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.029Z",
+      "actor": "tecnico.demo",
+      "label": "subir firma",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 3,
+        "kind": "signature",
+        "slot": "signature",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/png",
+        "byteSize": 367,
+        "checksumSha256": "e22bb85f0db7643019999024a251681f9f6cd14b0393e1c2d42e3141e10f0d7e",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:53:47.023Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.080Z",
+      "actor": "tecnico.demo",
+      "label": "crear hoja (2 fotos + firma)",
+      "method": "POST",
+      "path": "/api/jobs/1/service-sheets",
+      "requestBody": {
+        "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+        "checklistVersion": 1,
+        "answers": [
+          {
+            "itemId": "safety",
+            "checked": true
+          },
+          {
+            "itemId": "operation",
+            "checked": true
+          },
+          {
+            "itemId": "cleanup",
+            "checked": true
+          }
+        ],
+        "description": "Mantención con 2 fotos y firma",
+        "hours": "3",
+        "photoFileIds": [
+          1,
+          2
+        ],
+        "signatureFileId": 3
+      },
+      "idempotencyKey": "49e44927-b0a6-4063-b266-d7fa58db7aa8",
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 1,
+        "currentVersionId": 1,
+        "createdAt": "2026-12-11T17:53:47.036907Z",
+        "updatedAt": "2026-12-11T17:53:47.036908Z",
+        "versionIds": [
+          1
+        ],
+        "currentVersion": {
+          "id": 1,
+          "sheetId": 1,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "draft",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Mantención con 2 fotos y firma",
+          "hours": "3.000",
+          "materials": [],
+          "photoFileIds": [
+            1,
+            2
+          ],
+          "signatureFileId": 3,
+          "createdAt": "2026-12-11T17:53:47.037704Z",
+          "updatedAt": "2026-12-11T17:53:47.037704Z",
+          "submittedAt": null,
+          "approvedAt": null,
+          "approvalOrigin": null
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.103Z",
+      "actor": "tecnico.demo",
+      "label": "enviar hoja (faltan fotos)",
+      "method": "POST",
+      "path": "/api/service-sheets/1/submit",
+      "requestBody": {
+        "expectedVersion": 1
+      },
+      "idempotencyKey": "c1a6daab-9519-42c9-91e3-bf17633e1052",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "photoFileIds",
+            "code": "OUT_OF_RANGE"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.119Z",
+      "actor": "tecnico.demo",
+      "label": "ver hoja tras envío fallido",
+      "method": "GET",
+      "path": "/api/service-sheets/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 1,
+        "currentVersionId": 1,
+        "createdAt": "2026-12-11T17:53:47.036907Z",
+        "updatedAt": "2026-12-11T17:53:47.036908Z",
+        "versionIds": [
+          1
+        ],
+        "currentVersion": {
+          "id": 1,
+          "sheetId": 1,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "draft",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Mantención con 2 fotos y firma",
+          "hours": "3.000",
+          "materials": [],
+          "photoFileIds": [
+            1,
+            2
+          ],
+          "signatureFileId": 3,
+          "createdAt": "2026-12-11T17:53:47.037704Z",
+          "updatedAt": "2026-12-11T17:53:47.037704Z",
+          "submittedAt": null,
+          "approvedAt": null,
+          "approvalOrigin": null
+        }
+      }
+    }
+  ]
+}

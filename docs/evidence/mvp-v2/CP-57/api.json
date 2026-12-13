@@ -1,0 +1,283 @@
+{
+  "caso": "CP-57",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:36:48",
+    "instanteUTC": "2026-12-11T17:36:48.114Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "totalEgresoEventos": 3,
+    "m04Encontrado": true,
+    "evento": {
+      "id": "a4a83ed6-defd-4224-ac02-8e37372273d8",
+      "occurredAt": "2026-12-11T17:21:14.221Z",
+      "action": "movement.create",
+      "module": "inventory",
+      "entity": "movement",
+      "actor": {
+        "kind": "user",
+        "id": 4,
+        "displayName": "Encargado Bodega Demo"
+      },
+      "record": {
+        "kind": "movement",
+        "id": 4,
+        "label": "MOV-4"
+      },
+      "related": [
+        {
+          "kind": "warehouse",
+          "id": 1,
+          "label": "Bodega Central Demo Chillán"
+        },
+        {
+          "kind": "job",
+          "id": 1,
+          "label": "OBR-001"
+        },
+        {
+          "kind": "item",
+          "id": 1,
+          "label": "ART-001"
+        }
+      ],
+      "details": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "jobId": 1,
+        "reversesId": null,
+        "countId": null,
+        "lineCount": 1
+      }
+    },
+    "fugaDeSecretos": false,
+    "detailsTieneCantidad": false
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:36:48.036Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:36:48.023Z",
+        "idleExpiresAt": "2026-12-11T18:06:48.023Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:36:48.102Z",
+      "actor": "gerencia.demo",
+      "label": "auditoría egreso_obra",
+      "method": "GET",
+      "path": "/api/audit/events?from=2026-11-22T00%3A00%3A00-03%3A00&to=2026-12-12T00%3A00%3A00-03%3A00&action=movement.create&movementType=egreso_obra",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": "c6130521-db90-4509-86c2-3928281fd3de",
+            "occurredAt": "2026-12-11T17:36:02.794Z",
+            "actor": {
+              "kind": "user",
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "module": "inventory",
+            "action": "movement.create",
+            "entity": "movement",
+            "outcome": "success",
+            "record": {
+              "kind": "movement",
+              "id": 8,
+              "label": "MOV-8"
+            },
+            "related": [
+              {
+                "kind": "warehouse",
+                "id": 1,
+                "label": "Bodega Central Demo Chillán"
+              },
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              },
+              {
+                "kind": "item",
+                "id": 2,
+                "label": "ART-002"
+              }
+            ],
+            "details": {
+              "type": "egreso_obra",
+              "warehouseId": 1,
+              "jobId": 1,
+              "reversesId": null,
+              "countId": null,
+              "lineCount": 1
+            }
+          },
+          {
+            "id": "7a1725ae-b0ce-471a-a839-d3885d78e989",
+            "occurredAt": "2026-12-11T17:21:14.734Z",
+            "actor": {
+              "kind": "user",
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "module": "inventory",
+            "action": "movement.create",
+            "entity": "movement",
+            "outcome": "success",
+            "record": {
+              "kind": "movement",
+              "id": 7,
+              "label": "MOV-7"
+            },
+            "related": [
+              {
+                "kind": "warehouse",
+                "id": 1,
+                "label": "Bodega Central Demo Chillán"
+              },
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              },
+              {
+                "kind": "item",
+                "id": 2,
+                "label": "ART-002"
+              }
+            ],
+            "details": {
+              "type": "egreso_obra",
+              "warehouseId": 1,
+              "jobId": 1,
+              "reversesId": null,
+              "countId": null,
+              "lineCount": 1
+            }
+          },
+          {
+            "id": "a4a83ed6-defd-4224-ac02-8e37372273d8",
+            "occurredAt": "2026-12-11T17:21:14.221Z",
+            "actor": {
+              "kind": "user",
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "module": "inventory",
+            "action": "movement.create",
+            "entity": "movement",
+            "outcome": "success",
+            "record": {
+              "kind": "movement",
+              "id": 4,
+              "label": "MOV-4"
+            },
+            "related": [
+              {
+                "kind": "warehouse",
+                "id": 1,
+                "label": "Bodega Central Demo Chillán"
+              },
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              },
+              {
+                "kind": "item",
+                "id": 1,
+                "label": "ART-001"
+              }
+            ],
+            "details": {
+              "type": "egreso_obra",
+              "warehouseId": 1,
+              "jobId": 1,
+              "reversesId": null,
+              "countId": null,
+              "lineCount": 1
+            }
+          }
+        ],
+        "total": 3,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:36:48.113Z",
+      "actor": "gerencia.demo",
+      "label": "abrir evento M04",
+      "method": "GET",
+      "path": "/api/audit/events/a4a83ed6-defd-4224-ac02-8e37372273d8",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": "a4a83ed6-defd-4224-ac02-8e37372273d8",
+        "occurredAt": "2026-12-11T17:21:14.221Z",
+        "actor": {
+          "kind": "user",
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "module": "inventory",
+        "action": "movement.create",
+        "entity": "movement",
+        "outcome": "success",
+        "record": {
+          "kind": "movement",
+          "id": 4,
+          "label": "MOV-4"
+        },
+        "related": [
+          {
+            "kind": "warehouse",
+            "id": 1,
+            "label": "Bodega Central Demo Chillán"
+          },
+          {
+            "kind": "job",
+            "id": 1,
+            "label": "OBR-001"
+          },
+          {
+            "kind": "item",
+            "id": 1,
+            "label": "ART-001"
+          }
+        ],
+        "details": {
+          "type": "egreso_obra",
+          "warehouseId": 1,
+          "jobId": 1,
+          "reversesId": null,
+          "countId": null,
+          "lineCount": 1
+        }
+      }
+    }
+  ]
+}

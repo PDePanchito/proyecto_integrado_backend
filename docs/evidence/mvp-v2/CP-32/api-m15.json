@@ -1,0 +1,149 @@
+{
+  "caso": "CP-32-M15",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:36:02",
+    "instanteUTC": "2026-12-11T17:36:02.821Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "m15": 201,
+    "ART-002": {
+      "quantity": "1.000",
+      "nivel": "critico",
+      "entregadoOBR001": "5.000"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:36:02.769Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:36:02.754Z",
+        "idleExpiresAt": "2026-12-11T18:06:02.754Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:36:02.809Z",
+      "actor": "bodega.demo",
+      "label": "M15 egreso ART-002 x3 a OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "jobId": 1,
+        "occurredAt": "2026-11-23T14:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 2,
+            "quantity": "3.000"
+          }
+        ]
+      },
+      "idempotencyKey": "396dfb99-678a-4d82-9227-b2261096c4da",
+      "status": 201,
+      "responseBody": {
+        "id": 8,
+        "folio": "MOV-8",
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": 1,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-11-23T17:00:00.000Z",
+        "createdAt": "2026-12-11T17:36:02.787Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 8,
+            "lineNumber": 1,
+            "itemId": 2,
+            "unit": "UN",
+            "quantity": "3.000",
+            "stockDelta": "-3.000",
+            "deliveredDelta": "3.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:36:02.815Z",
+      "actor": "bodega.demo",
+      "label": "stock ART-002",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-002",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "1.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:36:02.821Z",
+      "actor": "bodega.demo",
+      "label": "entregado obra=1 item=2",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&jobId=1&itemId=2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "1.000",
+            "version": "3",
+            "netDelivered": "5.000"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

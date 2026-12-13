@@ -1,0 +1,220 @@
+{
+  "caso": "CP-31",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:21:14",
+    "instanteUTC": "2026-12-11T17:21:14.702Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "m12": {
+      "status": 201,
+      "folio": "MOV-6",
+      "reason": "Tramo aplastado durante el traslado (demo).",
+      "qty": "2.000"
+    },
+    "m13": {
+      "status": 400,
+      "body": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "reason",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    "stockART003": "48.000",
+    "mermasART003": 1,
+    "mermaDetalle": [
+      {
+        "folio": "MOV-6",
+        "qty": "2.000",
+        "reason": "Tramo aplastado durante el traslado (demo)."
+      }
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:21:14.678Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:21:14.675Z",
+        "idleExpiresAt": "2026-12-11T17:51:14.675Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.690Z",
+      "actor": "bodega.demo",
+      "label": "M12 merma ART-003 x2 con motivo",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "merma",
+        "warehouseId": 1,
+        "occurredAt": "2026-11-23T14:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 3,
+            "quantity": "2.000"
+          }
+        ],
+        "reason": "Tramo aplastado durante el traslado (demo)."
+      },
+      "idempotencyKey": "fd61b6d9-d2e2-413c-9954-d04c4b4836ba",
+      "status": 201,
+      "responseBody": {
+        "id": 6,
+        "folio": "MOV-6",
+        "type": "merma",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": null,
+        "reason": "Tramo aplastado durante el traslado (demo).",
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-11-23T17:00:00.000Z",
+        "createdAt": "2026-12-11T17:21:14.684Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 6,
+            "lineNumber": 1,
+            "itemId": 3,
+            "unit": "M",
+            "quantity": "2.000",
+            "stockDelta": "-2.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.693Z",
+      "actor": "bodega.demo",
+      "label": "M13 merma ART-003 x1 sin motivo",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "merma",
+        "warehouseId": 1,
+        "occurredAt": "2026-11-23T14:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 3,
+            "quantity": "1.000"
+          }
+        ]
+      },
+      "idempotencyKey": "cf0ff210-52f2-4129-8c07-9f69de73e383",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "reason",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.697Z",
+      "actor": "bodega.demo",
+      "label": "stock ART-003",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-003",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 3,
+            "itemCode": "ART-003",
+            "name": "Cañería de cobre 1/4 pulgada",
+            "unit": "M",
+            "warehouseId": 1,
+            "quantity": "48.000",
+            "version": "2"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.702Z",
+      "actor": "bodega.demo",
+      "label": "historial item=3 merma",
+      "method": "GET",
+      "path": "/api/inventory/movements?itemId=3&type=merma",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 6,
+            "folio": "MOV-6",
+            "type": "merma",
+            "warehouseId": 1,
+            "supplierId": null,
+            "documentNumber": null,
+            "purchaseOrderReference": null,
+            "jobId": null,
+            "reason": "Tramo aplastado durante el traslado (demo).",
+            "author": {
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "occurredAt": "2026-11-23T17:00:00.000Z",
+            "createdAt": "2026-12-11T17:21:14.684Z",
+            "reversesId": null,
+            "countId": null,
+            "lines": [
+              {
+                "id": 6,
+                "lineNumber": 1,
+                "itemId": 3,
+                "unit": "M",
+                "quantity": "2.000",
+                "stockDelta": "-2.000",
+                "deliveredDelta": "0.000",
+                "reversesLineId": null
+              }
+            ]
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "caso": "CP-06",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:41:46",
+    "instanteUTC": "2026-12-11T17:41:46.339Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "desactivaGerencia2": {
+      "id": 2,
+      "status": 404,
+      "body": {
+        "code": "NOT_FOUND",
+        "message": "The resource was not found."
+      }
+    },
+    "desactivaSiMisma": {
+      "id": 3,
+      "status": 404,
+      "body": {
+        "code": "NOT_FOUND",
+        "message": "The resource was not found."
+      }
+    },
+    "sesionFinanzas": {
+      "status": 200,
+      "user": {
+        "id": 3,
+        "displayName": "Analista Finanzas Demo",
+        "role": "finance"
+      }
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:41:46.321Z",
+      "actor": "finanzas.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "finanzas.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo",
+          "role": "finance"
+        },
+        "expiresAt": "2026-12-12T01:41:46.313Z",
+        "idleExpiresAt": "2026-12-11T18:11:46.313Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:41:46.332Z",
+      "actor": "finanzas.demo",
+      "label": "finanzas desactiva gerencia2",
+      "method": "POST",
+      "path": "/api/auth/accounts/2/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND",
+        "message": "The resource was not found."
+      }
+    },
+    {
+      "at": "2026-12-11T17:41:46.336Z",
+      "actor": "finanzas.demo",
+      "label": "finanzas se desactiva a si misma",
+      "method": "POST",
+      "path": "/api/auth/accounts/3/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND",
+        "message": "The resource was not found."
+      }
+    },
+    {
+      "at": "2026-12-11T17:41:46.339Z",
+      "actor": "finanzas.demo",
+      "label": "finanzas relee sesion",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo",
+          "role": "finance"
+        },
+        "expiresAt": "2026-12-12T01:41:46.313Z",
+        "idleExpiresAt": "2026-12-11T18:11:46.313Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "caso": "CP-15",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:02:31",
+    "instanteUTC": "2026-12-11T17:02:31.135Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g2",
+    "baseDatos": "omega_v2_g2",
+    "baseAuditoria": "omega_audit_v2_g2"
+  },
+  "resumen": {
+    "createStatus": 400,
+    "code": "VALIDATION_FAILED",
+    "details": [
+      {
+        "field": "rut",
+        "code": "DUPLICATE"
+      }
+    ],
+    "rechazadoPorRutDuplicado": true
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:02:31.121Z",
+      "actor": "finanzas.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "finanzas.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo",
+          "role": "finance"
+        },
+        "expiresAt": "2026-12-12T01:02:31.113Z",
+        "idleExpiresAt": "2026-12-11T17:32:31.113Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.135Z",
+      "actor": "finanzas.demo",
+      "label": "crear cliente RUT equivalente CLI-01",
+      "method": "POST",
+      "path": "/api/clients",
+      "requestBody": {
+        "rut": "77777777-7",
+        "legalName": "Cliente Duplicado Demo SpA",
+        "businessLine": "Prueba duplicado (ficticio)",
+        "address": {
+          "line": "Camino Demo 999",
+          "commune": "Chillán",
+          "region": "Ñuble",
+          "postalCode": null
+        },
+        "contact": {
+          "name": "Contacto Duplicado",
+          "email": "dup@demo.example",
+          "phone": null
+        },
+        "representative": null,
+        "paymentTerms": null
+      },
+      "idempotencyKey": null,
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "rut",
+            "code": "DUPLICATE"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,294 @@
+{
+  "caso": "CP-42",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:53:47",
+    "instanteUTC": "2026-12-11T17:53:47.367Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g5",
+    "baseDatos": "omega_v2_g5",
+    "baseAuditoria": "omega_audit_v2_g5"
+  },
+  "resumen": {
+    "subidas": {
+      "p1": 201,
+      "p2": 201,
+      "p3": 201
+    },
+    "crearStatus": 201,
+    "sheetId": 2,
+    "version": 1,
+    "firmaEnBorrador": null,
+    "enviarStatus": 400,
+    "enviarCode": "VALIDATION_FAILED",
+    "enviarDetails": [
+      {
+        "field": "signatureFileId",
+        "code": "REQUIRED"
+      }
+    ],
+    "estadoTrasEnvio": "draft"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:53:47.243Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:53:47.232Z",
+        "idleExpiresAt": "2026-12-11T18:23:47.232Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.275Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 1 (before)",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 4,
+        "kind": "photo",
+        "slot": "before",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:53:47.269Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.295Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 2 (during)",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 5,
+        "kind": "photo",
+        "slot": "during",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:53:47.290Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.317Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 3 (after)",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 6,
+        "kind": "photo",
+        "slot": "after",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:53:47.311Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.350Z",
+      "actor": "tecnico.demo",
+      "label": "crear hoja (3 fotos sin firma)",
+      "method": "POST",
+      "path": "/api/jobs/1/service-sheets",
+      "requestBody": {
+        "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+        "checklistVersion": 1,
+        "answers": [
+          {
+            "itemId": "safety",
+            "checked": true
+          },
+          {
+            "itemId": "operation",
+            "checked": true
+          },
+          {
+            "itemId": "cleanup",
+            "checked": true
+          }
+        ],
+        "description": "Mantención con 3 fotos sin firma",
+        "hours": "3",
+        "photoFileIds": [
+          4,
+          5,
+          6
+        ]
+      },
+      "idempotencyKey": "f555db07-35f8-49de-b6cb-f48bdc731df9",
+      "status": 201,
+      "responseBody": {
+        "id": 2,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 1,
+        "currentVersionId": 2,
+        "createdAt": "2026-12-11T17:53:47.323294Z",
+        "updatedAt": "2026-12-11T17:53:47.323294Z",
+        "versionIds": [
+          2
+        ],
+        "currentVersion": {
+          "id": 2,
+          "sheetId": 2,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "draft",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Mantención con 3 fotos sin firma",
+          "hours": "3.000",
+          "materials": [],
+          "photoFileIds": [
+            4,
+            5,
+            6
+          ],
+          "signatureFileId": null,
+          "createdAt": "2026-12-11T17:53:47.323612Z",
+          "updatedAt": "2026-12-11T17:53:47.323612Z",
+          "submittedAt": null,
+          "approvedAt": null,
+          "approvalOrigin": null
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.360Z",
+      "actor": "tecnico.demo",
+      "label": "enviar hoja (sin firma)",
+      "method": "POST",
+      "path": "/api/service-sheets/2/submit",
+      "requestBody": {
+        "expectedVersion": 1
+      },
+      "idempotencyKey": "8989bd88-dcfa-4703-9f31-7db87cd847af",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "signatureFileId",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:53:47.367Z",
+      "actor": "tecnico.demo",
+      "label": "ver hoja tras envío fallido",
+      "method": "GET",
+      "path": "/api/service-sheets/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 1,
+        "currentVersionId": 2,
+        "createdAt": "2026-12-11T17:53:47.323294Z",
+        "updatedAt": "2026-12-11T17:53:47.323294Z",
+        "versionIds": [
+          2
+        ],
+        "currentVersion": {
+          "id": 2,
+          "sheetId": 2,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "draft",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Mantención con 3 fotos sin firma",
+          "hours": "3.000",
+          "materials": [],
+          "photoFileIds": [
+            4,
+            5,
+            6
+          ],
+          "signatureFileId": null,
+          "createdAt": "2026-12-11T17:53:47.323612Z",
+          "updatedAt": "2026-12-11T17:53:47.323612Z",
+          "submittedAt": null,
+          "approvedAt": null,
+          "approvalOrigin": null
+        }
+      }
+    }
+  ]
+}

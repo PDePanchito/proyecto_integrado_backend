@@ -1,0 +1,35 @@
+✔ six roles authorize every inventory route before looking up malformed or missing ids (755.050083ms)
+(node:50980) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ ordinary movement contracts, costs, stock, delivered balances, folios and whole-header item filter (96.5985ms)
+✔ ordinary failures roll back fully, FK 404, inactive OUT_OF_RANGE and closed jobs (67.433084ms)
+✔ strict validation covers requiredness, scalar types, forbidden metadata, decimals, quantities and dates (207.316708ms)
+✔ origin, CSRF, JSON, parser errors, idempotency header and GET bodies use safe error envelopes (18.824292ms)
+✔ missing, forged, expired, revoked, disabled sessions; session activity and role-at-login match B4 (204.43525ms)
+✔ idempotency preserves exact status, body and Location, redacts warehouse replay and consumes only successes (66.0015ms)
+✔ reversal reject/retry/authorize copies original costs, works with inactive catalog and closed jobs (156.00425ms)
+✔ reversal failures leave requests pending when stock or net delivered would become negative (84.311292ms)
+✔ purchase and loss reversals, including all lines, preserve list price and support inactive suppliers (86.347708ms)
+✔ counts compute expected under lock, close zero, authorize adjustments, reject, and replay decisions (163.434958ms)
+✔ VERSION_CONFLICT leaves counts pending; warehouse must recount after management rejects (76.418458ms)
+✔ lookups include inactive catalog and closed jobs, redact prices and balances expose delivered only for jobId (39.992291ms)
+✔ concurrent stock and return races have one winner with no draft or partial balance effects (52.541834ms)
+✔ failure after balance and price writes rolls back the complete mutation and leaves its key reusable (33.981541ms)
+✔ V1 M01–M15 / CP-22–32: official fictitious articles, documents, balances and OBR-001 cost (343.696291ms)
+✔ balances keep a repeatable-read snapshot when a concurrent purchase updates the item price (28.798ms)
+✔ concurrent purchases serialize prices; a racing loss and later movements copy a consistent locked price (147.98675ms)
+✔ reversal versus return race cannot remove the same net delivery twice (64.183708ms)
+✔ a job closing while an output or return waits on its row rejects the new movement atomically (141.995209ms)
+✔ idle expiry during a business-lock wait rolls back writes, price, outbox and idempotency (91.807541ms)
+✔ all suite ledger deltas reconcile with warehouse and job materialized balances, including reversals and counts (1.699708ms)
+✔ D3 client reassignment versus first inventory reference: inventory commits first (42.687542ms)
+✔ D3 client reassignment versus first inventory reference: client commits first (47.863375ms)
+✔ D2 prices advance catalog versions on purchase and zero prices fail D4 validation atomically (99.548583ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8544.309792

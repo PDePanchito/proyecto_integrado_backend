@@ -1,0 +1,170 @@
+{
+  "caso": "CP-04",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:40:32",
+    "instanteUTC": "2026-12-11T17:40:32.202Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "idObjetivo": 10,
+    "A_sesionAntes": 200,
+    "B_sesionGestion": 200,
+    "B_desactiva1": 204,
+    "B_desactiva2_idempotente": 204,
+    "A_sesionTrasBaja": {
+      "status": 401,
+      "body": {
+        "code": "SESSION_REQUIRED",
+        "message": "A valid session is required."
+      }
+    },
+    "A_reloginTrasBaja": {
+      "status": 401,
+      "body": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:40:32.144Z",
+      "actor": "consulta2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 10,
+          "displayName": "Consulta Demo Desactivable",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T01:40:32.131Z",
+        "idleExpiresAt": "2026-12-11T18:10:32.131Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:40:32.149Z",
+      "actor": "consulta2.demo",
+      "label": "A: sesion viva antes de baja",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 10,
+          "displayName": "Consulta Demo Desactivable",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T01:40:32.131Z",
+        "idleExpiresAt": "2026-12-11T18:10:32.131Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:40:32.170Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:40:32.164Z",
+        "idleExpiresAt": "2026-12-11T18:10:32.164Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:40:32.173Z",
+      "actor": "gerencia.demo",
+      "label": "B: sesion de gestion antes de baja",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:40:32.164Z",
+        "idleExpiresAt": "2026-12-11T18:10:32.164Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:40:32.181Z",
+      "actor": "gerencia.demo",
+      "label": "B: desactiva consulta2 (1)",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T17:40:32.184Z",
+      "actor": "gerencia.demo",
+      "label": "B: desactiva consulta2 (repite, idempotente)",
+      "method": "POST",
+      "path": "/api/auth/accounts/10/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T17:40:32.187Z",
+      "actor": "consulta2.demo",
+      "label": "A: sesion tras baja (cookie antigua)",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "SESSION_REQUIRED",
+        "message": "A valid session is required."
+      }
+    },
+    {
+      "at": "2026-12-11T17:40:32.202Z",
+      "actor": "consulta2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    }
+  ]
+}

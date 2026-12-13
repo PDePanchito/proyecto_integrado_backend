@@ -1,0 +1,108 @@
+{
+  "caso": "CP-10",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:02:24",
+    "instanteUTC": "2026-12-11T17:02:24.353Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g2",
+    "baseDatos": "omega_v2_g2",
+    "baseAuditoria": "omega_audit_v2_g2"
+  },
+  "resumen": {
+    "listStatus": 200,
+    "codesVisibles": [
+      "OBR-001",
+      "OBR-003"
+    ],
+    "incluyeOBR001": true,
+    "incluyeOBR003": true,
+    "incluyeOBR002": false,
+    "obr002Status": 404,
+    "obr002Code": "NOT_FOUND"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:02:24.330Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:02:24.315Z",
+        "idleExpiresAt": "2026-12-11T17:32:24.315Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.343Z",
+      "actor": "tecnico.demo",
+      "label": "listar obras (tecnico.demo)",
+      "method": "GET",
+      "path": "/api/jobs",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 1,
+            "jobCode": "OBR-001",
+            "name": "Mantención de cámara de frío N.° 1 (demo)",
+            "location": "Camino Demo km 3, Chillán",
+            "startDate": "2026-11-23",
+            "endDate": "2026-12-04",
+            "status": "en_proceso",
+            "version": 1,
+            "client": {
+              "id": 1,
+              "name": "Agrícola Los Aromos Demo SpA"
+            },
+            "budget": null
+          },
+          {
+            "id": 3,
+            "jobCode": "OBR-003",
+            "name": "Revisión de túnel de frío (demo, finalizada)",
+            "location": "Camino Demo km 3, Chillán",
+            "startDate": "2026-11-02",
+            "endDate": "2026-11-06",
+            "status": "finalizada",
+            "version": 1,
+            "client": {
+              "id": 1,
+              "name": "Agrícola Los Aromos Demo SpA"
+            },
+            "budget": null
+          }
+        ],
+        "total": 2,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.352Z",
+      "actor": "tecnico.demo",
+      "label": "detalle OBR-002 (id 2)",
+      "method": "GET",
+      "path": "/api/jobs/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    }
+  ]
+}

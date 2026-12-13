@@ -1,0 +1,275 @@
+{
+  "caso": "CP-13",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:02:24",
+    "instanteUTC": "2026-12-11T17:02:24.591Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g2",
+    "baseDatos": "omega_v2_g2",
+    "baseAuditoria": "omega_audit_v2_g2"
+  },
+  "resumen": {
+    "itemDetStatus": 200,
+    "itemDetTieneCurrentListPrice": false,
+    "itemDetValoresPrecio": [],
+    "itemListStatus": 200,
+    "itemListAlgunoConPrecio": false,
+    "supDetStatus": 200,
+    "supDetTieneBankAccount": false,
+    "supDetContieneNumeroCuenta": false,
+    "supListStatus": 200,
+    "lookupItemsStatus": 200,
+    "lookupAlgunoConPrecio": false,
+    "balanceStatus": 200,
+    "balanceAlgunoConPrecio": false,
+    "balanceAlgunoConCosto": false
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:02:24.553Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:02:24.546Z",
+        "idleExpiresAt": "2026-12-11T17:32:24.546Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.560Z",
+      "actor": "bodega.demo",
+      "label": "detalle ART-001 (id 1)",
+      "method": "GET",
+      "path": "/api/items/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "itemCode": "ART-001",
+        "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+        "unit": "UN",
+        "location": null,
+        "description": null,
+        "minimumStock": "10.000",
+        "criticalStock": "5.000",
+        "isActive": true,
+        "version": 1
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.565Z",
+      "actor": "bodega.demo",
+      "label": "listar items",
+      "method": "GET",
+      "path": "/api/items",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 3,
+            "itemCode": "ART-003",
+            "name": "Cañería de cobre 1/4 pulgada",
+            "unit": "M",
+            "location": null,
+            "description": null,
+            "minimumStock": "10.000",
+            "criticalStock": "5.000",
+            "isActive": true,
+            "version": 1
+          },
+          {
+            "id": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "location": null,
+            "description": null,
+            "minimumStock": "5.000",
+            "criticalStock": "2.000",
+            "isActive": true,
+            "version": 1
+          },
+          {
+            "id": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "location": null,
+            "description": null,
+            "minimumStock": "10.000",
+            "criticalStock": "5.000",
+            "isActive": true,
+            "version": 1
+          }
+        ],
+        "total": 3,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.572Z",
+      "actor": "bodega.demo",
+      "label": "detalle PRV-01 (id 1)",
+      "method": "GET",
+      "path": "/api/suppliers/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "partyId": 4,
+        "supplierCode": "PRV-01",
+        "rut": "66666666-6",
+        "legalName": "Refrigeración Sur Demo SpA",
+        "businessLine": "Venta de insumos de frío (ficticio)",
+        "contact": {
+          "name": "Contacto Compras Demo",
+          "email": "compras@refrigeracion-sur.example",
+          "phone": "+56900000001"
+        },
+        "paymentDays": 30,
+        "paymentTerms": null,
+        "isActive": true,
+        "version": 1,
+        "createdAt": "2026-12-11T15:45:10.375Z",
+        "updatedAt": "2026-12-11T15:45:10.375Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.578Z",
+      "actor": "bodega.demo",
+      "label": "listar proveedores",
+      "method": "GET",
+      "path": "/api/suppliers",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 2,
+            "partyId": 5,
+            "supplierCode": "PRV-02",
+            "rut": "55555555-5",
+            "legalName": "Cobres y Aislantes Demo Ltda.",
+            "businessLine": "Venta de cañerías y aislantes (ficticio)",
+            "contact": {
+              "name": "Contacto Ventas Demo",
+              "email": "ventas@cobres-aislantes.example",
+              "phone": "+56900000002"
+            },
+            "paymentDays": 30,
+            "paymentTerms": null,
+            "isActive": true,
+            "version": 1,
+            "createdAt": "2026-12-11T15:45:10.384Z",
+            "updatedAt": "2026-12-11T15:45:10.384Z"
+          },
+          {
+            "id": 1,
+            "partyId": 4,
+            "supplierCode": "PRV-01",
+            "rut": "66666666-6",
+            "legalName": "Refrigeración Sur Demo SpA",
+            "businessLine": "Venta de insumos de frío (ficticio)",
+            "contact": {
+              "name": "Contacto Compras Demo",
+              "email": "compras@refrigeracion-sur.example",
+              "phone": "+56900000001"
+            },
+            "paymentDays": 30,
+            "paymentTerms": null,
+            "isActive": true,
+            "version": 1,
+            "createdAt": "2026-12-11T15:45:10.375Z",
+            "updatedAt": "2026-12-11T15:45:10.375Z"
+          }
+        ],
+        "total": 2,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.584Z",
+      "actor": "bodega.demo",
+      "label": "lookup items",
+      "method": "GET",
+      "path": "/api/inventory/lookups?kind=items",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 3,
+            "itemCode": "ART-003",
+            "name": "Cañería de cobre 1/4 pulgada",
+            "unit": "M",
+            "isActive": true
+          },
+          {
+            "id": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "isActive": true
+          },
+          {
+            "id": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "isActive": true
+          }
+        ],
+        "total": 3,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.591Z",
+      "actor": "bodega.demo",
+      "label": "balance ART-001 en BOD-01",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemId=1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "0.000",
+            "version": "0"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}
