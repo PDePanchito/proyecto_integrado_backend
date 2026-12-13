@@ -19,7 +19,7 @@ export function configureAuthHttp(app: INestApplication) {
     if (req.method === 'POST') {
       try { checkOrigin(req); } catch (error) { return next(error); }
     }
-    if (Object.keys(req.query).length) {
+    if (!(path === '/accounts' && ['GET', 'HEAD'].includes(req.method)) && Object.keys(req.query).length) {
       return next(new RequestValidationError([{ field: 'query', code: 'UNEXPECTED_PARAMETER' }]));
     }
     if (path === '/login' && req.method === 'POST') return limitLogin(req, res, next);

@@ -6,6 +6,7 @@ import { AuditOutboxService } from '../audit/audit-outbox.service';
 import { DatabaseService } from '../database/database.service';
 import { recordAuthentication } from './access-audit';
 import { Account } from './account.entity';
+import { accountDirectoryPagination } from './account-directory';
 import { activeSession, databaseTime } from './active-session';
 import { deactivateAccount } from './deactivate-account';
 import { reactivateAccount } from './reactivate-account';
@@ -74,6 +75,25 @@ export class AuthService {
         where: { id: identity.accountId, isActive: true }, lock: { mode: 'pessimistic_read' },
       });
       return activeSession(manager, identity, account, activity);
+    });
+  }
+
+  async listAccounts(identity: SessionIdentity | null, query: unknown) {
+    if (!identity) throw new AuthError('SESSION_REQUIRED');
+    const db = await this.database();
+    return db.transaction('REPEATABLE READ', async manager => {
+      const account = await manager.findOne(Account, {
+        where: { id: identity.accountId, isActive: true }, lock: { mode: 'pessimistic_read' },
+      });
+      const { user } = await activeSession(manager, identity, account, false);
+      if (user.role !== 'management') throw new AuthError('FORBIDDEN');
+      const { limit, offset } = accountDirectoryPagination(query);
+      const [accounts, total] = await manager.findAndCount(Account, {
+        select: { id: true, displayName: true, role: true, isActive: true },
+        order: { id: 'ASC' }, take: limit, skip: offset,
+      });
+      const items = accounts.map(({ id, displayName, role, isActive }) => ({ id, displayName, role, isActive }));
+      return { items, total, limit, offset };
     });
   }
 
