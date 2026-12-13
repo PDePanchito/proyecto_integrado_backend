@@ -125,6 +125,12 @@ const receivableEvent = z.strictObject({
 });
 const receivableDetails = z.strictObject({ jobId: recordId.nullable() });
 
+const payableEvent = z.strictObject({
+  eventId: auditEventId, occurredAt: z.date(), actor: z.strictObject({ kind: z.literal('user'), userId: recordId }),
+  module: z.literal('payables'), entity: z.literal('payable'), recordId, outcome: z.literal('success'),
+});
+const payableDetails = z.strictObject({ supplierId: recordId });
+
 const authUser = z.strictObject({ kind: z.literal('user'), userId: recordId });
 const authSystem = z.strictObject({ kind: z.literal('system') });
 const authEvent = z.strictObject({
@@ -139,6 +145,8 @@ export const auditEventSchema = z.discriminatedUnion('action', [
   ...budgetAuditActions.map(action => budgetEvent.extend({ action: z.literal(action) })),
   receivableEvent.extend({ action: z.literal('receivable.create'), details: receivableDetails }),
   receivableEvent.extend({ action: z.literal('receivable.payment'), details: receivableDetails.extend({ paymentId: recordId }) }),
+  payableEvent.extend({ action: z.literal('payable.create'), details: payableDetails }),
+  payableEvent.extend({ action: z.literal('payable.payment'), details: payableDetails.extend({ paymentId: recordId }) }),
   authSuccess.extend({ action: z.literal('auth.logout') }),
   authSuccess.extend({ action: z.literal('auth.account_deactivate') }),
   authSuccess.extend({ action: z.literal('auth.account_reactivate') }),

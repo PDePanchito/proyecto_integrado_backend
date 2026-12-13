@@ -23,13 +23,13 @@ const password = randomBytes(24).toString('base64url');
 const namespace = `audit-history-${randomUUID()}`;
 const people = { management: 'Gerente Prueba', warehouse: 'Encargado Bodega Prueba', finance: 'Finanzas Prueba', technician: 'Técnica Prueba',
   supervisor: 'Supervisor Prueba' };
-const accounts = {}, cookies = {}, accountIds = [], eventIds = [], movementIds = [], jobIds = [];
+const accounts = {}, cookies = {}, accountIds = [], eventIds = [], movementIds = [], jobIds = [], payableIds = [];
 let db, app, base, inspect, events, existing, warehouse, supplier, party, item, job;
 const code = () => randomUUID().toUpperCase();
 
-async function call(method, path, body, role = 'management') {
+async function call(method, path, body, role = 'management', key = randomUUID()) {
   const response = await fetch(base + path, { method,
-    headers: { origin, 'x-omega-request': '1', 'content-type': 'application/json', 'idempotency-key': randomUUID(), cookie: cookies[role] },
+    headers: { origin, 'x-omega-request': '1', 'content-type': 'application/json', 'idempotency-key': key, cookie: cookies[role] },
     ...(body !== undefined && { body: JSON.stringify(body) }) });
   assert.equal(response.headers.get('cache-control'), 'no-store');
   return response;
@@ -94,6 +94,7 @@ after(async () => {
   try {
     if (inspect) {
       await events.deleteMany({ _id: { $in: eventIds } });
+      await events.deleteMany({ entity: 'payable', recordId: { $in: payableIds }, 'actor.userId': { $in: accountIds } });
       await events.deleteMany({ entity: 'movement', recordId: { $in: movementIds }, 'actor.userId': { $in: accountIds } });
     }
   } finally { await inspect?.close(); }
@@ -105,6 +106,10 @@ after(async () => {
     // triggers inside one cleanup transaction, deleting exclusively this suite's fixtures.
     await db.transaction(async manager => {
       await manager.query(`DELETE FROM public.audit_outbox WHERE payload #>> '{actor,userId}' = ANY($1::text[])`, [accountIds.map(String)]);
+      for (const table of ['payable_receipts', 'payable_payments']) {
+        await manager.query(`DELETE FROM public.${table} WHERE document_id=ANY($1::int[])`, [payableIds]);
+      }
+      await manager.query('DELETE FROM public.payable_documents WHERE id=ANY($1::int[])', [payableIds]);
       for (const toggle of ['DISABLE', 'ENABLE']) {
         if (toggle === 'ENABLE') {
           await manager.query('DELETE FROM public.inventory_idempotency WHERE actor_id = ANY($1::int[])', [accountIds]);
@@ -411,5 +416,46 @@ test('D6 correction outbox reaches Mongo and management history with safe versio
   assert.deepEqual(event.details, { jobId: job.id, versionId: corrected.currentVersionId, replacesVersionId: sheet.current_version_id });
   assert.deepEqual(await detail(event.id), event);
   const denied = await call('GET', '/api/audit/events?' + new URLSearchParams(query), undefined, 'technician');
+  assert.equal(denied.status, 403);
+});
+
+test('D11 payable registration and payment reach management audit with safe IDs only', async () => {
+  const documentNumber = 'FAC-PRIVADA-' + code();
+  const purchase = (await success(await call('POST', '/api/inventory/movements', { type: 'ingreso_compra',
+    warehouseId: warehouse.id, supplierId: supplier.id, documentNumber, occurredAt: '2026-01-01T10:00:00-03:00',
+    lines: [{ itemId: item.id, quantity: '5', unitCost: '987.65' }] }, 'warehouse'), 201)).value;
+  movementIds.push(purchase.id);
+  const payable = (await success(await call('POST', '/api/payables', {
+    supplierId: supplier.id, documentNumber, amount: '80000.00', dueOn: '2026-12-06',
+  }, 'finance'), 201)).value;
+  payableIds.push(payable.id);
+  const paymentBody = { paidOn: '2026-12-04', amount: '20000.00', reference: 'TRANSFERENCIA PRIVADA D11' };
+  const key = randomUUID(), path = `/api/payables/${payable.id}/payments`;
+  const pay = () => call('POST', path, paymentBody, 'finance', key).then(response => success(response, 201));
+  const receipt = (await pay()).value;
+  assert.deepEqual((await pay()).value, receipt);
+
+  const query = { module: 'payables', entity: 'payable', recordId: payable.id };
+  const listed = await delivered(query, 2);
+  assert.equal(listed.value.total, 2);
+  const expected = new Map([['payable.create', { supplierId: supplier.id }],
+    ['payable.payment', { supplierId: supplier.id, paymentId: receipt.payment.id }]]);
+  assert.deepEqual(listed.value.items.map(event => event.action).sort(), [...expected.keys()]);
+  for (const event of listed.value.items) {
+    assert.deepEqual(event.actor, { kind: 'user', id: accounts.finance.id, displayName: people.finance });
+    assert.equal(event.outcome, 'success');
+    assert.deepEqual(event.record, { kind: 'payable', id: payable.id, label: null });
+    assert.deepEqual(event.related, [{ kind: 'supplier', id: supplier.id, label: null }]);
+    assert.deepEqual(event.details, expected.get(event.action));
+    assert.deepEqual((await history({ ...query, action: event.action })).value.items, [event]);
+    assert.deepEqual(await detail(event.id), event);
+    const stored = await events.findOne({ _id: event.id });
+    assert.deepEqual(stored.details, expected.get(event.action));
+    for (const privateValue of [documentNumber, paymentBody.reference, payable.amount, paymentBody.amount, party.legalName]) {
+      assert.ok(!JSON.stringify(stored).includes(privateValue), privateValue);
+      assert.ok(!listed.text.includes(privateValue), privateValue);
+    }
+  }
+  const denied = await call('GET', '/api/audit/events?' + new URLSearchParams(query), undefined, 'finance');
   assert.equal(denied.status, 403);
 });
