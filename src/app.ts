@@ -15,6 +15,7 @@ import { AppModule } from './app.module';
 import { ApiErrorFilter } from './http/api-error.filter';
 import { configureClientsHttp } from './clients/clients-http';
 import { configureInventoryHttp } from './inventory/inventory-http';
+import { configurePurchaseOrdersHttp } from './purchase-orders/purchase-orders-http';
 import { configureSuppliersHttp } from './suppliers/suppliers-http';
 
 export async function createApp(files: FilesProviders = {}, costing: CostingProviders = {}) {
@@ -29,6 +30,7 @@ export async function createApp(files: FilesProviders = {}, costing: CostingProv
   configureJobsHttp(app);
   configureBudgetsHttp(app);
   configureReceivablesHttp(app);
+  configurePurchaseOrdersHttp(app);
   configureServiceSheetsHttp(app);
   configureAuditHttp(app);
   app.setGlobalPrefix('api');

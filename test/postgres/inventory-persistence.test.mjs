@@ -1,3 +1,4 @@
+import { CreatePurchaseOrders1797192800000 } from '../../dist/database/migrations/1797192800000-create-purchase-orders.js';
 import { CreateReceivables1797106400000 } from '../../dist/database/migrations/1797106400000-create-receivables.js';
 import { CreateJobBudgets1797020000000 } from '../../dist/database/migrations/1797020000000-create-job-budgets.js';
 import { CreateServiceSheetReceipts1796774400000 } from '../../dist/database/migrations/1796774400000-create-service-sheet-receipts.js';
@@ -47,6 +48,7 @@ test('inventory migrations, entity mappings and persistence invariants', async (
     await db.runMigrations();
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
+    await new CreatePurchaseOrders1797192800000().down(runner);
     await new CreateReceivables1797106400000().down(runner);
     await new CreateJobBudgets1797020000000().down(runner);
     await new CreateServiceSheetReceipts1796774400000().down(runner);

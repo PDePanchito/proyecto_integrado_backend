@@ -1,7 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import type { AuditEvent } from './audit-event';
 
-type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client' | 'supplier' | 'account' | 'labor_rate' | 'file' | 'service_sheet' | 'budget' | 'receivable';
+type Kind = 'warehouse' | 'movement' | 'job' | 'item' | 'reversal_request' | 'count' | 'client' | 'supplier' | 'account' | 'labor_rate' | 'file' | 'service_sheet' | 'budget' | 'receivable' | 'purchase_order';
 type Target = { kind: Kind; id: number };
 export type AuditReference = Target & { label: string | null };
 type Lookup = 'account' | 'warehouse' | 'movement' | 'job' | 'item';
@@ -40,6 +40,8 @@ function targets(event: AuditEvent): { record: Target | null; related: Target[] 
     case 'receivable.create':
     case 'receivable.payment':
       return { record: { kind: 'receivable', id: event.recordId }, related: target('job', event.details.jobId) };
+    case 'purchase_order.create':
+      return { record: { kind: 'purchase_order', id: event.recordId }, related: target('supplier', event.details.supplierId) };
     case 'budget.create':
     case 'budget.revise':
     case 'budget.update':
@@ -119,6 +121,7 @@ function details(event: AuditEvent) {
     }
     case 'receivable.create':
     case 'receivable.payment':
+    case 'purchase_order.create':
     case 'budget.create':
     case 'budget.revise':
     case 'budget.update':
