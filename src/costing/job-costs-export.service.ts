@@ -25,6 +25,24 @@ export type JobCostsReportData = {
   safeFilenameBase: string;
 };
 
+const WIN_ANSI_EXTRAS = new Set([
+  0x20ac, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030,
+  0x0160, 0x2039, 0x0152, 0x017d, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022,
+  0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x017e, 0x0178,
+]);
+
+/** Returns true when every Unicode code point can be rendered by PDFKit's built-in WinAnsi Helvetica fonts. */
+export function isWinAnsiRepresentable(value: string): boolean {
+  for (const ch of value) {
+    const code = ch.codePointAt(0);
+    if (code === undefined) return false;
+    const inAscii = code >= 0x20 && code <= 0x7e;
+    const inLatin1 = code >= 0xa0 && code <= 0xff;
+    if (!inAscii && !inLatin1 && !WIN_ANSI_EXTRAS.has(code)) return false;
+  }
+  return true;
+}
+
 const santiagoParts = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Santiago',
   year: 'numeric',
@@ -238,10 +256,10 @@ export class JobCostsExportService {
 
       doc.font('Helvetica-Bold').fontSize(16).fillColor('#001C38').text('Omega FYAG — Reporte de costos por obra (D12)', left);
       doc.moveDown(0.3);
-      doc.font('Helvetica').fontSize(10).fillColor('#57606A').text(
-        `Obra: ${report.jobCode} · ${report.jobName}   |   Estado: ${report.jobStatusLabel}`,
-        { width: contentWidth },
-      );
+      const jobHeader = report.jobName && isWinAnsiRepresentable(report.jobName)
+        ? `Obra: ${report.jobCode} · ${report.jobName}   |   Estado: ${report.jobStatusLabel}`
+        : `Obra: ${report.jobCode}   |   Estado: ${report.jobStatusLabel}`;
+      doc.font('Helvetica').fontSize(10).fillColor('#57606A').text(jobHeader, { width: contentWidth });
       doc.text(`Fecha de consulta (America/Santiago): ${report.queriedAtText}`, { width: contentWidth });
 
       drawSection('Resumen operativo (Materiales y Mano de obra)', [

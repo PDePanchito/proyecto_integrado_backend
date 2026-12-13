@@ -12,9 +12,10 @@ const { CostingAccessService } = require('../dist/costing/costing-access.service
 const { JobCostsService } = require('../dist/costing/job-costs.service');
 const { LaborRatesService } = require('../dist/costing/labor-rates.service');
 const { AuthError } = require('../dist/auth/auth.error');
+const { inflateSync } = require('node:zlib');
 const ExcelJS = require('exceljs');
 const { exportJobCostsQueryInput, closeJobInput, sheetClosureFactsSourceInput, closureSnapshotSchema } = require('../dist/costing/costing-input');
-const { JobCostsExportService, toExcelDecimalCell } = require('../dist/costing/job-costs-export.service');
+const { JobCostsExportService, isWinAnsiRepresentable, toExcelDecimalCell } = require('../dist/costing/job-costs-export.service');
 const { JobClosuresService } = require('../dist/costing/job-closures.service');
 const { jobCloseConditions } = require('../dist/costing/costing.error');
 
@@ -289,5 +290,67 @@ test('D14 renders readable XLSX and PDF covering partial costs, zeroes, negative
   assert.equal(partialRow[8], 'No disponible');
   assert.equal(partialRow[9], 'No disponible');
 });
+
+function decodePdfContent(pdfBuffer) {
+  const winAnsi1252 = {
+    0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡', 0x88: 'ˆ',
+    0x89: '‰', 0x8a: 'Š', 0x8b: '‹', 0x8c: 'Œ', 0x8e: 'Ž', 0x91: '‘', 0x92: '’', 0x93: '“',
+    0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—', 0x98: '˜', 0x99: '™', 0x9a: 'š', 0x9b: '›',
+    0x9c: 'œ', 0x9e: 'ž', 0x9f: 'Ÿ',
+  };
+  const decodeWinAnsiBytes = buf => [...buf].map(b => winAnsi1252[b] ?? String.fromCharCode(b)).join('');
+  const startMarker = Buffer.from('stream\n');
+  const endMarker = Buffer.from('\nendstream');
+  let output = '';
+  let pos = 0;
+  while (true) {
+    const markerIdx = pdfBuffer.indexOf(startMarker, pos);
+    if (markerIdx === -1) break;
+    const dataStart = markerIdx + startMarker.length;
+    const dataEnd = pdfBuffer.indexOf(endMarker, dataStart);
+    if (dataEnd === -1) break;
+    const chunk = pdfBuffer.subarray(dataStart, dataEnd);
+    const inflated = inflateSync(chunk).toString('latin1');
+    for (const block of inflated.matchAll(/BT[\s\S]*?ET/g)) {
+      for (const hex of block[0].matchAll(/<([0-9a-fA-F]+)>/g)) {
+        output += decodeWinAnsiBytes(Buffer.from(hex[1], 'hex'));
+      }
+      output += '\n';
+    }
+    pos = dataEnd + endMarker.length;
+  }
+  return output;
+}
+
+test('D14 PDF header preserves tildes/ñ for WinAnsi names and omits unrepresentable optional names safely', async () => {
+  const exporter = new JobCostsExportService();
+  assert.equal(isWinAnsiRepresentable('Cámara Ñandú'), true);
+  assert.equal(isWinAnsiRepresentable('Obra Ñandú ⚒ 李 😜'), false);
+
+  const base = {
+    job: { id: 3, jobCode: 'OBR-003', name: 'Cámara Ñandú', status: 'en_proceso' },
+    queriedAt: new Date('2026-12-12T22:30:00Z'),
+    costs: {
+      jobId: 3, status: 'en_proceso', currency: 'CLP',
+      materials: { status: 'available', amount: '13000.00000', movementCount: 1, items: [] },
+      labor: { status: 'available', hours: '4.000', amount: '72000.00000', contributions: [] },
+      budget: { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null },
+      realCost: { amount: '85000.00000', partial: false, knownAmount: '85000.00000' },
+      estimatedMargin: { status: 'unavailable', amount: null },
+      collected: { status: 'available', amount: '0.00' },
+      closure: null,
+    },
+  };
+
+  const validPdf = await exporter.render(base, 'pdf');
+  const validText = decodePdfContent(validPdf.buffer);
+  assert.match(validText, /Obra: OBR-003 · Cámara Ñandú\s+\|\s+Estado: En proceso/);
+
+  const mixedPdf = await exporter.render({ ...base, job: { ...base.job, name: 'Obra Ñandú ⚒ 李 😜' } }, 'pdf');
+  const mixedText = decodePdfContent(mixedPdf.buffer);
+  assert.match(mixedText, /Obra: OBR-003\s+\|\s+Estado: En proceso/);
+  assert.doesNotMatch(mixedText, /Ñandú/);
+});
+
 
 
