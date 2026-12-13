@@ -89,10 +89,11 @@ export class AuthService {
       if (user.role !== 'management') throw new AuthError('FORBIDDEN');
       const { limit, offset } = accountDirectoryPagination(query);
       const [accounts, total] = await manager.findAndCount(Account, {
-        select: { id: true, displayName: true, role: true, isActive: true },
+        select: { id: true, username: true, displayName: true, role: true, isActive: true },
         order: { id: 'ASC' }, take: limit, skip: offset,
       });
-      const items = accounts.map(({ id, displayName, role, isActive }) => ({ id, displayName, role, isActive }));
+      const items = accounts.map(({ id, username, displayName, role, isActive }) =>
+        ({ id, username, displayName, role, isActive }));
       return { items, total, limit, offset };
     });
   }

@@ -147,7 +147,8 @@ Password recovery is tracked separately in [#22](https://github.com/PDePanchito/
 
 `GET /api/auth/accounts` requires a live management session and returns active
 and inactive accounts without caching. The response is `{ items, total, limit, offset }`.
-Only `id`, `displayName`, `role` and `isActive` are returned per account.
+Only `id`, `username`, `displayName`, `role` and `isActive` are returned per
+account. Use the username to distinguish accounts with the same display name.
 Results are ordered by account ID. The default `limit` is 20 (maximum 100)
 and the default `offset` is 0.
 

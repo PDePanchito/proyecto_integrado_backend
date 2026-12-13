@@ -91,7 +91,7 @@ test('only management can list active and inactive accounts with directory field
     assert.equal(offset, 0);
     assert.ok(total >= items.length);
     assert.deepEqual(items.find(item => item.id === target),
-      { id: target, displayName: 'QA', role: 'technician', isActive: false });
+      { id: target, username: targets.technician.username, displayName: 'QA', role: 'technician', isActive: false });
     assert.equal(items.find(item => item.id === actors.management.id)?.isActive, true);
     const next = await directory(cookies.management, '?limit=1&offset=1');
     assert.deepEqual((await next.json()).items, items.slice(1, 2));
