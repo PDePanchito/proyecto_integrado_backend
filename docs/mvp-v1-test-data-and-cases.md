@@ -914,8 +914,8 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
 - **Pasos:**
   1. Con `tecnico2.demo`, abrir el enlace copiado.
   2. Con `tecnico2.demo`, pedir la foto cambiando el id del archivo en la petición.
-  3. Volver a abrir el enlace después de su vencimiento, sin sesión.
-- **Resultado esperado:** Ningún paso entrega la imagen. Los pasos 1 y 2 responden como registro fuera de alcance (404 `NOT_FOUND`). El enlace no da acceso permanente.
+  3. Volver a abrir el enlace sin sesión.
+- **Resultado esperado:** Ningún paso entrega la imagen. Los pasos 1 y 2 responden como registro fuera de alcance (404 `NOT_FOUND`). El paso 3 responde 401 `SESSION_REQUIRED`: el contenido exige sesión en cada acceso, así que el enlace no da acceso permanente.
 - **Resultado real:** Variante adaptada al conjunto publicado, 12-12-2026, sitio publicado, corrida de Francisco con un segundo Técnico en la obra de ensayo: asignado a la obra, recibió 404 para la hoja del autor, las evidencias de su versión, los metadatos de la foto y su contenido directo. Antes, 11-12-2026, local, backend `cb6b98b`, prueba parcial con el tipo marcador habilitado por un ajuste local: Con una foto de HS-C aprobada, `tecnico.demo`, su autora, consultó los datos de la foto (200). `tecnico2.demo` recibió 404 `NOT_FOUND` al pedir los datos y el contenido de esa foto, y un id inexistente también respondió 404. `consulta.demo` recibió 404. El contenido se pide a la API con sesión; sin sesión respondió 401 `SESSION_REQUIRED`, así que el enlace no da acceso permanente. Pendiente aparte: abrir el enlace copiado desde la pantalla, con HS-C de los datos V1.
 - **Evidencia:** [Corrida publicada de Francisco](https://github.com/PDePanchito/proyecto_integrado_backend/issues/11#issuecomment-7655773695) · [respuestas de la API locales](evidence/mvp-v2/CP-48/api.json)
 - **Estado:** Aprobado
