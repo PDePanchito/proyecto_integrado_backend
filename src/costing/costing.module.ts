@@ -7,6 +7,7 @@ import { APPROVED_LABOR_PORT, SHEET_CLOSURE_FACTS_PORT, APPROVED_BUDGET_PORT, CO
   type ApprovedLaborPort, type SheetClosureFactsPort, type ApprovedBudgetPort, type CollectedAmountPort } from './costing-ports';
 import { defaultApprovedLabor, defaultSheetClosureFacts, defaultApprovedBudget, defaultCollectedAmount } from './default-costing-ports';
 import { JobCostingController } from './job-costing.controller';
+import { JobCostsExportService } from './job-costs-export.service';
 import { JobCostsService } from './job-costs.service';
 import { JobClosuresService } from './job-closures.service';
 import { LaborRatesController } from './labor-rates.controller';
@@ -20,9 +21,9 @@ export interface CostingProviders {
 export class CostingModule {
   static register(overrides: CostingProviders = {}): DynamicModule {
     return { module: CostingModule, imports: [DatabaseModule, AuditModule],
-      controllers: [LaborRatesController, JobCostingController], exports: [LaborRatesService, JobCostsService, JobClosuresService,
+      controllers: [LaborRatesController, JobCostingController], exports: [LaborRatesService, JobCostsService, JobCostsExportService, JobClosuresService,
         APPROVED_LABOR_PORT, SHEET_CLOSURE_FACTS_PORT, APPROVED_BUDGET_PORT, COLLECTED_AMOUNT_PORT],
-      providers: [AuthService, CostingAccessService, LaborRatesService, JobCostsService, JobClosuresService,
+      providers: [AuthService, CostingAccessService, LaborRatesService, JobCostsService, JobCostsExportService, JobClosuresService,
         { provide: APPROVED_LABOR_PORT, useValue: overrides.approvedLabor ?? defaultApprovedLabor },
         { provide: SHEET_CLOSURE_FACTS_PORT, useValue: overrides.sheetClosureFacts ?? defaultSheetClosureFacts },
         { provide: APPROVED_BUDGET_PORT, useValue: overrides.approvedBudget ?? defaultApprovedBudget },

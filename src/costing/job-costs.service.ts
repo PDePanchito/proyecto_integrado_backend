@@ -6,7 +6,9 @@ import { DatabaseService } from '../database/database.service';
 import { emptyQuery } from '../inventory/inventory-input';
 import { Job } from '../jobs/job.entity';
 import { CostingAccessService } from './costing-access.service';
-import { approvedLaborSourceInput, approvedBudgetSourceInput, collectedAmountSourceInput } from './costing-input';
+import {
+  approvedLaborSourceInput, approvedBudgetSourceInput, collectedAmountSourceInput, exportJobCostsQueryInput,
+} from './costing-input';
 import { APPROVED_LABOR_PORT, APPROVED_BUDGET_PORT, COLLECTED_AMOUNT_PORT,
   type ApprovedLaborPort, type ApprovedBudgetPort, type CollectedAmountPort } from './costing-ports';
 import type { Materials, Labor, LaborContribution } from './costing-view';
@@ -28,6 +30,24 @@ export class JobCostsService {
       const job = await manager.findOneBy(Job, { id: Number(rawId) });
       if (!job) throw new AuthError('NOT_FOUND');
       return { ...await this.current(manager, job), closure: await jobClosureView(manager, job.id) };
+    });
+  }
+
+  /** Reads the live D12 costs snapshot together with job metadata for D14 export endpoints. */
+  async getForExport(identity: SessionIdentity | null, rawId: string, query: unknown) {
+    await this.access.authorize(identity);
+    if (!/^[1-9]\d{0,9}$/.test(rawId) || Number(rawId) > 2147483647) throw new AuthError('NOT_FOUND');
+    const format = exportJobCostsQueryInput(query);
+    const db = await this.database.get();
+    return db.transaction('REPEATABLE READ', async manager => {
+      const job = await manager.findOneBy(Job, { id: Number(rawId) });
+      if (!job) throw new AuthError('NOT_FOUND');
+      return {
+        format,
+        job: { id: job.id, jobCode: job.jobCode, name: job.name, status: job.status },
+        costs: await this.current(manager, job),
+        queriedAt: new Date(),
+      };
     });
   }
 

@@ -302,3 +302,12 @@ messages are never returned.
 
 For uncertain POST outcomes, reload the resource/current costs before deciding what to show.
 A retry of an already committed close returns `JOB_ALREADY_CLOSED`; it does not replay 200.
+
+## Exporting job costs (D14)
+
+`GET /api/jobs/:id/costs/export?format=xlsx|pdf` exports the current live D12 job-cost summary for Management (`management`) using the exact `JobCostsService` query (including after `job_closures` creation).
+
+- **Permissions & errors:** enforces session (`401 SESSION_REQUIRED`) and `management` role (`403 FORBIDDEN`) before ID/query validation, `404 NOT_FOUND` on invalid/missing job IDs, and `400 VALIDATION_FAILED` if `format` is missing or not `xlsx` / `pdf`, or if extra query parameters or a request body are supplied.
+- **Response headers:** `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Content-Disposition: attachment; filename="costos-<jobCode>.<xlsx|pdf>"`, and `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` or `application/pdf`.
+- **Columns & values (10 columns matching `/panel/summary`):** `Código de obra`, `Fecha de consulta` (`America/Santiago`), `Materiales netos`, `Horas aprobadas vigentes`, `Mano de obra`, `Costo real` (`knownAmount` when `realCost.partial` is true), `Indicador de parcialidad` (`Completo` / `Costo parcial`), `Presupuesto`, `Margen estimado` (`No disponible` when `realCost.partial` or budget unavailable; otherwise preserves `0` and negative margins), and `Cobrado` (preserves `0` when collected is `"0.00"`).
+- **Precision in Excel:** representable amounts (at most 15 significant decimal digits and exact IEEE-754 float64 round-trip) are written as Excel numeric cells; larger numbers fall back to exact decimal strings rather than silently rounding.

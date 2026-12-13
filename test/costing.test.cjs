@@ -12,7 +12,10 @@ const { CostingAccessService } = require('../dist/costing/costing-access.service
 const { JobCostsService } = require('../dist/costing/job-costs.service');
 const { LaborRatesService } = require('../dist/costing/labor-rates.service');
 const { AuthError } = require('../dist/auth/auth.error');
-const { closeJobInput, sheetClosureFactsSourceInput, closureSnapshotSchema } = require('../dist/costing/costing-input');
+const { inflateSync } = require('node:zlib');
+const ExcelJS = require('exceljs');
+const { exportJobCostsQueryInput, closeJobInput, sheetClosureFactsSourceInput, closureSnapshotSchema } = require('../dist/costing/costing-input');
+const { JobCostsExportService, isWinAnsiRepresentable, toExcelDecimalCell } = require('../dist/costing/job-costs-export.service');
 const { JobClosuresService } = require('../dist/costing/job-closures.service');
 const { jobCloseConditions } = require('../dist/costing/costing.error');
 
@@ -185,6 +188,169 @@ test('costing checks session and management role before identifiers, inputs or d
   }
   const access = new CostingAccessService({ async session() { throw new AuthError('SESSION_REQUIRED'); } });
   await assert.rejects(new JobCostsService({}, access).get(null, 'bad', {}), { code: 'SESSION_REQUIRED' });
+  await assert.rejects(new JobCostsService({}, access).getForExport(null, 'bad', { format: 'xlsx' }), { code: 'SESSION_REQUIRED' });
   await assert.rejects(new JobClosuresService({}, access).close(null, 'bad', null, {}), { code: 'SESSION_REQUIRED' });
 });
+
+test('D14 export query validates strict format without unknown parameters', () => {
+  assert.equal(exportJobCostsQueryInput({ format: 'xlsx' }), 'xlsx');
+  assert.equal(exportJobCostsQueryInput({ format: 'pdf' }), 'pdf');
+  for (const query of [{}, { format: 'csv' }, { format: ['xlsx', 'pdf'] }, { format: 'xlsx', extra: '1' }]) {
+    assert.throws(() => exportJobCostsQueryInput(query), RequestValidationError);
+  }
+});
+
+test('D14 Excel cells preserve exact numeric precision and avoid floating-point loss on large figures', () => {
+  assert.deepEqual(toExcelDecimalCell('0.00', 'clp'), { kind: 'number', value: 0, numFmt: '#,##0' });
+  assert.deepEqual(toExcelDecimalCell('13000.00000', 'clp'), { kind: 'number', value: 13000, numFmt: '#,##0' });
+  assert.deepEqual(toExcelDecimalCell('-15000.50000', 'clp'), { kind: 'number', value: -15000.5, numFmt: '#,##0.0' });
+  assert.deepEqual(toExcelDecimalCell('4.000', 'hours'), { kind: 'number', value: 4, numFmt: '0.000' });
+  assert.deepEqual(toExcelDecimalCell(null, 'clp'), { kind: 'text', value: 'No disponible' });
+  assert.deepEqual(toExcelDecimalCell('999999999999999.00', 'clp'), {
+    kind: 'number', value: 999999999999999, numFmt: '#,##0',
+  });
+  // Above 15 significant digits / MAX_SAFE_INTEGER stays exact text instead of rounding in IEEE-754 float64.
+  assert.deepEqual(toExcelDecimalCell('9007199254740993.00', 'clp'), { kind: 'text', value: '9007199254740993' });
+  assert.deepEqual(toExcelDecimalCell('123456789012345.67', 'clp'), { kind: 'text', value: '123456789012345.67' });
+});
+
+test('D14 renders readable XLSX and PDF covering partial costs, zeroes, negative margins, and missing sources', async () => {
+  const exporter = new JobCostsExportService();
+  const baseSnapshot = {
+    job: { id: 3, jobCode: 'OBR-003', name: 'Cámara frigorífica', status: 'en_proceso' },
+    queriedAt: new Date('2026-12-12T22:30:00Z'),
+    costs: {
+      jobId: 3,
+      status: 'en_proceso',
+      currency: 'CLP',
+      materials: { status: 'available', amount: '13000.00000', movementCount: 1, items: [] },
+      labor: { status: 'available', hours: '4.000', amount: '72000.00000', contributions: [] },
+      budget: { status: 'available', budgetKey: '10', versionKey: '20', amount: '80000.00' },
+      realCost: { amount: '85000.00000', partial: false, knownAmount: '85000.00000' },
+      estimatedMargin: { status: 'available', amount: '-5000.00000' },
+      collected: { status: 'available', amount: '0.00' },
+      closure: null,
+    },
+  };
+
+  const xlsx = await exporter.render(baseSnapshot, 'xlsx');
+  assert.equal(xlsx.filename, 'costos-OBR-003.xlsx');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(xlsx.buffer);
+  const sheet = wb.getWorksheet('Costos de obra');
+  assert.ok(sheet);
+  assert.deepEqual(sheet.getRow(1).values.slice(1), [
+    'Código de obra', 'Fecha de consulta', 'Materiales netos', 'Horas aprobadas vigentes', 'Mano de obra',
+    'Costo real', 'Indicador de parcialidad', 'Presupuesto', 'Margen estimado', 'Cobrado',
+  ]);
+  const row = sheet.getRow(2).values.slice(1);
+  assert.equal(row[0], 'OBR-003');
+  assert.equal(row[2], 13000);
+  assert.equal(row[3], 4);
+  assert.equal(row[4], 72000);
+  assert.equal(row[5], 85000);
+  assert.equal(row[6], 'Completo');
+  assert.equal(row[7], 80000);
+  assert.equal(row[8], -5000);
+  assert.equal(row[9], 0);
+
+  const partialPdf = await exporter.render({
+    ...baseSnapshot,
+    costs: {
+      ...baseSnapshot.costs,
+      labor: { status: 'unavailable', reason: 'LABOR_RATE_NOT_CONFIGURED', hours: null, amount: null, contributions: null },
+      budget: { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null },
+      realCost: { amount: null, partial: true, knownAmount: '13000.00000' },
+      estimatedMargin: { status: 'unavailable', amount: null },
+      collected: { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null },
+    },
+  }, 'pdf');
+  assert.equal(partialPdf.filename, 'costos-OBR-003.pdf');
+  assert.equal(partialPdf.buffer.subarray(0, 5).toString('ascii'), '%PDF-');
+
+  const partialXlsx = await exporter.render({
+    ...baseSnapshot,
+    costs: {
+      ...baseSnapshot.costs,
+      labor: { status: 'unavailable', reason: 'LABOR_RATE_NOT_CONFIGURED', hours: null, amount: null, contributions: null },
+      budget: { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null },
+      realCost: { amount: null, partial: true, knownAmount: '13000.00000' },
+      estimatedMargin: { status: 'available', amount: '9999.00000' },
+      collected: { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null },
+    },
+  }, 'xlsx');
+  const wbPartial = new ExcelJS.Workbook();
+  await wbPartial.xlsx.load(partialXlsx.buffer);
+  const partialRow = wbPartial.getWorksheet('Costos de obra').getRow(2).values.slice(1);
+  assert.equal(partialRow[3], 'No disponible');
+  assert.equal(partialRow[4], 'No disponible');
+  assert.equal(partialRow[5], 13000);
+  assert.equal(partialRow[6], 'Costo parcial');
+  assert.equal(partialRow[7], 'No disponible');
+  assert.equal(partialRow[8], 'No disponible');
+  assert.equal(partialRow[9], 'No disponible');
+});
+
+function decodePdfContent(pdfBuffer) {
+  const winAnsi1252 = {
+    0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡', 0x88: 'ˆ',
+    0x89: '‰', 0x8a: 'Š', 0x8b: '‹', 0x8c: 'Œ', 0x8e: 'Ž', 0x91: '‘', 0x92: '’', 0x93: '“',
+    0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—', 0x98: '˜', 0x99: '™', 0x9a: 'š', 0x9b: '›',
+    0x9c: 'œ', 0x9e: 'ž', 0x9f: 'Ÿ',
+  };
+  const decodeWinAnsiBytes = buf => [...buf].map(b => winAnsi1252[b] ?? String.fromCharCode(b)).join('');
+  const startMarker = Buffer.from('stream\n');
+  const endMarker = Buffer.from('\nendstream');
+  let output = '';
+  let pos = 0;
+  while (true) {
+    const markerIdx = pdfBuffer.indexOf(startMarker, pos);
+    if (markerIdx === -1) break;
+    const dataStart = markerIdx + startMarker.length;
+    const dataEnd = pdfBuffer.indexOf(endMarker, dataStart);
+    if (dataEnd === -1) break;
+    const chunk = pdfBuffer.subarray(dataStart, dataEnd);
+    const inflated = inflateSync(chunk).toString('latin1');
+    for (const block of inflated.matchAll(/BT[\s\S]*?ET/g)) {
+      for (const hex of block[0].matchAll(/<([0-9a-fA-F]+)>/g)) {
+        output += decodeWinAnsiBytes(Buffer.from(hex[1], 'hex'));
+      }
+      output += '\n';
+    }
+    pos = dataEnd + endMarker.length;
+  }
+  return output;
+}
+
+test('D14 PDF header preserves tildes/ñ for WinAnsi names and omits unrepresentable optional names safely', async () => {
+  const exporter = new JobCostsExportService();
+  assert.equal(isWinAnsiRepresentable('Cámara Ñandú'), true);
+  assert.equal(isWinAnsiRepresentable('Obra Ñandú ⚒ 李 😜'), false);
+
+  const base = {
+    job: { id: 3, jobCode: 'OBR-003', name: 'Cámara Ñandú', status: 'en_proceso' },
+    queriedAt: new Date('2026-12-12T22:30:00Z'),
+    costs: {
+      jobId: 3, status: 'en_proceso', currency: 'CLP',
+      materials: { status: 'available', amount: '13000.00000', movementCount: 1, items: [] },
+      labor: { status: 'available', hours: '4.000', amount: '72000.00000', contributions: [] },
+      budget: { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null },
+      realCost: { amount: '85000.00000', partial: false, knownAmount: '85000.00000' },
+      estimatedMargin: { status: 'unavailable', amount: null },
+      collected: { status: 'available', amount: '0.00' },
+      closure: null,
+    },
+  };
+
+  const validPdf = await exporter.render(base, 'pdf');
+  const validText = decodePdfContent(validPdf.buffer);
+  assert.match(validText, /Obra: OBR-003 · Cámara Ñandú\s+\|\s+Estado: En proceso/);
+
+  const mixedPdf = await exporter.render({ ...base, job: { ...base.job, name: 'Obra Ñandú ⚒ 李 😜' } }, 'pdf');
+  const mixedText = decodePdfContent(mixedPdf.buffer);
+  assert.match(mixedText, /Obra: OBR-003\s+\|\s+Estado: En proceso/);
+  assert.doesNotMatch(mixedText, /Ñandú/);
+});
+
+
 

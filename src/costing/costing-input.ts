@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { clientsQueryInput } from '../clients/client-input';
+import { clientsQueryInput, parse } from '../clients/client-input';
 import { RequestValidationError, type ValidationDetail } from '../http/request-validation.error';
 import { withoutControls } from '../parties/rut-input';
 
@@ -30,6 +30,13 @@ export const laborRatesQueryInput = (input: unknown) => {
   if (input && typeof input === 'object' && Object.hasOwn(input, 'q')) throw new RequestValidationError([{ field: 'query', code: 'UNEXPECTED_PARAMETER' }]);
   return clientsQueryInput(input);
 };
+
+const exportJobCostsQuery = z.strictObject({
+  format: z.string().refine(value => value === 'xlsx' || value === 'pdf', 'INVALID_FORMAT'),
+});
+export type JobCostsExportFormat = 'xlsx' | 'pdf';
+export const exportJobCostsQueryInput = (input: unknown): JobCostsExportFormat =>
+  parse(exportJobCostsQuery, input, 'query').format as JobCostsExportFormat;
 
 const key = z.string().min(1).max(128).refine(withoutControls).refine(value => value.trim() === value);
 const unavailable = z.strictObject({ status: z.literal('unavailable'), reason: z.literal('NOT_INTEGRATED') });
