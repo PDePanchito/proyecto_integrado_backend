@@ -1,6 +1,7 @@
 import { Job } from '../../dist/jobs/job.entity.js';
 import { completeJob, removeJobs } from '../helpers/jobs.mjs';
 import assert from 'node:assert/strict';
+import ExcelJS from 'exceljs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
@@ -789,3 +790,73 @@ for (const method of ['PATCH', 'PUT']) {
     } finally { resume.resolve(); await Promise.allSettled([closing, updating]); outbox.insert = insert; }
   });
 }
+
+test('D14 export enforces management permissions, validates query params, and matches live D12 values even after closure', async () => {
+  const work = await job();
+  const stockItem = await item('UN');
+  const activeRate = await rate({ hourlyRate: '18000.00' });
+  await movement(work, 'egreso_obra', [{ itemId: stockItem.id, unit: 'UN', quantity: '2.000', unitCost: '15000.00000' }]);
+  labor.set(work.id, available([{
+    sheetKey: 'S-EXP-1',
+    versionKey: 'V-EXP-1',
+    approvedAt: new Date(Date.parse(activeRate.effectiveFrom) + 1000).toISOString(),
+    hours: '3.000',
+  }]));
+  budgets.set(work.id, available({ budgetKey: '88', versionKey: '101', amount: '70000.00' }));
+  collections.set(work.id, available({ amount: '0.00' }));
+
+  for (const role of roles) {
+    for (const path of [`/jobs/${work.id}/costs/export?format=xlsx`, `/jobs/bad/costs/export?format=csv`]) {
+      const response = await request('GET', path, undefined, { role });
+      if (role !== 'management') await failure(response, 403, 'FORBIDDEN');
+    }
+  }
+  for (const cookie of [null, '__Host-omega_session=invalid']) {
+    await failure(await request('GET', `/jobs/${work.id}/costs/export?format=xlsx`, undefined, { cookie }), 401, 'SESSION_REQUIRED');
+  }
+  await failure(await request('GET', '/jobs/bad/costs/export?format=xlsx'), 404, 'NOT_FOUND');
+  await failure(await request('GET', `/jobs/${work.id}/costs/export`), 400, 'VALIDATION_FAILED');
+  await failure(await request('GET', `/jobs/${work.id}/costs/export?format=csv`), 400, 'VALIDATION_FAILED');
+  await failure(await request('GET', `/jobs/${work.id}/costs/export?format=xlsx&extra=1`), 400, 'VALIDATION_FAILED');
+  await failure(await request('GET', `/jobs/${work.id}/costs/export?format=PDF`), 400, 'VALIDATION_FAILED');
+
+  // Materials = 30000, Labor = 54000, RealCost = 84000, Budget = 70000 -> Negative Margin = -14000, Collected = 0.
+  const currentJson = await costs(work);
+  assert.equal(currentJson.estimatedMargin.amount, '-14000.00000');
+  const xlsxRes = await request('GET', `/jobs/${work.id}/costs/export?format=xlsx`);
+  assert.equal(xlsxRes.status, 200);
+  assert.equal(xlsxRes.headers.get('content-type'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  assert.equal(xlsxRes.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(xlsxRes.headers.get('content-disposition') ?? '', new RegExp(`^attachment; filename="costos-${work.jobCode}\\.xlsx"$`));
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(await xlsxRes.arrayBuffer()));
+  const row = wb.getWorksheet('Costos de obra').getRow(2).values.slice(1);
+  assert.equal(row[0], work.jobCode);
+  assert.equal(row[2], 30000);
+  assert.equal(row[3], 3);
+  assert.equal(row[4], 54000);
+  assert.equal(row[5], 84000);
+  assert.equal(row[6], 'Completo');
+  assert.equal(row[7], 70000);
+  assert.equal(row[8], -14000);
+  assert.equal(row[9], 0);
+
+  const pdfRes = await request('GET', `/jobs/${work.id}/costs/export?format=pdf`);
+  assert.equal(pdfRes.status, 200);
+  assert.equal(pdfRes.headers.get('content-type'), 'application/pdf');
+  assert.equal(pdfRes.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(pdfRes.headers.get('content-disposition') ?? '', new RegExp(`^attachment; filename="costos-${work.jobCode}\\.pdf"$`));
+  const pdfBuffer = Buffer.from(await pdfRes.arrayBuffer());
+  assert.equal(pdfBuffer.subarray(0, 5).toString('ascii'), '%PDF-');
+
+  // Verify export stays identical to live D12 current costs even after closure.
+  sheetFacts.set(work.id, available({ approvedSignedCount: 1, pendingCount: 0, observedCount: 0 }));
+  await success(await request('POST', `/jobs/${work.id}/close`, {}));
+  const afterCloseJson = await costs(work);
+  const afterCloseXlsx = await request('GET', `/jobs/${work.id}/costs/export?format=xlsx`);
+  assert.equal(afterCloseXlsx.status, 200);
+  const wbClosed = new ExcelJS.Workbook();
+  await wbClosed.xlsx.load(Buffer.from(await afterCloseXlsx.arrayBuffer()));
+  assert.equal(wbClosed.getWorksheet('Costos de obra').getRow(2).getCell(6).value, Number(afterCloseJson.realCost.amount));
+});
+
