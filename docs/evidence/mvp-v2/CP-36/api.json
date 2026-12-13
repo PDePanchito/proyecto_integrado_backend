@@ -1,0 +1,121 @@
+{
+  "caso": "CP-36",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:01:26",
+    "instanteUTC": "2026-12-11T17:01:26.661Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g4",
+    "baseDatos": "omega_v2_g4",
+    "baseAuditoria": "omega_audit_v2_g4"
+  },
+  "resumen": {
+    "noReason": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "reason",
+          "code": "REQUIRED"
+        }
+      ]
+    },
+    "withReason": {
+      "status": 201,
+      "id": 1,
+      "rrStatus": "pending"
+    },
+    "bodegaDecide": {
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    "stockART003": "48.000"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:01:26.645Z",
+      "actor": "bodega.demo",
+      "label": "CP-36 solicitud sin motivo",
+      "method": "POST",
+      "path": "/api/inventory/movements/6/reversal-requests",
+      "requestBody": {},
+      "idempotencyKey": "350c0a5e-1c87-411e-bef0-6ccf313897f5",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "reason",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.654Z",
+      "actor": "bodega.demo",
+      "label": "CP-36 solicitud con motivo",
+      "method": "POST",
+      "path": "/api/inventory/movements/6/reversal-requests",
+      "requestBody": {
+        "reason": "Merma registrada por error (demo)."
+      },
+      "idempotencyKey": "e3bbed39-0482-4252-9bd5-f89bc0e9d806",
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "movementId": 6,
+        "reason": "Merma registrada por error (demo).",
+        "requestedBy": 4,
+        "requestedAt": "2026-12-11T17:01:26.650Z",
+        "status": "pending",
+        "decisionReason": null,
+        "decidedBy": null,
+        "decidedAt": null,
+        "reversalMovementId": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.656Z",
+      "actor": "bodega.demo",
+      "label": "CP-36 bodega intenta autorizar",
+      "method": "POST",
+      "path": "/api/inventory/reversal-requests/1/decision",
+      "requestBody": {
+        "action": "authorize",
+        "reason": "intento indebido (demo)"
+      },
+      "idempotencyKey": "47696049-7a78-4650-beac-2bf406a9e252",
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.660Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-003",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-003",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 3,
+            "itemCode": "ART-003",
+            "name": "Cañería de cobre 1/4 pulgada",
+            "unit": "M",
+            "warehouseId": 1,
+            "quantity": "48.000",
+            "version": "2"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,1002 @@
+{
+  "caso": "CP-47-pantalla",
+  "environment": {
+    "fechaHoraChile": "12-12-26, 23:49:46",
+    "instanteUTC": "2026-12-13T02:49:46.018Z",
+    "backendCommit": "998c57c",
+    "frontendCommit": "1f8db47",
+    "grupo": "d6",
+    "baseDatos": "omega_v2_d6",
+    "baseAuditoria": "omega_audit_v2_d6"
+  },
+  "resumen": {
+    "archivosObra": {
+      "total": 8,
+      "items": [
+        {
+          "id": 8,
+          "tipo": "after",
+          "mime": "image/jpeg"
+        },
+        {
+          "id": 7,
+          "tipo": "signature",
+          "mime": "image/png"
+        },
+        {
+          "id": 6,
+          "tipo": "during",
+          "mime": "image/jpeg"
+        },
+        {
+          "id": 5,
+          "tipo": "before",
+          "mime": "image/jpeg"
+        },
+        {
+          "id": 4,
+          "tipo": "signature",
+          "mime": "image/png"
+        },
+        {
+          "id": 3,
+          "tipo": "after",
+          "mime": "image/jpeg"
+        },
+        {
+          "id": 2,
+          "tipo": "during",
+          "mime": "image/jpeg"
+        },
+        {
+          "id": 1,
+          "tipo": "before",
+          "mime": "image/jpeg"
+        }
+      ]
+    },
+    "eventosArchivos": [
+      "file.attach:8",
+      "file.attach:8",
+      "file.upload:8",
+      "file.attach:7",
+      "file.attach:6",
+      "file.attach:5",
+      "file.attach:7",
+      "file.upload:7",
+      "file.attach:6",
+      "file.upload:6",
+      "file.attach:5",
+      "file.upload:5",
+      "file.attach:4",
+      "file.attach:3",
+      "file.attach:2",
+      "file.attach:1",
+      "file.attach:4",
+      "file.upload:4",
+      "file.attach:3",
+      "file.upload:3",
+      "file.attach:2",
+      "file.upload:2",
+      "file.attach:1",
+      "file.upload:1"
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-13T02:49:45.939Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-13T10:49:45.919Z",
+        "idleExpiresAt": "2026-12-13T03:19:45.919Z"
+      }
+    },
+    {
+      "at": "2026-12-13T02:49:45.994Z",
+      "actor": "gerencia.demo",
+      "label": "archivos OBR-001 (Gerencia)",
+      "method": "GET",
+      "path": "/api/files?jobId=1&limit=20&offset=0",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 8,
+            "kind": "photo",
+            "slot": "after",
+            "jobId": 1,
+            "sheetId": 2,
+            "contentType": "image/jpeg",
+            "byteSize": 9550,
+            "checksumSha256": "101ded849ac97a697de95c76bfb4170c248d3a18fe4604bc8447b4393f64c3de",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:48:05.195Z",
+            "immutableAt": "2026-12-13T02:49:22.048Z"
+          },
+          {
+            "id": 7,
+            "kind": "signature",
+            "slot": "signature",
+            "jobId": 1,
+            "sheetId": 2,
+            "contentType": "image/png",
+            "byteSize": 17377,
+            "checksumSha256": "56755b664483f1958c560aa7ae7685b6f3127e1c9be1820ba2407b91fcd01529",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:45:59.858Z",
+            "immutableAt": "2026-12-13T02:49:22.048Z"
+          },
+          {
+            "id": 6,
+            "kind": "photo",
+            "slot": "during",
+            "jobId": 1,
+            "sheetId": 2,
+            "contentType": "image/jpeg",
+            "byteSize": 9092,
+            "checksumSha256": "7c34848c2a46258a23920d265d1351575fac9eb8def08612f1690a6947f5df2a",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:45:30.978Z",
+            "immutableAt": "2026-12-13T02:49:22.048Z"
+          },
+          {
+            "id": 5,
+            "kind": "photo",
+            "slot": "before",
+            "jobId": 1,
+            "sheetId": 2,
+            "contentType": "image/jpeg",
+            "byteSize": 9056,
+            "checksumSha256": "557c1c30754776c7c2716a34073f02c05cce461628ef0335017aeb08d98d9ba8",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:45:26.439Z",
+            "immutableAt": "2026-12-13T02:49:22.048Z"
+          },
+          {
+            "id": 4,
+            "kind": "signature",
+            "slot": "signature",
+            "jobId": 1,
+            "sheetId": 1,
+            "contentType": "image/png",
+            "byteSize": 14992,
+            "checksumSha256": "98576b736fea4b698f89a3cfb49ab0f6c58f3d6449e0d1cacd16195034a8daf0",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:39:46.754Z",
+            "immutableAt": "2026-12-13T02:41:10.700Z"
+          },
+          {
+            "id": 3,
+            "kind": "photo",
+            "slot": "after",
+            "jobId": 1,
+            "sheetId": 1,
+            "contentType": "image/jpeg",
+            "byteSize": 15869,
+            "checksumSha256": "1fb6b7a189c59d9daedac7ac77f2f7bbb3980ee529ff22024f5197e579437ddd",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:38:53.382Z",
+            "immutableAt": "2026-12-13T02:41:10.700Z"
+          },
+          {
+            "id": 2,
+            "kind": "photo",
+            "slot": "during",
+            "jobId": 1,
+            "sheetId": 1,
+            "contentType": "image/jpeg",
+            "byteSize": 14366,
+            "checksumSha256": "608dbeb98f922c705398d6a81a496a6cc4ca37ad36d566f6eb46c8fbb4ac33ed",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:38:48.214Z",
+            "immutableAt": "2026-12-13T02:41:10.700Z"
+          },
+          {
+            "id": 1,
+            "kind": "photo",
+            "slot": "before",
+            "jobId": 1,
+            "sheetId": 1,
+            "contentType": "image/jpeg",
+            "byteSize": 14180,
+            "checksumSha256": "f3cba79473ad1bb7c01d267fe8160df659dae40e9f868c767a72e3ef1891ab9f",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:38:43.209Z",
+            "immutableAt": "2026-12-13T02:41:10.700Z"
+          }
+        ],
+        "total": 8,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T02:49:46.010Z",
+      "actor": "gerencia.demo",
+      "label": "auditoría archivos",
+      "method": "GET",
+      "path": "/api/audit/events?module=files&limit=50&offset=0",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": "98e0005f-8ca3-4514-9421-86a8869b4d63",
+            "occurredAt": "2026-12-13T02:49:08.126Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 8,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": 2,
+              "slot": "after"
+            }
+          },
+          {
+            "id": "214a28d1-b9a7-434e-be3d-45ea75ebf38b",
+            "occurredAt": "2026-12-13T02:48:05.213Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 8,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "slot": "after"
+            }
+          },
+          {
+            "id": "ec0e58cf-9411-45f0-8923-f4466162ff49",
+            "occurredAt": "2026-12-13T02:48:05.210Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.upload",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 8,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "kind": "photo",
+              "slot": "after",
+              "contentType": "image/jpeg",
+              "byteSize": 9550
+            }
+          },
+          {
+            "id": "6465dbc2-4c58-49f5-9816-a3964ba91205",
+            "occurredAt": "2026-12-13T02:46:02.334Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 7,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": 2,
+              "slot": "signature"
+            }
+          },
+          {
+            "id": "03dfbcbe-d3ef-485b-a222-8969dbb2e50e",
+            "occurredAt": "2026-12-13T02:46:02.327Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 6,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": 2,
+              "slot": "during"
+            }
+          },
+          {
+            "id": "414dc354-833c-49f3-a2b8-d2ac502d8cdf",
+            "occurredAt": "2026-12-13T02:46:02.324Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 5,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": 2,
+              "slot": "before"
+            }
+          },
+          {
+            "id": "a4aa1f56-5f51-4f11-9d91-b11708313553",
+            "occurredAt": "2026-12-13T02:45:59.870Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 7,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "slot": "signature"
+            }
+          },
+          {
+            "id": "fa1e43e6-93c6-45e0-b0be-3aebbce545f3",
+            "occurredAt": "2026-12-13T02:45:59.868Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.upload",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 7,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "kind": "signature",
+              "slot": "signature",
+              "contentType": "image/png",
+              "byteSize": 17377
+            }
+          },
+          {
+            "id": "aef4be0e-b693-4048-a674-19d70877987b",
+            "occurredAt": "2026-12-13T02:45:30.986Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 6,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "slot": "during"
+            }
+          },
+          {
+            "id": "aad83e11-c6f8-49f0-b3ff-c10c03847036",
+            "occurredAt": "2026-12-13T02:45:30.985Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.upload",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 6,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "kind": "photo",
+              "slot": "during",
+              "contentType": "image/jpeg",
+              "byteSize": 9092
+            }
+          },
+          {
+            "id": "e6d3dea2-bbae-45be-bf8d-00520630f535",
+            "occurredAt": "2026-12-13T02:45:26.447Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 5,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "slot": "before"
+            }
+          },
+          {
+            "id": "2c3fffc0-191f-4fb3-8674-c000852d5eec",
+            "occurredAt": "2026-12-13T02:45:26.446Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.upload",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 5,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "kind": "photo",
+              "slot": "before",
+              "contentType": "image/jpeg",
+              "byteSize": 9056
+            }
+          },
+          {
+            "id": "876c0e26-a3b0-41ce-a33a-2d09dd5186be",
+            "occurredAt": "2026-12-13T02:39:49.417Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 4,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": 1,
+              "slot": "signature"
+            }
+          },
+          {
+            "id": "22f37fdf-83a1-4618-91d7-9e73a467f65a",
+            "occurredAt": "2026-12-13T02:39:49.414Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 3,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": 1,
+              "slot": "after"
+            }
+          },
+          {
+            "id": "2fdb00ae-37a4-4758-892a-1712bef91929",
+            "occurredAt": "2026-12-13T02:39:49.412Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": 1,
+              "slot": "during"
+            }
+          },
+          {
+            "id": "94d1225b-b721-454b-b6e3-f39be86eecc2",
+            "occurredAt": "2026-12-13T02:39:49.409Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": 1,
+              "slot": "before"
+            }
+          },
+          {
+            "id": "4a9c2dd3-af5d-4a45-bf70-bf8caaf63950",
+            "occurredAt": "2026-12-13T02:39:46.763Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 4,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "slot": "signature"
+            }
+          },
+          {
+            "id": "1e23e699-a237-47d4-aa23-8d508cff7e8e",
+            "occurredAt": "2026-12-13T02:39:46.761Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.upload",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 4,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "kind": "signature",
+              "slot": "signature",
+              "contentType": "image/png",
+              "byteSize": 14992
+            }
+          },
+          {
+            "id": "0787bce0-e518-4dd8-9bfc-8f96fb27f8c9",
+            "occurredAt": "2026-12-13T02:38:53.389Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 3,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "slot": "after"
+            }
+          },
+          {
+            "id": "7473b0be-107f-4faf-b409-85310539f96e",
+            "occurredAt": "2026-12-13T02:38:53.388Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.upload",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 3,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "kind": "photo",
+              "slot": "after",
+              "contentType": "image/jpeg",
+              "byteSize": 15869
+            }
+          },
+          {
+            "id": "f3a12388-61f8-4289-bb4b-ff152c8911b2",
+            "occurredAt": "2026-12-13T02:38:48.219Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "slot": "during"
+            }
+          },
+          {
+            "id": "9cc7e589-fffa-461f-ae38-2499df1907cb",
+            "occurredAt": "2026-12-13T02:38:48.218Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.upload",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "kind": "photo",
+              "slot": "during",
+              "contentType": "image/jpeg",
+              "byteSize": 14366
+            }
+          },
+          {
+            "id": "1580197f-beaf-402d-81ef-5bce35daa41a",
+            "occurredAt": "2026-12-13T02:38:43.234Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.attach",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "slot": "before"
+            }
+          },
+          {
+            "id": "29aa576a-d2c4-4e50-b018-fb2a92d53624",
+            "occurredAt": "2026-12-13T02:38:43.230Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "files",
+            "action": "file.upload",
+            "entity": "file",
+            "outcome": "success",
+            "record": {
+              "kind": "file",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "sheetId": null,
+              "kind": "photo",
+              "slot": "before",
+              "contentType": "image/jpeg",
+              "byteSize": 14180
+            }
+          }
+        ],
+        "total": 24,
+        "limit": 50,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T02:49:46.017Z",
+      "actor": "gerencia.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

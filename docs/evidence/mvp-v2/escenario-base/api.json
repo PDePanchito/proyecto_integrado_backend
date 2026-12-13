@@ -1,0 +1,922 @@
+{
+  "caso": "escenario-base-g4",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:01:26",
+    "instanteUTC": "2026-12-11T17:01:26.590Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g4",
+    "baseDatos": "omega_v2_g4",
+    "baseAuditoria": "omega_audit_v2_g4"
+  },
+  "resumen": {
+    "M01": {
+      "status": 201,
+      "id": 1
+    },
+    "M02": {
+      "status": 201,
+      "id": 2
+    },
+    "M03": {
+      "status": 201,
+      "id": 3
+    },
+    "M04": {
+      "status": 201,
+      "id": 4
+    },
+    "M05": {
+      "status": 201,
+      "id": 4
+    },
+    "M06": {
+      "status": 201,
+      "id": 5
+    },
+    "M07": {
+      "status": 409,
+      "code": "EXCESS_RETURN"
+    },
+    "M08": {
+      "status": 409,
+      "code": "INSUFFICIENT_STOCK"
+    },
+    "M09": {
+      "status": 409,
+      "code": "EXCESS_RETURN"
+    },
+    "M10": {
+      "status": 409,
+      "code": "JOB_CLOSED"
+    },
+    "M11": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "lines.0.quantity",
+          "code": "OUT_OF_RANGE"
+        }
+      ]
+    },
+    "M12": {
+      "status": 201,
+      "id": 6
+    },
+    "M13": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "reason",
+          "code": "REQUIRED"
+        }
+      ]
+    },
+    "M14": {
+      "status": 201,
+      "id": 7
+    },
+    "M15": {
+      "status": 201,
+      "id": 8
+    },
+    "stock": {
+      "ART-001": "23.000",
+      "ART-002": "1.000",
+      "ART-003": "48.000"
+    },
+    "version": {
+      "ART-002": "3",
+      "ART-003": "2"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:01:26.383Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:01:26.359Z",
+        "idleExpiresAt": "2026-12-11T17:31:26.359Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.396Z",
+      "actor": "bodega.demo",
+      "label": "lookup warehouses",
+      "method": "GET",
+      "path": "/api/inventory/lookups?kind=warehouses",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 1,
+            "name": "Bodega Central Demo Chillán"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.405Z",
+      "actor": "bodega.demo",
+      "label": "lookup items",
+      "method": "GET",
+      "path": "/api/inventory/lookups?kind=items",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 3,
+            "itemCode": "ART-003",
+            "name": "Cañería de cobre 1/4 pulgada",
+            "unit": "M",
+            "isActive": true
+          },
+          {
+            "id": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "isActive": true
+          },
+          {
+            "id": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "isActive": true
+          }
+        ],
+        "total": 3,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.411Z",
+      "actor": "bodega.demo",
+      "label": "lookup jobs",
+      "method": "GET",
+      "path": "/api/inventory/lookups?kind=jobs",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 3,
+            "jobCode": "OBR-003",
+            "name": "Revisión de túnel de frío (demo, finalizada)",
+            "status": "finalizada"
+          },
+          {
+            "id": 2,
+            "jobCode": "OBR-002",
+            "name": "Instalación de equipo de frío (demo)",
+            "status": "en_proceso"
+          },
+          {
+            "id": 1,
+            "jobCode": "OBR-001",
+            "name": "Mantención de cámara de frío N.° 1 (demo)",
+            "status": "en_proceso"
+          }
+        ],
+        "total": 3,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.438Z",
+      "actor": "bodega.demo",
+      "label": "M01 ingreso 24 ART-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "documentNumber": "FAC-DEMO-1001",
+        "supplierId": 1,
+        "purchaseOrderReference": "OC-DEMO-0001",
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "24.000",
+            "unitCost": "85000"
+          }
+        ]
+      },
+      "idempotencyKey": "66ca6d0c-c4c8-4588-bbf2-8539150c9dd2",
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "folio": "MOV-1",
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "supplierId": 1,
+        "documentNumber": "FAC-DEMO-1001",
+        "purchaseOrderReference": "OC-DEMO-0001",
+        "jobId": null,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.425Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 1,
+            "lineNumber": 1,
+            "itemId": 1,
+            "unit": "UN",
+            "quantity": "24.000",
+            "stockDelta": "24.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.470Z",
+      "actor": "bodega.demo",
+      "label": "M02 ingreso 6 ART-002",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "documentNumber": "FAC-DEMO-1001",
+        "supplierId": 1,
+        "purchaseOrderReference": "OC-DEMO-0001",
+        "lines": [
+          {
+            "itemId": 2,
+            "quantity": "6.000",
+            "unitCost": "6500"
+          }
+        ]
+      },
+      "idempotencyKey": "c7240fb5-6925-404d-ae61-7e4ceff1da3f",
+      "status": 201,
+      "responseBody": {
+        "id": 2,
+        "folio": "MOV-2",
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "supplierId": 1,
+        "documentNumber": "FAC-DEMO-1001",
+        "purchaseOrderReference": "OC-DEMO-0001",
+        "jobId": null,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.455Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 2,
+            "lineNumber": 1,
+            "itemId": 2,
+            "unit": "UN",
+            "quantity": "6.000",
+            "stockDelta": "6.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.486Z",
+      "actor": "bodega.demo",
+      "label": "M03 ingreso 50 ART-003",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "documentNumber": "FAC-DEMO-2001",
+        "supplierId": 2,
+        "lines": [
+          {
+            "itemId": 3,
+            "quantity": "50.000",
+            "unitCost": "1600"
+          }
+        ]
+      },
+      "idempotencyKey": "a6ea331b-0bab-424e-b63a-e8026c1cda53",
+      "status": 201,
+      "responseBody": {
+        "id": 3,
+        "folio": "MOV-3",
+        "type": "ingreso_compra",
+        "warehouseId": 1,
+        "supplierId": 2,
+        "documentNumber": "FAC-DEMO-2001",
+        "purchaseOrderReference": null,
+        "jobId": null,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.479Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 3,
+            "lineNumber": 1,
+            "itemId": 3,
+            "unit": "M",
+            "quantity": "50.000",
+            "stockDelta": "50.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.497Z",
+      "actor": "bodega.demo",
+      "label": "M04 egreso 2 ART-001 OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 1,
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "2.000"
+          }
+        ]
+      },
+      "idempotencyKey": "788f7820-1dff-440a-8bc0-072b72c0de53",
+      "status": 201,
+      "responseBody": {
+        "id": 4,
+        "folio": "MOV-4",
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": 1,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.492Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 4,
+            "lineNumber": 1,
+            "itemId": 1,
+            "unit": "UN",
+            "quantity": "2.000",
+            "stockDelta": "-2.000",
+            "deliveredDelta": "2.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.508Z",
+      "actor": "bodega.demo",
+      "label": "M05 repite M04 misma key",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 1,
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "2.000"
+          }
+        ]
+      },
+      "idempotencyKey": "788f7820-1dff-440a-8bc0-072b72c0de53",
+      "status": 201,
+      "responseBody": {
+        "id": 4,
+        "type": "egreso_obra",
+        "folio": "MOV-4",
+        "jobId": 1,
+        "lines": [
+          {
+            "id": 4,
+            "unit": "UN",
+            "itemId": 1,
+            "quantity": "2.000",
+            "lineNumber": 1,
+            "stockDelta": "-2.000",
+            "deliveredDelta": "2.000",
+            "reversesLineId": null
+          }
+        ],
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "reason": null,
+        "countId": null,
+        "createdAt": "2026-12-11T17:01:26.492Z",
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "reversesId": null,
+        "supplierId": null,
+        "warehouseId": 1,
+        "documentNumber": null,
+        "purchaseOrderReference": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.520Z",
+      "actor": "bodega.demo",
+      "label": "M06 devolucion 1 ART-001 OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "devolucion_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 1,
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "1.000"
+          }
+        ]
+      },
+      "idempotencyKey": "3676a2fe-a9c1-4a52-b14d-5ac016b8d6d7",
+      "status": 201,
+      "responseBody": {
+        "id": 5,
+        "folio": "MOV-5",
+        "type": "devolucion_obra",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": 1,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.515Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 5,
+            "lineNumber": 1,
+            "itemId": 1,
+            "unit": "UN",
+            "quantity": "1.000",
+            "stockDelta": "1.000",
+            "deliveredDelta": "-1.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.527Z",
+      "actor": "bodega.demo",
+      "label": "M07 devolucion 2 ART-001 OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "devolucion_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 1,
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "2.000"
+          }
+        ]
+      },
+      "idempotencyKey": "57e43462-160f-4b31-8391-b6ce53535cdc",
+      "status": 409,
+      "responseBody": {
+        "code": "EXCESS_RETURN"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.532Z",
+      "actor": "bodega.demo",
+      "label": "M08 egreso 30 ART-001 OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 1,
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "30.000"
+          }
+        ]
+      },
+      "idempotencyKey": "da5ebd22-49c6-4e4e-a3ca-a326cab4f0e0",
+      "status": 409,
+      "responseBody": {
+        "code": "INSUFFICIENT_STOCK"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.537Z",
+      "actor": "bodega.demo",
+      "label": "M09 devolucion 1 ART-001 OBR-002",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "devolucion_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 2,
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "1.000"
+          }
+        ]
+      },
+      "idempotencyKey": "d6ceee6e-baaf-49cc-85ed-b7cde54f5d1b",
+      "status": 409,
+      "responseBody": {
+        "code": "EXCESS_RETURN"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.540Z",
+      "actor": "bodega.demo",
+      "label": "M10 egreso 1 ART-001 OBR-003",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 3,
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "1.000"
+          }
+        ]
+      },
+      "idempotencyKey": "307c9a47-10e6-473e-83f7-4716eccdf7c7",
+      "status": 409,
+      "responseBody": {
+        "code": "JOB_CLOSED"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.543Z",
+      "actor": "bodega.demo",
+      "label": "M11 egreso 0 ART-001 OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 1,
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "0.000"
+          }
+        ]
+      },
+      "idempotencyKey": "3ca27242-4901-4ec0-bb03-4456ef5b1591",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "lines.0.quantity",
+            "code": "OUT_OF_RANGE"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.553Z",
+      "actor": "bodega.demo",
+      "label": "M12 merma 2 ART-003",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "merma",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 3,
+            "quantity": "2.000"
+          }
+        ],
+        "reason": "Tramo aplastado durante el traslado (demo)."
+      },
+      "idempotencyKey": "77b68eb9-6354-48a0-9473-43f53e93154e",
+      "status": 201,
+      "responseBody": {
+        "id": 6,
+        "folio": "MOV-6",
+        "type": "merma",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": null,
+        "reason": "Tramo aplastado durante el traslado (demo).",
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.547Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 6,
+            "lineNumber": 1,
+            "itemId": 3,
+            "unit": "M",
+            "quantity": "2.000",
+            "stockDelta": "-2.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.556Z",
+      "actor": "bodega.demo",
+      "label": "M13 merma 1 ART-003 sin motivo",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "merma",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 3,
+            "quantity": "1.000"
+          }
+        ]
+      },
+      "idempotencyKey": "a4ef31e4-4b57-4d87-93d0-e8b3af2c00dc",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "reason",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.566Z",
+      "actor": "bodega.demo",
+      "label": "M14 egreso 2 ART-002 OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 1,
+        "lines": [
+          {
+            "itemId": 2,
+            "quantity": "2.000"
+          }
+        ]
+      },
+      "idempotencyKey": "cde924e8-6165-4d49-a480-ffd53ce08304",
+      "status": 201,
+      "responseBody": {
+        "id": 7,
+        "folio": "MOV-7",
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": 1,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.560Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 7,
+            "lineNumber": 1,
+            "itemId": 2,
+            "unit": "UN",
+            "quantity": "2.000",
+            "stockDelta": "-2.000",
+            "deliveredDelta": "2.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.576Z",
+      "actor": "bodega.demo",
+      "label": "M15 egreso 3 ART-002 OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "occurredAt": "2026-12-05T10:00:00-03:00",
+        "jobId": 1,
+        "lines": [
+          {
+            "itemId": 2,
+            "quantity": "3.000"
+          }
+        ]
+      },
+      "idempotencyKey": "651e4a09-100f-47d4-a817-2bc07cb8b9cb",
+      "status": 201,
+      "responseBody": {
+        "id": 8,
+        "folio": "MOV-8",
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": 1,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.571Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 8,
+            "lineNumber": 1,
+            "itemId": 2,
+            "unit": "UN",
+            "quantity": "3.000",
+            "stockDelta": "-3.000",
+            "deliveredDelta": "3.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.581Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-001",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-001",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "23.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.585Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-002",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-002",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "1.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.590Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-003",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-003",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 3,
+            "itemCode": "ART-003",
+            "name": "Cañería de cobre 1/4 pulgada",
+            "unit": "M",
+            "warehouseId": 1,
+            "quantity": "48.000",
+            "version": "2"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

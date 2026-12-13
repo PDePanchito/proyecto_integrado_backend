@@ -1,0 +1,133 @@
+{
+  "caso": "CP-05",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:41:46",
+    "instanteUTC": "2026-12-11T17:41:46.219Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "idObjetivo": 8,
+    "bodegaDesactiva": {
+      "status": 403,
+      "body": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action."
+      }
+    },
+    "tecnicoDesactiva": {
+      "status": 403,
+      "body": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action."
+      }
+    },
+    "tecnico2LoginTrasIntentos": {
+      "status": 200,
+      "user": {
+        "id": 8,
+        "displayName": "Técnico Demo Dos",
+        "role": "technician"
+      }
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:41:46.174Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:41:46.164Z",
+        "idleExpiresAt": "2026-12-11T18:11:46.164Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:41:46.179Z",
+      "actor": "bodega.demo",
+      "label": "bodega desactiva tecnico2",
+      "method": "POST",
+      "path": "/api/auth/accounts/8/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action."
+      }
+    },
+    {
+      "at": "2026-12-11T17:41:46.198Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:41:46.193Z",
+        "idleExpiresAt": "2026-12-11T18:11:46.193Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:41:46.202Z",
+      "actor": "tecnico.demo",
+      "label": "tecnico desactiva tecnico2",
+      "method": "POST",
+      "path": "/api/auth/accounts/8/deactivate",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN",
+        "message": "You do not have permission to perform this action."
+      }
+    },
+    {
+      "at": "2026-12-11T17:41:46.218Z",
+      "actor": "tecnico2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 8,
+          "displayName": "Técnico Demo Dos",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:41:46.214Z",
+        "idleExpiresAt": "2026-12-11T18:11:46.214Z"
+      }
+    }
+  ]
+}

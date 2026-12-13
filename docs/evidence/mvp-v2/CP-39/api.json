@@ -1,0 +1,173 @@
+{
+  "caso": "CP-39",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:01:26",
+    "instanteUTC": "2026-12-11T17:01:26.811Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g4",
+    "baseDatos": "omega_v2_g4",
+    "baseAuditoria": "omega_audit_v2_g4"
+  },
+  "resumen": {
+    "before": {
+      "quantity": "1.000",
+      "version": "3"
+    },
+    "count": {
+      "status": 201,
+      "id": 1,
+      "expectedQuantity": "1.000",
+      "countedQuantity": "0.000",
+      "difference": "-1.000",
+      "cStatus": "pending"
+    },
+    "decision": {
+      "status": 200,
+      "cStatus": "authorized",
+      "adjustmentMovementId": 10
+    },
+    "after": {
+      "quantity": "0.000",
+      "version": "4"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:01:26.774Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-002",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-002",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "1.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.782Z",
+      "actor": "bodega.demo",
+      "label": "CP-39 conteo ART-002 contado 0",
+      "method": "POST",
+      "path": "/api/inventory/counts",
+      "requestBody": {
+        "warehouseId": 1,
+        "itemId": 2,
+        "countedQuantity": "0.000",
+        "expectedVersion": "3"
+      },
+      "idempotencyKey": "8d55cfa7-5c7c-45b5-bd20-f5ce65c6254d",
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "warehouseId": 1,
+        "itemId": 2,
+        "unit": "UN",
+        "expectedQuantity": "1.000",
+        "countedQuantity": "0.000",
+        "difference": "-1.000",
+        "expectedVersion": "3",
+        "recordedBy": 4,
+        "recordedAt": "2026-12-11T17:01:26.778Z",
+        "status": "pending",
+        "decisionReason": null,
+        "decidedBy": null,
+        "decidedAt": null,
+        "adjustmentMovementId": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.796Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:01:26.794Z",
+        "idleExpiresAt": "2026-12-11T17:31:26.794Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.807Z",
+      "actor": "gerencia.demo",
+      "label": "CP-39 gerencia autoriza conteo",
+      "method": "POST",
+      "path": "/api/inventory/counts/1/decision",
+      "requestBody": {
+        "action": "authorize",
+        "reason": "Ajuste por conteo fisico (demo)."
+      },
+      "idempotencyKey": "8287a1ac-5283-4e37-aa07-2b0336927023",
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "warehouseId": 1,
+        "itemId": 2,
+        "unit": "UN",
+        "expectedQuantity": "1.000",
+        "countedQuantity": "0.000",
+        "difference": "-1.000",
+        "expectedVersion": "3",
+        "recordedBy": 4,
+        "recordedAt": "2026-12-11T17:01:26.778Z",
+        "status": "authorized",
+        "decisionReason": "Ajuste por conteo fisico (demo).",
+        "decidedBy": 1,
+        "decidedAt": "2026-12-11T17:01:26.803Z",
+        "adjustmentMovementId": 10
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.811Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-002",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-002",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "0.000",
+            "version": "4"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,317 @@
+{
+  "caso": "CP-39",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:11:52",
+    "instanteUTC": "2026-12-11T17:11:52.442Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g4",
+    "baseDatos": "omega_v2_g4",
+    "baseAuditoria": "omega_audit_v2_g4"
+  },
+  "resumen": {
+    "historialItemIds": [
+      {
+        "id": 10,
+        "type": "ajuste_conteo",
+        "reversesId": null,
+        "countId": 1
+      },
+      {
+        "id": 8,
+        "type": "egreso_obra",
+        "reversesId": null,
+        "countId": null
+      },
+      {
+        "id": 7,
+        "type": "egreso_obra",
+        "reversesId": null,
+        "countId": null
+      },
+      {
+        "id": 2,
+        "type": "ingreso_compra",
+        "reversesId": null,
+        "countId": null
+      }
+    ],
+    "totalAjustesDelConteo": 1,
+    "ajuste": {
+      "status": 200,
+      "id": 10,
+      "type": "ajuste_conteo",
+      "countId": 1,
+      "reason": "Ajuste por conteo fisico (demo).",
+      "author": {
+        "id": 1,
+        "displayName": "Gerente Demo"
+      },
+      "occurredAt": "2026-12-11T17:01:26.802Z",
+      "lines": [
+        {
+          "itemId": 2,
+          "quantity": "1.000",
+          "stockDelta": "-1.000",
+          "deliveredDelta": "0.000"
+        }
+      ]
+    },
+    "conteo": {
+      "gerencia": 200,
+      "bodega": 200,
+      "id": 1,
+      "status": "authorized",
+      "adjustmentMovementId": 10,
+      "difference": "-1.000"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:11:52.420Z",
+      "actor": "gerencia.demo",
+      "label": "CP-39 historial ART-002",
+      "method": "GET",
+      "path": "/api/inventory/movements?warehouseId=1&itemId=2&limit=50",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 10,
+            "folio": "MOV-10",
+            "type": "ajuste_conteo",
+            "warehouseId": 1,
+            "supplierId": null,
+            "documentNumber": null,
+            "purchaseOrderReference": null,
+            "jobId": null,
+            "reason": "Ajuste por conteo fisico (demo).",
+            "author": {
+              "id": 1,
+              "displayName": "Gerente Demo"
+            },
+            "occurredAt": "2026-12-11T17:01:26.802Z",
+            "createdAt": "2026-12-11T17:01:26.802Z",
+            "reversesId": null,
+            "countId": 1,
+            "lines": [
+              {
+                "id": 10,
+                "lineNumber": 1,
+                "itemId": 2,
+                "unit": "UN",
+                "quantity": "1.000",
+                "stockDelta": "-1.000",
+                "deliveredDelta": "0.000",
+                "reversesLineId": null,
+                "unitCost": "6500.00",
+                "lineAmount": "6500.00000"
+              }
+            ]
+          },
+          {
+            "id": 8,
+            "folio": "MOV-8",
+            "type": "egreso_obra",
+            "warehouseId": 1,
+            "supplierId": null,
+            "documentNumber": null,
+            "purchaseOrderReference": null,
+            "jobId": 1,
+            "reason": null,
+            "author": {
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "occurredAt": "2026-12-05T13:00:00.000Z",
+            "createdAt": "2026-12-11T17:01:26.571Z",
+            "reversesId": null,
+            "countId": null,
+            "lines": [
+              {
+                "id": 8,
+                "lineNumber": 1,
+                "itemId": 2,
+                "unit": "UN",
+                "quantity": "3.000",
+                "stockDelta": "-3.000",
+                "deliveredDelta": "3.000",
+                "reversesLineId": null,
+                "unitCost": "6500.00",
+                "lineAmount": "19500.00000"
+              }
+            ]
+          },
+          {
+            "id": 7,
+            "folio": "MOV-7",
+            "type": "egreso_obra",
+            "warehouseId": 1,
+            "supplierId": null,
+            "documentNumber": null,
+            "purchaseOrderReference": null,
+            "jobId": 1,
+            "reason": null,
+            "author": {
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "occurredAt": "2026-12-05T13:00:00.000Z",
+            "createdAt": "2026-12-11T17:01:26.560Z",
+            "reversesId": null,
+            "countId": null,
+            "lines": [
+              {
+                "id": 7,
+                "lineNumber": 1,
+                "itemId": 2,
+                "unit": "UN",
+                "quantity": "2.000",
+                "stockDelta": "-2.000",
+                "deliveredDelta": "2.000",
+                "reversesLineId": null,
+                "unitCost": "6500.00",
+                "lineAmount": "13000.00000"
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "folio": "MOV-2",
+            "type": "ingreso_compra",
+            "warehouseId": 1,
+            "supplierId": 1,
+            "documentNumber": "FAC-DEMO-1001",
+            "purchaseOrderReference": "OC-DEMO-0001",
+            "jobId": null,
+            "reason": null,
+            "author": {
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "occurredAt": "2026-12-05T13:00:00.000Z",
+            "createdAt": "2026-12-11T17:01:26.455Z",
+            "reversesId": null,
+            "countId": null,
+            "lines": [
+              {
+                "id": 2,
+                "lineNumber": 1,
+                "itemId": 2,
+                "unit": "UN",
+                "quantity": "6.000",
+                "stockDelta": "6.000",
+                "deliveredDelta": "0.000",
+                "reversesLineId": null,
+                "unitCost": "6500.00",
+                "lineAmount": "39000.00000"
+              }
+            ]
+          }
+        ],
+        "total": 4,
+        "limit": 50,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:11:52.428Z",
+      "actor": "gerencia.demo",
+      "label": "CP-39 movimiento ajuste",
+      "method": "GET",
+      "path": "/api/inventory/movements/10",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 10,
+        "folio": "MOV-10",
+        "type": "ajuste_conteo",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": null,
+        "reason": "Ajuste por conteo fisico (demo).",
+        "author": {
+          "id": 1,
+          "displayName": "Gerente Demo"
+        },
+        "occurredAt": "2026-12-11T17:01:26.802Z",
+        "createdAt": "2026-12-11T17:01:26.802Z",
+        "reversesId": null,
+        "countId": 1,
+        "lines": [
+          {
+            "id": 10,
+            "lineNumber": 1,
+            "itemId": 2,
+            "unit": "UN",
+            "quantity": "1.000",
+            "stockDelta": "-1.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null,
+            "unitCost": "6500.00",
+            "lineAmount": "6500.00000"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:11:52.435Z",
+      "actor": "gerencia.demo",
+      "label": "CP-39 conteo como gerencia",
+      "method": "GET",
+      "path": "/api/inventory/counts/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "warehouseId": 1,
+        "itemId": 2,
+        "unit": "UN",
+        "expectedQuantity": "1.000",
+        "countedQuantity": "0.000",
+        "difference": "-1.000",
+        "expectedVersion": "3",
+        "recordedBy": 4,
+        "recordedAt": "2026-12-11T17:01:26.778Z",
+        "status": "authorized",
+        "decisionReason": "Ajuste por conteo fisico (demo).",
+        "decidedBy": 1,
+        "decidedAt": "2026-12-11T17:01:26.803Z",
+        "adjustmentMovementId": 10
+      }
+    },
+    {
+      "at": "2026-12-11T17:11:52.441Z",
+      "actor": "bodega.demo",
+      "label": "CP-39 conteo como bodega",
+      "method": "GET",
+      "path": "/api/inventory/counts/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "warehouseId": 1,
+        "itemId": 2,
+        "unit": "UN",
+        "expectedQuantity": "1.000",
+        "countedQuantity": "0.000",
+        "difference": "-1.000",
+        "expectedVersion": "3",
+        "recordedBy": 4,
+        "recordedAt": "2026-12-11T17:01:26.778Z",
+        "status": "authorized",
+        "decisionReason": "Ajuste por conteo fisico (demo).",
+        "decidedBy": 1,
+        "decidedAt": "2026-12-11T17:01:26.803Z",
+        "adjustmentMovementId": 10
+      }
+    }
+  ]
+}

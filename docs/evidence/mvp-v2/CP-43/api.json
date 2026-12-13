@@ -1,0 +1,599 @@
+{
+  "caso": "CP-43",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:59:09",
+    "instanteUTC": "2026-12-11T17:59:09.456Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g5",
+    "baseDatos": "omega_v2_g5",
+    "baseAuditoria": "omega_audit_v2_g5"
+  },
+  "resumen": {
+    "subidas": {
+      "p1": 201,
+      "p2": 201,
+      "p3": 201,
+      "firma": 201
+    },
+    "fileIds": {
+      "p1": 1,
+      "p2": 2,
+      "p3": 3,
+      "firma": 4
+    },
+    "crearStatus": 201,
+    "sheetId": 1,
+    "version": 1,
+    "enviarStatus": 200,
+    "autor": {
+      "id": 7,
+      "displayName": "Técnica de prueba"
+    },
+    "versionIds": [
+      1
+    ],
+    "estado": "approved",
+    "approvalOrigin": "automatic",
+    "horas": "3.000",
+    "materialesDeclarados": [
+      {
+        "unit": "UN",
+        "itemId": 2,
+        "quantity": "2.000"
+      }
+    ],
+    "fotosHoja": [
+      1,
+      2,
+      3
+    ],
+    "firmaHoja": 4,
+    "submittedAt": "2026-12-11T17:59:09.404184Z",
+    "approvedAt": "2026-12-11T17:59:09.404184Z",
+    "tecnicoVeEstado": "approved",
+    "costosStatus": 200,
+    "costosMateriales": {
+      "status": "available",
+      "amount": "0.00000",
+      "movementCount": 0,
+      "items": []
+    },
+    "laborStatus": "available",
+    "laborHoras": "3.000",
+    "laborMonto": "45000.00000",
+    "laborContribuciones": 1,
+    "laborContrib0": {
+      "hours": "3.000",
+      "amount": "45000.00000",
+      "rateId": 1,
+      "sheetKey": "1",
+      "approvedAt": "2026-12-11T17:59:09.404184Z",
+      "hourlyRate": "15000.00",
+      "versionKey": "1"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:59:09.179Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:59:09.169Z",
+        "idleExpiresAt": "2026-12-11T18:29:09.169Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.226Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 1 (before)",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "kind": "photo",
+        "slot": "before",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:59:09.214Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.256Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 2 (during)",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 2,
+        "kind": "photo",
+        "slot": "during",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:59:09.248Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.279Z",
+      "actor": "tecnico.demo",
+      "label": "subir foto 3 (after)",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 3,
+        "kind": "photo",
+        "slot": "after",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/jpeg",
+        "byteSize": 281,
+        "checksumSha256": "fa095957c28da721ba874bcdac0eae53ad0cc9da59b32bfb2320994b31d2428a",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:59:09.273Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.303Z",
+      "actor": "tecnico.demo",
+      "label": "subir firma",
+      "method": "POST",
+      "path": "/api/files",
+      "requestBody": "[multipart]",
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 4,
+        "kind": "signature",
+        "slot": "signature",
+        "jobId": 1,
+        "sheetId": null,
+        "contentType": "image/png",
+        "byteSize": 367,
+        "checksumSha256": "e22bb85f0db7643019999024a251681f9f6cd14b0393e1c2d42e3141e10f0d7e",
+        "uploadedBy": 7,
+        "createdAt": "2026-12-11T17:59:09.296Z",
+        "immutableAt": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.365Z",
+      "actor": "tecnico.demo",
+      "label": "crear hoja HS-C",
+      "method": "POST",
+      "path": "/api/jobs/1/service-sheets",
+      "requestBody": {
+        "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+        "checklistVersion": 1,
+        "answers": [
+          {
+            "itemId": "safety",
+            "checked": true
+          },
+          {
+            "itemId": "operation",
+            "checked": true
+          },
+          {
+            "itemId": "cleanup",
+            "checked": true
+          }
+        ],
+        "description": "Mantención preventiva completa HS-C",
+        "hours": "3",
+        "materials": [
+          {
+            "itemId": 2,
+            "unit": "UN",
+            "quantity": "2"
+          }
+        ],
+        "photoFileIds": [
+          1,
+          2,
+          3
+        ],
+        "signatureFileId": 4
+      },
+      "idempotencyKey": "070873d1-88a7-45ae-bef2-efb5ef0ffbcf",
+      "status": 201,
+      "responseBody": {
+        "id": 1,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 1,
+        "currentVersionId": 1,
+        "createdAt": "2026-12-11T17:59:09.311537Z",
+        "updatedAt": "2026-12-11T17:59:09.311537Z",
+        "versionIds": [
+          1
+        ],
+        "currentVersion": {
+          "id": 1,
+          "sheetId": 1,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "draft",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Mantención preventiva completa HS-C",
+          "hours": "3.000",
+          "materials": [
+            {
+              "unit": "UN",
+              "itemId": 2,
+              "quantity": "2.000"
+            }
+          ],
+          "photoFileIds": [
+            1,
+            2,
+            3
+          ],
+          "signatureFileId": 4,
+          "createdAt": "2026-12-11T17:59:09.312162Z",
+          "updatedAt": "2026-12-11T17:59:09.312162Z",
+          "submittedAt": null,
+          "approvedAt": null,
+          "approvalOrigin": null
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.413Z",
+      "actor": "tecnico.demo",
+      "label": "enviar hoja HS-C",
+      "method": "POST",
+      "path": "/api/service-sheets/1/submit",
+      "requestBody": {
+        "expectedVersion": 1
+      },
+      "idempotencyKey": "6bcb4df0-5b37-493d-9040-920e57535997",
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 2,
+        "currentVersionId": 1,
+        "createdAt": "2026-12-11T17:59:09.311537Z",
+        "updatedAt": "2026-12-11T17:59:09.404184Z",
+        "versionIds": [
+          1
+        ],
+        "currentVersion": {
+          "id": 1,
+          "sheetId": 1,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "approved",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Mantención preventiva completa HS-C",
+          "hours": "3.000",
+          "materials": [
+            {
+              "unit": "UN",
+              "itemId": 2,
+              "quantity": "2.000"
+            }
+          ],
+          "photoFileIds": [
+            1,
+            2,
+            3
+          ],
+          "signatureFileId": 4,
+          "createdAt": "2026-12-11T17:59:09.312162Z",
+          "updatedAt": "2026-12-11T17:59:09.404184Z",
+          "submittedAt": "2026-12-11T17:59:09.404184Z",
+          "approvedAt": "2026-12-11T17:59:09.404184Z",
+          "approvalOrigin": "automatic"
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.420Z",
+      "actor": "tecnico.demo",
+      "label": "tecnico ve hoja aprobada",
+      "method": "GET",
+      "path": "/api/service-sheets/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 2,
+        "currentVersionId": 1,
+        "createdAt": "2026-12-11T17:59:09.311537Z",
+        "updatedAt": "2026-12-11T17:59:09.404184Z",
+        "versionIds": [
+          1
+        ],
+        "currentVersion": {
+          "id": 1,
+          "sheetId": 1,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "approved",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Mantención preventiva completa HS-C",
+          "hours": "3.000",
+          "materials": [
+            {
+              "unit": "UN",
+              "itemId": 2,
+              "quantity": "2.000"
+            }
+          ],
+          "photoFileIds": [
+            1,
+            2,
+            3
+          ],
+          "signatureFileId": 4,
+          "createdAt": "2026-12-11T17:59:09.312162Z",
+          "updatedAt": "2026-12-11T17:59:09.404184Z",
+          "submittedAt": "2026-12-11T17:59:09.404184Z",
+          "approvedAt": "2026-12-11T17:59:09.404184Z",
+          "approvalOrigin": "automatic"
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.422Z",
+      "actor": "tecnico.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-11T17:59:09.438Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:59:09.435Z",
+        "idleExpiresAt": "2026-12-11T18:29:09.435Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.446Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia ve hoja",
+      "method": "GET",
+      "path": "/api/service-sheets/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 2,
+        "currentVersionId": 1,
+        "createdAt": "2026-12-11T17:59:09.311537Z",
+        "updatedAt": "2026-12-11T17:59:09.404184Z",
+        "versionIds": [
+          1
+        ],
+        "currentVersion": {
+          "id": 1,
+          "sheetId": 1,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "approved",
+          "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "Mantención preventiva completa HS-C",
+          "hours": "3.000",
+          "materials": [
+            {
+              "unit": "UN",
+              "itemId": 2,
+              "quantity": "2.000"
+            }
+          ],
+          "photoFileIds": [
+            1,
+            2,
+            3
+          ],
+          "signatureFileId": 4,
+          "createdAt": "2026-12-11T17:59:09.312162Z",
+          "updatedAt": "2026-12-11T17:59:09.404184Z",
+          "submittedAt": "2026-12-11T17:59:09.404184Z",
+          "approvedAt": "2026-12-11T17:59:09.404184Z",
+          "approvalOrigin": "automatic"
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.453Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia ve costos obra",
+      "method": "GET",
+      "path": "/api/jobs/1/costs",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "jobId": 1,
+        "status": "en_proceso",
+        "currency": "CLP",
+        "materials": {
+          "status": "available",
+          "amount": "0.00000",
+          "movementCount": 0,
+          "items": []
+        },
+        "labor": {
+          "status": "available",
+          "hours": "3.000",
+          "amount": "45000.00000",
+          "contributions": [
+            {
+              "hours": "3.000",
+              "amount": "45000.00000",
+              "rateId": 1,
+              "sheetKey": "1",
+              "approvedAt": "2026-12-11T17:59:09.404184Z",
+              "hourlyRate": "15000.00",
+              "versionKey": "1"
+            }
+          ]
+        },
+        "budget": {
+          "status": "unavailable",
+          "reason": "NOT_INTEGRATED",
+          "amount": null
+        },
+        "realCost": {
+          "amount": "45000.00000",
+          "partial": false,
+          "knownAmount": "45000.00000"
+        },
+        "estimatedMargin": {
+          "status": "unavailable",
+          "amount": null
+        },
+        "collected": {
+          "status": "unavailable",
+          "reason": "NOT_INTEGRATED",
+          "amount": null
+        },
+        "closure": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:59:09.455Z",
+      "actor": "gerencia.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

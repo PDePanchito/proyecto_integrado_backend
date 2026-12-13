@@ -1,0 +1,146 @@
+{
+  "caso": "CP-25",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:21:14",
+    "instanteUTC": "2026-12-11T17:21:14.430Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "m06": 201,
+    "stockART001": "23.000",
+    "entregadoOBR001": "1.000"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:21:14.403Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:21:14.398Z",
+        "idleExpiresAt": "2026-12-11T17:51:14.398Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.419Z",
+      "actor": "bodega.demo",
+      "label": "M06 devolucion ART-001 x1 de OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "devolucion_obra",
+        "warehouseId": 1,
+        "jobId": 1,
+        "occurredAt": "2026-11-23T14:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "1.000"
+          }
+        ]
+      },
+      "idempotencyKey": "ab6c4212-bf21-4028-9002-ea2789da2462",
+      "status": 201,
+      "responseBody": {
+        "id": 5,
+        "folio": "MOV-5",
+        "type": "devolucion_obra",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": 1,
+        "reason": null,
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-11-23T17:00:00.000Z",
+        "createdAt": "2026-12-11T17:21:14.412Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 5,
+            "lineNumber": 1,
+            "itemId": 1,
+            "unit": "UN",
+            "quantity": "1.000",
+            "stockDelta": "1.000",
+            "deliveredDelta": "-1.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.425Z",
+      "actor": "bodega.demo",
+      "label": "stock ART-001",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-001",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "23.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.430Z",
+      "actor": "bodega.demo",
+      "label": "entregado obra=1 item=1",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&jobId=1&itemId=1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "23.000",
+            "version": "3",
+            "netDelivered": "1.000"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

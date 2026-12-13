@@ -1,0 +1,95 @@
+{
+  "caso": "CP-11",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:02:24",
+    "instanteUTC": "2026-12-11T17:02:24.464Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g2",
+    "baseDatos": "omega_v2_g2",
+    "baseAuditoria": "omega_audit_v2_g2"
+  },
+  "resumen": {
+    "listStatus": 200,
+    "codesVisibles": [
+      "OBR-002"
+    ],
+    "soloOBR002": true,
+    "incluyeOBR001": false,
+    "obr001Status": 404,
+    "obr001Code": "NOT_FOUND"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:02:24.449Z",
+      "actor": "supervisor2.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "supervisor2.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 6,
+          "displayName": "Supervisor Demo Dos",
+          "role": "supervisor"
+        },
+        "expiresAt": "2026-12-12T01:02:24.443Z",
+        "idleExpiresAt": "2026-12-11T17:32:24.443Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.458Z",
+      "actor": "supervisor2.demo",
+      "label": "listar obras (supervisor2.demo)",
+      "method": "GET",
+      "path": "/api/jobs",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 2,
+            "jobCode": "OBR-002",
+            "name": "Instalación de equipo de frío (demo)",
+            "location": "Parcela Demo 12, San Carlos",
+            "startDate": "2026-11-24",
+            "endDate": "2026-12-11",
+            "status": "en_proceso",
+            "version": 1,
+            "client": {
+              "id": 2,
+              "name": "Frutícola Valle Itata Demo Ltda."
+            },
+            "budget": null,
+            "supervisor": {
+              "id": 6,
+              "displayName": "Supervisor Demo Dos"
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:24.464Z",
+      "actor": "supervisor2.demo",
+      "label": "detalle OBR-001 (id 1)",
+      "method": "GET",
+      "path": "/api/jobs/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    }
+  ]
+}

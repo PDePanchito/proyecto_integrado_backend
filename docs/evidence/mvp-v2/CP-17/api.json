@@ -1,0 +1,136 @@
+{
+  "caso": "CP-17",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:02:31",
+    "instanteUTC": "2026-12-11T17:02:31.364Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g2",
+    "baseDatos": "omega_v2_g2",
+    "baseAuditoria": "omega_audit_v2_g2"
+  },
+  "resumen": {
+    "createStatus": 201,
+    "supplierId": 3,
+    "supplierPartyId": 3,
+    "supplierRut": "99999999-9",
+    "supplierCode": "PRV-03",
+    "tieneBankAccount": true,
+    "bankAccountGuardado": {
+      "bank": "Banco Demo",
+      "accountType": "corriente",
+      "accountNumber": "DEMO-0000-0003"
+    },
+    "clienteStatus": 200,
+    "clientePartyId": 3,
+    "mismoParty": true
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:02:31.341Z",
+      "actor": "finanzas.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "finanzas.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo",
+          "role": "finance"
+        },
+        "expiresAt": "2026-12-12T01:02:31.334Z",
+        "idleExpiresAt": "2026-12-11T17:32:31.334Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.357Z",
+      "actor": "finanzas.demo",
+      "label": "crear PRV-03 (RUT de CLI-03)",
+      "method": "POST",
+      "path": "/api/suppliers",
+      "requestBody": {
+        "supplierCode": "PRV-03",
+        "rut": "99.999.999-9",
+        "legalName": "Servicios Térmicos Demo SpA",
+        "businessLine": "Servicios térmicos (ficticio)",
+        "contact": {
+          "name": "Contacto Servicios Demo",
+          "email": "servicios@termicos.example",
+          "phone": null
+        },
+        "paymentDays": 30,
+        "paymentTerms": null,
+        "bankAccount": {
+          "bank": "Banco Demo",
+          "accountType": "corriente",
+          "accountNumber": "DEMO-0000-0003"
+        }
+      },
+      "idempotencyKey": null,
+      "status": 201,
+      "responseBody": {
+        "id": 3,
+        "partyId": 3,
+        "supplierCode": "PRV-03",
+        "rut": "99999999-9",
+        "legalName": "Servicios Térmicos Demo SpA",
+        "businessLine": "Servicios de climatización (ficticio)",
+        "contact": {
+          "name": "Contacto Servicios Demo",
+          "email": "servicios@termicos.example",
+          "phone": null
+        },
+        "paymentDays": 30,
+        "paymentTerms": null,
+        "bankAccount": {
+          "bank": "Banco Demo",
+          "accountType": "corriente",
+          "accountNumber": "DEMO-0000-0003"
+        },
+        "isActive": true,
+        "version": 1,
+        "createdAt": "2026-12-11T17:02:31.352Z",
+        "updatedAt": "2026-12-11T17:02:31.352Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.363Z",
+      "actor": "finanzas.demo",
+      "label": "detalle CLI-03 (id 3)",
+      "method": "GET",
+      "path": "/api/clients/3",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 3,
+        "partyId": 3,
+        "rut": "99999999-9",
+        "legalName": "Servicios Térmicos Demo SpA",
+        "businessLine": "Servicios de climatización (ficticio)",
+        "address": {
+          "line": "Camino Demo 123",
+          "commune": "Chillán",
+          "region": "Ñuble",
+          "postalCode": null
+        },
+        "contact": {
+          "name": "Contacto Demo",
+          "email": "contacto@servicios-termicos-demo.example",
+          "phone": "+56900000013"
+        },
+        "representative": null,
+        "paymentTerms": "Contado",
+        "version": 1,
+        "createdAt": "2026-12-11T15:45:10.365Z",
+        "updatedAt": "2026-12-11T15:45:10.365Z"
+      }
+    }
+  ]
+}

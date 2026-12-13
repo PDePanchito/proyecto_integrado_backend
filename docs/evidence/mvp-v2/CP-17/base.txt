@@ -1,0 +1,7 @@
+CP-17 · consulta de solo lectura a la base del grupo g2 (omega_v2_g2), backend cb6b98b, 11-12-2026 14:12 hora de Chile.
+
+ party_id |  rut_key   |         legal_name          | fichas_cliente | fichas_proveedor | codigo_proveedor 
+----------+------------+-----------------------------+----------------+------------------+------------------
+        3 | 99999999-9 | Servicios Térmicos Demo SpA |              1 |                1 | PRV-03
+(1 row)
+

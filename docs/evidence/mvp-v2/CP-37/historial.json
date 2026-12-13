@@ -1,0 +1,307 @@
+{
+  "caso": "CP-37",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:11:52",
+    "instanteUTC": "2026-12-11T17:11:52.375Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g4",
+    "baseDatos": "omega_v2_g4",
+    "baseAuditoria": "omega_audit_v2_g4"
+  },
+  "resumen": {
+    "historialItemIds": [
+      {
+        "id": 9,
+        "type": "reversa",
+        "reversesId": 6,
+        "countId": null
+      },
+      {
+        "id": 6,
+        "type": "merma",
+        "reversesId": null,
+        "countId": null
+      },
+      {
+        "id": 3,
+        "type": "ingreso_compra",
+        "reversesId": null,
+        "countId": null
+      }
+    ],
+    "totalReversasDeM12": 1,
+    "m12Consultable": {
+      "gerencia": 200,
+      "bodega": 200,
+      "type": "merma",
+      "reversesId": null
+    },
+    "reversa": {
+      "status": 200,
+      "id": 9,
+      "type": "reversa",
+      "reversesId": 6,
+      "reason": "Reversa correcta de la merma (demo).",
+      "author": {
+        "id": 1,
+        "displayName": "Gerente Demo"
+      },
+      "occurredAt": "2026-12-11T17:01:26.690Z",
+      "createdAt": "2026-12-11T17:01:26.689Z",
+      "lines": [
+        {
+          "reversesLineId": 6,
+          "itemId": 3,
+          "stockDelta": "2.000",
+          "deliveredDelta": "0.000"
+        }
+      ]
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:11:52.353Z",
+      "actor": "gerencia.demo",
+      "label": "CP-37 historial ART-003",
+      "method": "GET",
+      "path": "/api/inventory/movements?warehouseId=1&itemId=3&limit=50",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 9,
+            "folio": "MOV-9",
+            "type": "reversa",
+            "warehouseId": 1,
+            "supplierId": null,
+            "documentNumber": null,
+            "purchaseOrderReference": null,
+            "jobId": null,
+            "reason": "Reversa correcta de la merma (demo).",
+            "author": {
+              "id": 1,
+              "displayName": "Gerente Demo"
+            },
+            "occurredAt": "2026-12-11T17:01:26.690Z",
+            "createdAt": "2026-12-11T17:01:26.689Z",
+            "reversesId": 6,
+            "countId": null,
+            "lines": [
+              {
+                "id": 9,
+                "lineNumber": 1,
+                "itemId": 3,
+                "unit": "M",
+                "quantity": "2.000",
+                "stockDelta": "2.000",
+                "deliveredDelta": "0.000",
+                "reversesLineId": 6,
+                "unitCost": "1600.00",
+                "lineAmount": "3200.00000"
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "folio": "MOV-6",
+            "type": "merma",
+            "warehouseId": 1,
+            "supplierId": null,
+            "documentNumber": null,
+            "purchaseOrderReference": null,
+            "jobId": null,
+            "reason": "Tramo aplastado durante el traslado (demo).",
+            "author": {
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "occurredAt": "2026-12-05T13:00:00.000Z",
+            "createdAt": "2026-12-11T17:01:26.547Z",
+            "reversesId": null,
+            "countId": null,
+            "lines": [
+              {
+                "id": 6,
+                "lineNumber": 1,
+                "itemId": 3,
+                "unit": "M",
+                "quantity": "2.000",
+                "stockDelta": "-2.000",
+                "deliveredDelta": "0.000",
+                "reversesLineId": null,
+                "unitCost": "1600.00",
+                "lineAmount": "3200.00000"
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "folio": "MOV-3",
+            "type": "ingreso_compra",
+            "warehouseId": 1,
+            "supplierId": 2,
+            "documentNumber": "FAC-DEMO-2001",
+            "purchaseOrderReference": null,
+            "jobId": null,
+            "reason": null,
+            "author": {
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "occurredAt": "2026-12-05T13:00:00.000Z",
+            "createdAt": "2026-12-11T17:01:26.479Z",
+            "reversesId": null,
+            "countId": null,
+            "lines": [
+              {
+                "id": 3,
+                "lineNumber": 1,
+                "itemId": 3,
+                "unit": "M",
+                "quantity": "50.000",
+                "stockDelta": "50.000",
+                "deliveredDelta": "0.000",
+                "reversesLineId": null,
+                "unitCost": "1600.00",
+                "lineAmount": "80000.00000"
+              }
+            ]
+          }
+        ],
+        "total": 3,
+        "limit": 50,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:11:52.360Z",
+      "actor": "gerencia.demo",
+      "label": "CP-37 M12 como gerencia",
+      "method": "GET",
+      "path": "/api/inventory/movements/6",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 6,
+        "folio": "MOV-6",
+        "type": "merma",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": null,
+        "reason": "Tramo aplastado durante el traslado (demo).",
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.547Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 6,
+            "lineNumber": 1,
+            "itemId": 3,
+            "unit": "M",
+            "quantity": "2.000",
+            "stockDelta": "-2.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null,
+            "unitCost": "1600.00",
+            "lineAmount": "3200.00000"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:11:52.368Z",
+      "actor": "bodega.demo",
+      "label": "CP-37 M12 como bodega (sigue consultable)",
+      "method": "GET",
+      "path": "/api/inventory/movements/6",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 6,
+        "folio": "MOV-6",
+        "type": "merma",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": null,
+        "reason": "Tramo aplastado durante el traslado (demo).",
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "occurredAt": "2026-12-05T13:00:00.000Z",
+        "createdAt": "2026-12-11T17:01:26.547Z",
+        "reversesId": null,
+        "countId": null,
+        "lines": [
+          {
+            "id": 6,
+            "lineNumber": 1,
+            "itemId": 3,
+            "unit": "M",
+            "quantity": "2.000",
+            "stockDelta": "-2.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:11:52.375Z",
+      "actor": "gerencia.demo",
+      "label": "CP-37 movimiento reversa",
+      "method": "GET",
+      "path": "/api/inventory/movements/9",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 9,
+        "folio": "MOV-9",
+        "type": "reversa",
+        "warehouseId": 1,
+        "supplierId": null,
+        "documentNumber": null,
+        "purchaseOrderReference": null,
+        "jobId": null,
+        "reason": "Reversa correcta de la merma (demo).",
+        "author": {
+          "id": 1,
+          "displayName": "Gerente Demo"
+        },
+        "occurredAt": "2026-12-11T17:01:26.690Z",
+        "createdAt": "2026-12-11T17:01:26.689Z",
+        "reversesId": 6,
+        "countId": null,
+        "lines": [
+          {
+            "id": 9,
+            "lineNumber": 1,
+            "itemId": 3,
+            "unit": "M",
+            "quantity": "2.000",
+            "stockDelta": "2.000",
+            "deliveredDelta": "0.000",
+            "reversesLineId": 6,
+            "unitCost": "1600.00",
+            "lineAmount": "3200.00000"
+          }
+        ]
+      }
+    }
+  ]
+}

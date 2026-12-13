@@ -1,0 +1,133 @@
+{
+  "caso": "CP-20",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:21:14",
+    "instanteUTC": "2026-12-11T17:21:14.281Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "itemVersion": 1,
+    "itemTieneCampoStock": false,
+    "patch": {
+      "status": 400,
+      "body": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "body",
+            "code": "UNEXPECTED_PARAMETER"
+          },
+          {
+            "field": "body",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    "stockART001": "22.000"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:21:14.269Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:21:14.265Z",
+        "idleExpiresAt": "2026-12-11T17:51:14.265Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.272Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia abre ART-001",
+      "method": "GET",
+      "path": "/api/items/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "itemCode": "ART-001",
+        "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+        "unit": "UN",
+        "location": null,
+        "description": null,
+        "minimumStock": "10.000",
+        "criticalStock": "5.000",
+        "currentListPrice": "85000.00",
+        "isActive": true,
+        "version": 1
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.275Z",
+      "actor": "gerencia.demo",
+      "label": "gerencia PATCH ART-001 stock=100",
+      "method": "PATCH",
+      "path": "/api/items/1",
+      "requestBody": {
+        "expectedVersion": 1,
+        "stock": 100
+      },
+      "idempotencyKey": null,
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "body",
+            "code": "UNEXPECTED_PARAMETER"
+          },
+          {
+            "field": "body",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.281Z",
+      "actor": "gerencia.demo",
+      "label": "stock ART-001",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-001",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "22.000",
+            "version": "2",
+            "currentListPrice": "85000.00"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

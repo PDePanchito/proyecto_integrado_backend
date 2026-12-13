@@ -1,0 +1,279 @@
+{
+  "caso": "CP-45-R2",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 15:33:49",
+    "instanteUTC": "2026-12-11T18:33:49.155Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": null,
+    "baseDatos": null,
+    "baseAuditoria": null
+  },
+  "resumen": {
+    "sinAjusteDeCatalogo": true,
+    "tiposHabilitados": [],
+    "obr2": {
+      "status": 404,
+      "code": "NOT_FOUND"
+    },
+    "obr3": {
+      "status": 409,
+      "code": "JOB_CLOSED"
+    },
+    "controlObr1": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "serviceTypeId",
+          "code": "OUT_OF_RANGE"
+        },
+        {
+          "field": "checklistVersion",
+          "code": "OUT_OF_RANGE"
+        },
+        {
+          "field": "answers.0.itemId",
+          "code": "OUT_OF_RANGE"
+        },
+        {
+          "field": "answers.1.itemId",
+          "code": "OUT_OF_RANGE"
+        },
+        {
+          "field": "answers.2.itemId",
+          "code": "OUT_OF_RANGE"
+        }
+      ]
+    },
+    "antes": {
+      "hojas": "0",
+      "movimientos": "0"
+    },
+    "despues": {
+      "hojas": "0",
+      "hojasObras2y3": "0",
+      "movimientos": "0"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T18:33:48.783Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T02:33:48.758Z",
+        "idleExpiresAt": "2026-12-11T19:03:48.758Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:48.801Z",
+      "actor": "tecnico.demo",
+      "label": "opciones de hoja (sin ajuste local)",
+      "method": "GET",
+      "path": "/api/service-sheet-options",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "catalogVersion": 1,
+        "serviceTypes": [
+          {
+            "id": "PLACEHOLDER_SERVICE_TYPE_1",
+            "label": "PLACEHOLDER_SERVICE_TYPE_1",
+            "enabledInProduction": false,
+            "checklistVersion": 1,
+            "checklist": [
+              {
+                "id": "safety",
+                "label": "Revisé las condiciones de seguridad",
+                "required": true
+              },
+              {
+                "id": "operation",
+                "label": "Comprobé el funcionamiento del equipo",
+                "required": true
+              },
+              {
+                "id": "cleanup",
+                "label": "Dejé el área de trabajo limpia",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "units": [
+          "UN",
+          "M"
+        ],
+        "materials": {
+          "items": [
+            {
+              "id": 3,
+              "itemCode": "ART-003",
+              "name": "Cañería de cobre 1/4 pulgada",
+              "unit": "M"
+            },
+            {
+              "id": 2,
+              "itemCode": "ART-002",
+              "name": "Filtro secador 3/8 pulgada",
+              "unit": "UN"
+            },
+            {
+              "id": 1,
+              "itemCode": "ART-001",
+              "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+              "unit": "UN"
+            }
+          ],
+          "total": 3,
+          "limit": 20,
+          "offset": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:48.974Z",
+      "actor": "tecnico.demo",
+      "label": "crear hoja en OBR-002 (no asignada)",
+      "method": "POST",
+      "path": "/api/jobs/2/service-sheets",
+      "requestBody": {
+        "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+        "checklistVersion": 1,
+        "answers": [
+          {
+            "itemId": "safety",
+            "checked": true
+          },
+          {
+            "itemId": "operation",
+            "checked": true
+          },
+          {
+            "itemId": "cleanup",
+            "checked": true
+          }
+        ],
+        "description": "Intento de hoja",
+        "hours": "2"
+      },
+      "idempotencyKey": "524089d1-2c3d-47c0-83c5-9d1657b15524",
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:48.982Z",
+      "actor": "tecnico.demo",
+      "label": "crear hoja en OBR-003 (finalizada)",
+      "method": "POST",
+      "path": "/api/jobs/3/service-sheets",
+      "requestBody": {
+        "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+        "checklistVersion": 1,
+        "answers": [
+          {
+            "itemId": "safety",
+            "checked": true
+          },
+          {
+            "itemId": "operation",
+            "checked": true
+          },
+          {
+            "itemId": "cleanup",
+            "checked": true
+          }
+        ],
+        "description": "Intento de hoja",
+        "hours": "2"
+      },
+      "idempotencyKey": "10e7129f-7077-4d7b-8788-1f6976de3b0d",
+      "status": 409,
+      "responseBody": {
+        "code": "JOB_CLOSED"
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:48.991Z",
+      "actor": "tecnico.demo",
+      "label": "control: crear hoja en OBR-001 (asignada)",
+      "method": "POST",
+      "path": "/api/jobs/1/service-sheets",
+      "requestBody": {
+        "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+        "checklistVersion": 1,
+        "answers": [
+          {
+            "itemId": "safety",
+            "checked": true
+          },
+          {
+            "itemId": "operation",
+            "checked": true
+          },
+          {
+            "itemId": "cleanup",
+            "checked": true
+          }
+        ],
+        "description": "Intento de hoja",
+        "hours": "2"
+      },
+      "idempotencyKey": "b02fcb5c-29a0-4b0d-8d33-b2dad132016c",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "serviceTypeId",
+            "code": "OUT_OF_RANGE"
+          },
+          {
+            "field": "checklistVersion",
+            "code": "OUT_OF_RANGE"
+          },
+          {
+            "field": "answers.0.itemId",
+            "code": "OUT_OF_RANGE"
+          },
+          {
+            "field": "answers.1.itemId",
+            "code": "OUT_OF_RANGE"
+          },
+          {
+            "field": "answers.2.itemId",
+            "code": "OUT_OF_RANGE"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T18:33:49.155Z",
+      "actor": "tecnico.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

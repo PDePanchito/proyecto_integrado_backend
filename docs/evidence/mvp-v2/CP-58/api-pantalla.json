@@ -1,0 +1,757 @@
+{
+  "caso": "CP-58-pantalla",
+  "environment": {
+    "fechaHoraChile": "12-12-26, 23:50:33",
+    "instanteUTC": "2026-12-13T02:50:33.444Z",
+    "backendCommit": "998c57c",
+    "frontendCommit": "1f8db47",
+    "grupo": "d6",
+    "baseDatos": "omega_v2_d6",
+    "baseAuditoria": "omega_audit_v2_d6"
+  },
+  "resumen": {
+    "service_sheets": {
+      "status": 200,
+      "total": 11,
+      "eventos": [
+        {
+          "accion": "service_sheet.approve",
+          "actor": "Sistema",
+          "registro": "service_sheet:2",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.submit",
+          "actor": "Técnica de prueba",
+          "registro": "service_sheet:2",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.update",
+          "actor": "Técnica de prueba",
+          "registro": "service_sheet:2",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.update",
+          "actor": "Técnica de prueba",
+          "registro": "service_sheet:2",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.update",
+          "actor": "Técnica de prueba",
+          "registro": "service_sheet:2",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.create",
+          "actor": "Técnica de prueba",
+          "registro": "service_sheet:2",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.approve",
+          "actor": "Sistema",
+          "registro": "service_sheet:1",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.submit",
+          "actor": "Técnica de prueba",
+          "registro": "service_sheet:1",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.update",
+          "actor": "Técnica de prueba",
+          "registro": "service_sheet:1",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.update",
+          "actor": "Técnica de prueba",
+          "registro": "service_sheet:1",
+          "relacionados": [
+            "OBR-001"
+          ]
+        },
+        {
+          "accion": "service_sheet.create",
+          "actor": "Técnica de prueba",
+          "registro": "service_sheet:1",
+          "relacionados": [
+            "OBR-001"
+          ]
+        }
+      ]
+    },
+    "inventory": {
+      "status": 200,
+      "total": 5,
+      "eventos": [
+        {
+          "accion": "movement.create",
+          "actor": "Encargado Bodega Demo",
+          "registro": "movement:MOV-5",
+          "relacionados": [
+            "Bodega Central Demo Chillán",
+            "OBR-001",
+            "ART-002"
+          ]
+        },
+        {
+          "accion": "movement.create",
+          "actor": "Encargado Bodega Demo",
+          "registro": "movement:MOV-4",
+          "relacionados": [
+            "Bodega Central Demo Chillán",
+            "OBR-001",
+            "ART-001"
+          ]
+        },
+        {
+          "accion": "movement.create",
+          "actor": "Encargado Bodega Demo",
+          "registro": "movement:MOV-3",
+          "relacionados": [
+            "Bodega Central Demo Chillán",
+            "ART-003"
+          ]
+        },
+        {
+          "accion": "movement.create",
+          "actor": "Encargado Bodega Demo",
+          "registro": "movement:MOV-2",
+          "relacionados": [
+            "Bodega Central Demo Chillán",
+            "ART-002"
+          ]
+        },
+        {
+          "accion": "movement.create",
+          "actor": "Encargado Bodega Demo",
+          "registro": "movement:MOV-1",
+          "relacionados": [
+            "Bodega Central Demo Chillán",
+            "ART-001"
+          ]
+        }
+      ]
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-13T02:50:33.412Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-13T10:50:33.400Z",
+        "idleExpiresAt": "2026-12-13T03:20:33.400Z"
+      }
+    },
+    {
+      "at": "2026-12-13T02:50:33.429Z",
+      "actor": "gerencia.demo",
+      "label": "auditoría módulo service_sheets",
+      "method": "GET",
+      "path": "/api/audit/events?module=service_sheets&limit=20&offset=0",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": "d31b7e0e-9351-426b-8409-d76b7111a5b0",
+            "occurredAt": "2026-12-13T02:49:22.048Z",
+            "actor": {
+              "kind": "system"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.approve",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2,
+              "submissionEventId": "c21cff42-652d-4660-8b91-9d039f9f9905"
+            }
+          },
+          {
+            "id": "c21cff42-652d-4660-8b91-9d039f9f9905",
+            "occurredAt": "2026-12-13T02:49:22.048Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.submit",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2
+            }
+          },
+          {
+            "id": "2458baa8-a3f4-453d-9deb-3cbc821825de",
+            "occurredAt": "2026-12-13T02:49:08.134Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2,
+              "versionBefore": 3,
+              "versionAfter": 4
+            }
+          },
+          {
+            "id": "7d04a23f-24fb-47f7-b3c1-2e2c10b8cc56",
+            "occurredAt": "2026-12-13T02:46:02.358Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2,
+              "versionBefore": 2,
+              "versionAfter": 3
+            }
+          },
+          {
+            "id": "b35d73fc-b551-4e63-888b-daeb9369751d",
+            "occurredAt": "2026-12-13T02:45:19.896Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2,
+              "versionBefore": 1,
+              "versionAfter": 2
+            }
+          },
+          {
+            "id": "90f01d92-148a-4f83-8713-5fb0fb4978db",
+            "occurredAt": "2026-12-13T02:45:07.809Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.create",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2
+            }
+          },
+          {
+            "id": "d2e44b3c-fd55-4471-9adb-2a7e2305440e",
+            "occurredAt": "2026-12-13T02:41:10.700Z",
+            "actor": {
+              "kind": "system"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.approve",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1,
+              "submissionEventId": "b3047000-8970-4fa2-9a29-33258bdca7d7"
+            }
+          },
+          {
+            "id": "b3047000-8970-4fa2-9a29-33258bdca7d7",
+            "occurredAt": "2026-12-13T02:41:10.700Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.submit",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1
+            }
+          },
+          {
+            "id": "52ca19cb-5847-46c2-a9b1-c447074eacda",
+            "occurredAt": "2026-12-13T02:39:49.431Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1,
+              "versionBefore": 2,
+              "versionAfter": 3
+            }
+          },
+          {
+            "id": "09d5b96c-2c49-455d-a003-f6d439a99147",
+            "occurredAt": "2026-12-13T02:35:51.792Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1,
+              "versionBefore": 1,
+              "versionAfter": 2
+            }
+          },
+          {
+            "id": "25ad4e3b-ee8e-4e42-8230-6863333cb608",
+            "occurredAt": "2026-12-13T02:35:20.651Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.create",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1
+            }
+          }
+        ],
+        "total": 11,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T02:50:33.440Z",
+      "actor": "gerencia.demo",
+      "label": "auditoría módulo inventory",
+      "method": "GET",
+      "path": "/api/audit/events?module=inventory&limit=20&offset=0",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": "9ddd876d-deb3-4c63-a34f-0f94d214bd8a",
+            "occurredAt": "2026-12-13T02:33:13.229Z",
+            "actor": {
+              "kind": "user",
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "module": "inventory",
+            "action": "movement.create",
+            "entity": "movement",
+            "outcome": "success",
+            "record": {
+              "kind": "movement",
+              "id": 5,
+              "label": "MOV-5"
+            },
+            "related": [
+              {
+                "kind": "warehouse",
+                "id": 1,
+                "label": "Bodega Central Demo Chillán"
+              },
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              },
+              {
+                "kind": "item",
+                "id": 2,
+                "label": "ART-002"
+              }
+            ],
+            "details": {
+              "type": "egreso_obra",
+              "warehouseId": 1,
+              "jobId": 1,
+              "reversesId": null,
+              "countId": null,
+              "lineCount": 1
+            }
+          },
+          {
+            "id": "b358f86e-a582-4daf-80ea-26962a55d031",
+            "occurredAt": "2026-12-13T02:33:13.207Z",
+            "actor": {
+              "kind": "user",
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "module": "inventory",
+            "action": "movement.create",
+            "entity": "movement",
+            "outcome": "success",
+            "record": {
+              "kind": "movement",
+              "id": 4,
+              "label": "MOV-4"
+            },
+            "related": [
+              {
+                "kind": "warehouse",
+                "id": 1,
+                "label": "Bodega Central Demo Chillán"
+              },
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              },
+              {
+                "kind": "item",
+                "id": 1,
+                "label": "ART-001"
+              }
+            ],
+            "details": {
+              "type": "egreso_obra",
+              "warehouseId": 1,
+              "jobId": 1,
+              "reversesId": null,
+              "countId": null,
+              "lineCount": 1
+            }
+          },
+          {
+            "id": "805da592-5774-405a-94d0-a7d65f5f9754",
+            "occurredAt": "2026-12-13T02:33:13.184Z",
+            "actor": {
+              "kind": "user",
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "module": "inventory",
+            "action": "movement.create",
+            "entity": "movement",
+            "outcome": "success",
+            "record": {
+              "kind": "movement",
+              "id": 3,
+              "label": "MOV-3"
+            },
+            "related": [
+              {
+                "kind": "warehouse",
+                "id": 1,
+                "label": "Bodega Central Demo Chillán"
+              },
+              {
+                "kind": "item",
+                "id": 3,
+                "label": "ART-003"
+              }
+            ],
+            "details": {
+              "type": "ingreso_compra",
+              "warehouseId": 1,
+              "jobId": null,
+              "reversesId": null,
+              "countId": null,
+              "lineCount": 1
+            }
+          },
+          {
+            "id": "d08b79f7-c230-4fc1-96f9-0f5248ae4093",
+            "occurredAt": "2026-12-13T02:33:13.166Z",
+            "actor": {
+              "kind": "user",
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "module": "inventory",
+            "action": "movement.create",
+            "entity": "movement",
+            "outcome": "success",
+            "record": {
+              "kind": "movement",
+              "id": 2,
+              "label": "MOV-2"
+            },
+            "related": [
+              {
+                "kind": "warehouse",
+                "id": 1,
+                "label": "Bodega Central Demo Chillán"
+              },
+              {
+                "kind": "item",
+                "id": 2,
+                "label": "ART-002"
+              }
+            ],
+            "details": {
+              "type": "ingreso_compra",
+              "warehouseId": 1,
+              "jobId": null,
+              "reversesId": null,
+              "countId": null,
+              "lineCount": 1
+            }
+          },
+          {
+            "id": "88c37cd6-3890-4521-8836-0d932e6daf3c",
+            "occurredAt": "2026-12-13T02:33:13.139Z",
+            "actor": {
+              "kind": "user",
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "module": "inventory",
+            "action": "movement.create",
+            "entity": "movement",
+            "outcome": "success",
+            "record": {
+              "kind": "movement",
+              "id": 1,
+              "label": "MOV-1"
+            },
+            "related": [
+              {
+                "kind": "warehouse",
+                "id": 1,
+                "label": "Bodega Central Demo Chillán"
+              },
+              {
+                "kind": "item",
+                "id": 1,
+                "label": "ART-001"
+              }
+            ],
+            "details": {
+              "type": "ingreso_compra",
+              "warehouseId": 1,
+              "jobId": null,
+              "reversesId": null,
+              "countId": null,
+              "lineCount": 1
+            }
+          }
+        ],
+        "total": 5,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T02:50:33.444Z",
+      "actor": "gerencia.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "caso": "CP-09",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 15:03:44",
+    "instanteUTC": "2026-12-11T18:03:44.653Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "loginUser": {
+      "id": 7,
+      "displayName": "Técnica de prueba",
+      "role": "technician"
+    },
+    "expiresAt": "2026-12-12T01:32:44.604Z",
+    "idleExpiresAt": "2026-12-11T18:02:44.604Z",
+    "ventanaInactividadMin": 30,
+    "ventanaAbsolutaH": 8,
+    "sesionAntesStatus": 200,
+    "esperaMin": 31,
+    "sesionDespuesStatus": 401,
+    "sesionDespuesBody": {
+      "code": "SESSION_REQUIRED",
+      "message": "A valid session is required."
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:32:44.637Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:32:44.604Z",
+        "idleExpiresAt": "2026-12-11T18:02:44.604Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:32:44.651Z",
+      "actor": "tecnico.demo",
+      "label": "sesion viva antes de inactividad",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:32:44.604Z",
+        "idleExpiresAt": "2026-12-11T18:02:44.604Z"
+      }
+    },
+    {
+      "at": "2026-12-11T18:03:44.652Z",
+      "actor": "tecnico.demo",
+      "label": "sesion tras 30 min sin interaccion",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "SESSION_REQUIRED",
+        "message": "A valid session is required."
+      }
+    }
+  ]
+}

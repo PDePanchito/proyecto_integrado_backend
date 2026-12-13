@@ -1,0 +1,149 @@
+{
+  "caso": "CP-30",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:21:14",
+    "instanteUTC": "2026-12-11T17:21:14.654Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "cero": {
+      "status": 400,
+      "body": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "lines.0.quantity",
+            "code": "OUT_OF_RANGE"
+          }
+        ]
+      }
+    },
+    "negativo": {
+      "status": 400,
+      "body": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "lines.0.quantity",
+            "code": "OUT_OF_RANGE"
+          }
+        ]
+      }
+    },
+    "stockART001": "23.000"
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:21:14.640Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:21:14.636Z",
+        "idleExpiresAt": "2026-12-11T17:51:14.636Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.644Z",
+      "actor": "bodega.demo",
+      "label": "M11 egreso ART-001 x0 a OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "jobId": 1,
+        "occurredAt": "2026-11-23T14:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "0.000"
+          }
+        ]
+      },
+      "idempotencyKey": "53b1051a-6e12-4991-9d7f-d42c258f4e9d",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "lines.0.quantity",
+            "code": "OUT_OF_RANGE"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.647Z",
+      "actor": "bodega.demo",
+      "label": "egreso ART-001 x-1 a OBR-001",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "jobId": 1,
+        "occurredAt": "2026-11-23T14:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "-1.000"
+          }
+        ]
+      },
+      "idempotencyKey": "43939919-b7db-4358-b887-2c5ec6534ece",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "lines.0.quantity",
+            "code": "OUT_OF_RANGE"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.653Z",
+      "actor": "bodega.demo",
+      "label": "stock ART-001",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-001",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "23.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

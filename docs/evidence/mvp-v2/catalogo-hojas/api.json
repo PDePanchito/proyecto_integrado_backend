@@ -1,0 +1,192 @@
+{
+  "caso": "catalogo-hojas",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:43:55",
+    "instanteUTC": "2026-12-11T17:43:55.002Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g5",
+    "baseDatos": "omega_v2_g5",
+    "baseAuditoria": "omega_audit_v2_g5"
+  },
+  "resumen": {
+    "opcionesStatus": 200,
+    "catalogVersion": 1,
+    "tipos": [
+      {
+        "id": "PLACEHOLDER_SERVICE_TYPE_1",
+        "enabledInProduction": false
+      }
+    ],
+    "habilitadosEnProduccion": [],
+    "crearStatus": 400,
+    "crearCode": "VALIDATION_FAILED",
+    "crearDetails": [
+      {
+        "field": "serviceTypeId",
+        "code": "OUT_OF_RANGE"
+      },
+      {
+        "field": "checklistVersion",
+        "code": "OUT_OF_RANGE"
+      },
+      {
+        "field": "answers.0.itemId",
+        "code": "OUT_OF_RANGE"
+      },
+      {
+        "field": "answers.1.itemId",
+        "code": "OUT_OF_RANGE"
+      },
+      {
+        "field": "answers.2.itemId",
+        "code": "OUT_OF_RANGE"
+      }
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:43:54.965Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:43:54.933Z",
+        "idleExpiresAt": "2026-12-11T18:13:54.933Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:43:54.986Z",
+      "actor": "tecnico.demo",
+      "label": "opciones de hoja",
+      "method": "GET",
+      "path": "/api/service-sheet-options",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "catalogVersion": 1,
+        "serviceTypes": [
+          {
+            "id": "PLACEHOLDER_SERVICE_TYPE_1",
+            "label": "PLACEHOLDER_SERVICE_TYPE_1",
+            "enabledInProduction": false,
+            "checklistVersion": 1,
+            "checklist": [
+              {
+                "id": "safety",
+                "label": "Revisé las condiciones de seguridad",
+                "required": true
+              },
+              {
+                "id": "operation",
+                "label": "Comprobé el funcionamiento del equipo",
+                "required": true
+              },
+              {
+                "id": "cleanup",
+                "label": "Dejé el área de trabajo limpia",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "units": [
+          "UN",
+          "M"
+        ],
+        "materials": {
+          "items": [
+            {
+              "id": 3,
+              "itemCode": "ART-003",
+              "name": "Cañería de cobre 1/4 pulgada",
+              "unit": "M"
+            },
+            {
+              "id": 2,
+              "itemCode": "ART-002",
+              "name": "Filtro secador 3/8 pulgada",
+              "unit": "UN"
+            },
+            {
+              "id": 1,
+              "itemCode": "ART-001",
+              "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+              "unit": "UN"
+            }
+          ],
+          "total": 3,
+          "limit": 20,
+          "offset": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-11T17:43:55.001Z",
+      "actor": "tecnico.demo",
+      "label": "crear borrador citando marcador",
+      "method": "POST",
+      "path": "/api/jobs/1/service-sheets",
+      "requestBody": {
+        "serviceTypeId": "PLACEHOLDER_SERVICE_TYPE_1",
+        "checklistVersion": 1,
+        "answers": [
+          {
+            "itemId": "safety",
+            "checked": true
+          },
+          {
+            "itemId": "operation",
+            "checked": true
+          },
+          {
+            "itemId": "cleanup",
+            "checked": true
+          }
+        ],
+        "description": "Intento de hoja citando el tipo marcador",
+        "hours": "3"
+      },
+      "idempotencyKey": "45071719-918d-46ef-841a-e96a804e6c2b",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "serviceTypeId",
+            "code": "OUT_OF_RANGE"
+          },
+          {
+            "field": "checklistVersion",
+            "code": "OUT_OF_RANGE"
+          },
+          {
+            "field": "answers.0.itemId",
+            "code": "OUT_OF_RANGE"
+          },
+          {
+            "field": "answers.1.itemId",
+            "code": "OUT_OF_RANGE"
+          },
+          {
+            "field": "answers.2.itemId",
+            "code": "OUT_OF_RANGE"
+          }
+        ]
+      }
+    }
+  ]
+}

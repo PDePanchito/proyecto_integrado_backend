@@ -1,0 +1,93 @@
+{
+  "caso": "CP-18",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:02:31",
+    "instanteUTC": "2026-12-11T17:02:31.479Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g2",
+    "baseDatos": "omega_v2_g2",
+    "baseAuditoria": "omega_audit_v2_g2"
+  },
+  "resumen": {
+    "createStatus": 409,
+    "code": "ITEM_CODE_TAKEN",
+    "rechazadoDuplicado": true,
+    "art001Count": 1,
+    "art001Ids": [
+      1
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:02:31.461Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:02:31.452Z",
+        "idleExpiresAt": "2026-12-11T17:32:31.452Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.473Z",
+      "actor": "gerencia.demo",
+      "label": "crear artículo con código ART-001 (duplicado)",
+      "method": "POST",
+      "path": "/api/items",
+      "requestBody": {
+        "itemCode": "ART-001",
+        "name": "Duplicado Demo",
+        "unit": "UN",
+        "currentListPrice": "1000.00"
+      },
+      "idempotencyKey": null,
+      "status": 409,
+      "responseBody": {
+        "code": "ITEM_CODE_TAKEN"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.479Z",
+      "actor": "gerencia.demo",
+      "label": "listar catálogo",
+      "method": "GET",
+      "path": "/api/items?q=ART-001&limit=100",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "location": null,
+            "description": null,
+            "minimumStock": "10.000",
+            "criticalStock": "5.000",
+            "currentListPrice": "85000.00",
+            "isActive": true,
+            "version": 1
+          }
+        ],
+        "total": 1,
+        "limit": 100,
+        "offset": 0
+      }
+    }
+  ]
+}

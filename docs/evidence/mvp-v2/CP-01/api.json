@@ -1,0 +1,76 @@
+{
+  "caso": "CP-01",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:42:37",
+    "instanteUTC": "2026-12-11T17:42:37.024Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "loginStatus": 200,
+    "user": {
+      "id": 7,
+      "displayName": "Técnica de prueba",
+      "role": "technician"
+    },
+    "expiresAt": "2026-12-12T01:42:37.011Z",
+    "idleExpiresAt": "2026-12-11T18:12:37.011Z",
+    "ventanaAbsolutaH": 8,
+    "ventanaInactividadMin": 30,
+    "idleVsRelojClienteMin": 30,
+    "absVsRelojClienteH": 8,
+    "releeSesionStatus": 200,
+    "releeUser": {
+      "id": 7,
+      "displayName": "Técnica de prueba",
+      "role": "technician"
+    },
+    "idleSinCambioTrasLeer": true
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:42:37.019Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:42:37.011Z",
+        "idleExpiresAt": "2026-12-11T18:12:37.011Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:42:37.024Z",
+      "actor": "tecnico.demo",
+      "label": "relee sesion",
+      "method": "GET",
+      "path": "/api/auth/session",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-12T01:42:37.011Z",
+        "idleExpiresAt": "2026-12-11T18:12:37.011Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "caso": "CP-24",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:21:14",
+    "instanteUTC": "2026-12-11T17:21:14.377Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g3",
+    "baseDatos": "omega_v2_g3",
+    "baseAuditoria": "omega_audit_v2_g3"
+  },
+  "resumen": {
+    "m05": {
+      "status": 201,
+      "id": 4,
+      "folio": "MOV-4",
+      "mismoIdQueM04": true
+    },
+    "stockART001": "22.000",
+    "obraMovs": 1,
+    "obraMovDetalle": [
+      {
+        "folio": "MOV-4",
+        "type": "egreso_obra",
+        "qty": "2.000"
+      }
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:21:14.359Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-12T01:21:14.355Z",
+        "idleExpiresAt": "2026-12-11T17:51:14.355Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.366Z",
+      "actor": "bodega.demo",
+      "label": "M05 reenvío de M04 (misma key)",
+      "method": "POST",
+      "path": "/api/inventory/movements",
+      "requestBody": {
+        "type": "egreso_obra",
+        "warehouseId": 1,
+        "jobId": 1,
+        "occurredAt": "2026-11-23T14:00:00-03:00",
+        "lines": [
+          {
+            "itemId": 1,
+            "quantity": "2.000"
+          }
+        ]
+      },
+      "idempotencyKey": "2ef84017-9173-404c-a12a-d2c3b55dd5ff",
+      "status": 201,
+      "responseBody": {
+        "id": 4,
+        "type": "egreso_obra",
+        "folio": "MOV-4",
+        "jobId": 1,
+        "lines": [
+          {
+            "id": 4,
+            "unit": "UN",
+            "itemId": 1,
+            "quantity": "2.000",
+            "lineNumber": 1,
+            "stockDelta": "-2.000",
+            "deliveredDelta": "2.000",
+            "reversesLineId": null
+          }
+        ],
+        "author": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo"
+        },
+        "reason": null,
+        "countId": null,
+        "createdAt": "2026-12-11T17:21:14.219Z",
+        "occurredAt": "2026-11-23T17:00:00.000Z",
+        "reversesId": null,
+        "supplierId": null,
+        "warehouseId": 1,
+        "documentNumber": null,
+        "purchaseOrderReference": null
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.372Z",
+      "actor": "bodega.demo",
+      "label": "stock ART-001",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-001",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "22.000",
+            "version": "2"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:21:14.377Z",
+      "actor": "bodega.demo",
+      "label": "historial obra=1",
+      "method": "GET",
+      "path": "/api/inventory/movements?jobId=1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 4,
+            "folio": "MOV-4",
+            "type": "egreso_obra",
+            "warehouseId": 1,
+            "supplierId": null,
+            "documentNumber": null,
+            "purchaseOrderReference": null,
+            "jobId": 1,
+            "reason": null,
+            "author": {
+              "id": 4,
+              "displayName": "Encargado Bodega Demo"
+            },
+            "occurredAt": "2026-11-23T17:00:00.000Z",
+            "createdAt": "2026-12-11T17:21:14.219Z",
+            "reversesId": null,
+            "countId": null,
+            "lines": [
+              {
+                "id": 4,
+                "lineNumber": 1,
+                "itemId": 1,
+                "unit": "UN",
+                "quantity": "2.000",
+                "stockDelta": "-2.000",
+                "deliveredDelta": "2.000",
+                "reversesLineId": null
+              }
+            ]
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

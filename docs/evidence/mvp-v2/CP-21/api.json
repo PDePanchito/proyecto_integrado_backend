@@ -1,0 +1,471 @@
+{
+  "caso": "CP-21",
+  "environment": {
+    "fechaHoraChile": "12-12-26, 22:51:34",
+    "instanteUTC": "2026-12-13T01:51:34.327Z",
+    "backendCommit": "998c57c",
+    "frontendCommit": "9e9d7d1",
+    "grupo": "cp21",
+    "baseDatos": "omega_v2_cp21",
+    "baseAuditoria": "omega_audit_v2_cp21"
+  },
+  "resumen": {
+    "via": "pantalla Órdenes de compra (finanzas.demo) + lecturas por API",
+    "orden": {
+      "numero": "OC-DEMO-0001",
+      "proveedor": "PRV-01",
+      "lineas": [
+        "ART-001 24.000 x 85000.00 = 2040000.00000",
+        "ART-002 6.000 x 6500.00 = 39000.00000"
+      ],
+      "totalCalculadoPorApi": "2079000.00000",
+      "registradaPor": "Analista Finanzas Demo"
+    },
+    "antes": {
+      "movimientosInventario": 0,
+      "ART-001": {
+        "stock": "0.000",
+        "precioLista": "85000.00",
+        "versionArticulo": 1
+      },
+      "ART-002": {
+        "stock": "0.000",
+        "precioLista": "6500.00",
+        "versionArticulo": 1
+      }
+    },
+    "despues": {
+      "movimientosInventario": 0,
+      "ART-001": {
+        "stock": "0.000",
+        "precioLista": "85000.00",
+        "versionArticulo": 1
+      },
+      "ART-002": {
+        "stock": "0.000",
+        "precioLista": "6500.00",
+        "versionArticulo": 1
+      }
+    },
+    "gerenciaVeLaMismaOrden": true,
+    "bodegaVeLaOrdenSinMontos": true
+  },
+  "capturas": [
+    "pantalla-orden-registrada.png",
+    "pantalla-orden-tras-recargar.png"
+  ],
+  "interacciones": [
+    {
+      "at": "2026-12-13T01:49:44.812Z",
+      "actor": "gerencia.demo",
+      "label": "antes: ART-001 (precio de lista, gerencia)",
+      "method": "GET",
+      "path": "/api/items/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "itemCode": "ART-001",
+        "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+        "unit": "UN",
+        "location": null,
+        "description": null,
+        "minimumStock": "10.000",
+        "criticalStock": "5.000",
+        "currentListPrice": "85000.00",
+        "isActive": true,
+        "version": 1
+      }
+    },
+    {
+      "at": "2026-12-13T01:49:44.825Z",
+      "actor": "bodega.demo",
+      "label": "antes: stock de ART-001 (bodega)",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemId=1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "0.000",
+            "version": "0"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T01:49:44.830Z",
+      "actor": "gerencia.demo",
+      "label": "antes: ART-002 (precio de lista, gerencia)",
+      "method": "GET",
+      "path": "/api/items/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "itemCode": "ART-002",
+        "name": "Filtro secador 3/8 pulgada",
+        "unit": "UN",
+        "location": null,
+        "description": null,
+        "minimumStock": "5.000",
+        "criticalStock": "2.000",
+        "currentListPrice": "6500.00",
+        "isActive": true,
+        "version": 1
+      }
+    },
+    {
+      "at": "2026-12-13T01:49:44.844Z",
+      "actor": "bodega.demo",
+      "label": "antes: stock de ART-002 (bodega)",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemId=2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "0.000",
+            "version": "0"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T01:49:44.851Z",
+      "actor": "bodega.demo",
+      "label": "antes: movimientos de inventario",
+      "method": "GET",
+      "path": "/api/inventory/movements?limit=100",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [],
+        "total": 0,
+        "limit": 100,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T01:51:34.259Z",
+      "actor": "gerencia.demo",
+      "label": "ART-001 (precio de lista, gerencia)",
+      "method": "GET",
+      "path": "/api/items/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "itemCode": "ART-001",
+        "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+        "unit": "UN",
+        "location": null,
+        "description": null,
+        "minimumStock": "10.000",
+        "criticalStock": "5.000",
+        "currentListPrice": "85000.00",
+        "isActive": true,
+        "version": 1
+      }
+    },
+    {
+      "at": "2026-12-13T01:51:34.280Z",
+      "actor": "bodega.demo",
+      "label": "stock de ART-001 (bodega)",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemId=1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "0.000",
+            "version": "0"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T01:51:34.284Z",
+      "actor": "gerencia.demo",
+      "label": "ART-002 (precio de lista, gerencia)",
+      "method": "GET",
+      "path": "/api/items/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "itemCode": "ART-002",
+        "name": "Filtro secador 3/8 pulgada",
+        "unit": "UN",
+        "location": null,
+        "description": null,
+        "minimumStock": "5.000",
+        "criticalStock": "2.000",
+        "currentListPrice": "6500.00",
+        "isActive": true,
+        "version": 1
+      }
+    },
+    {
+      "at": "2026-12-13T01:51:34.295Z",
+      "actor": "bodega.demo",
+      "label": "stock de ART-002 (bodega)",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemId=2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "0.000",
+            "version": "0"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T01:51:34.304Z",
+      "actor": "bodega.demo",
+      "label": "movimientos de inventario",
+      "method": "GET",
+      "path": "/api/inventory/movements?limit=100",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [],
+        "total": 0,
+        "limit": 100,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T01:51:34.310Z",
+      "actor": "finanzas.demo",
+      "label": "orden recargada (finanzas)",
+      "method": "GET",
+      "path": "/api/purchase-orders/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "orderNumber": "OC-DEMO-0001",
+        "supplier": {
+          "id": 1,
+          "isActive": true,
+          "legalName": "Refrigeración Sur Demo SpA",
+          "supplierCode": "PRV-01"
+        },
+        "orderDate": "2026-12-12",
+        "notes": null,
+        "lines": [
+          {
+            "lineNumber": 1,
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "itemName": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "quantity": "24.000",
+            "unitPrice": "85000.00",
+            "lineAmount": "2040000.00000"
+          },
+          {
+            "lineNumber": 2,
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "itemName": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "quantity": "6.000",
+            "unitPrice": "6500.00",
+            "lineAmount": "39000.00000"
+          }
+        ],
+        "lineCount": 2,
+        "totalAmount": "2079000.00000",
+        "createdBy": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo"
+        },
+        "createdAt": "2026-12-13T01:50:52.719Z"
+      }
+    },
+    {
+      "at": "2026-12-13T01:51:34.315Z",
+      "actor": "gerencia.demo",
+      "label": "orden (gerencia)",
+      "method": "GET",
+      "path": "/api/purchase-orders/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "orderNumber": "OC-DEMO-0001",
+        "supplier": {
+          "id": 1,
+          "isActive": true,
+          "legalName": "Refrigeración Sur Demo SpA",
+          "supplierCode": "PRV-01"
+        },
+        "orderDate": "2026-12-12",
+        "notes": null,
+        "lines": [
+          {
+            "lineNumber": 1,
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "itemName": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "quantity": "24.000",
+            "unitPrice": "85000.00",
+            "lineAmount": "2040000.00000"
+          },
+          {
+            "lineNumber": 2,
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "itemName": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "quantity": "6.000",
+            "unitPrice": "6500.00",
+            "lineAmount": "39000.00000"
+          }
+        ],
+        "lineCount": 2,
+        "totalAmount": "2079000.00000",
+        "createdBy": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo"
+        },
+        "createdAt": "2026-12-13T01:50:52.719Z"
+      }
+    },
+    {
+      "at": "2026-12-13T01:51:34.319Z",
+      "actor": "bodega.demo",
+      "label": "orden (bodega, sin montos)",
+      "method": "GET",
+      "path": "/api/purchase-orders/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "orderNumber": "OC-DEMO-0001",
+        "supplier": {
+          "id": 1,
+          "isActive": true,
+          "legalName": "Refrigeración Sur Demo SpA",
+          "supplierCode": "PRV-01"
+        },
+        "orderDate": "2026-12-12",
+        "notes": null,
+        "lines": [
+          {
+            "lineNumber": 1,
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "itemName": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "quantity": "24.000"
+          },
+          {
+            "lineNumber": 2,
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "itemName": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "quantity": "6.000"
+          }
+        ],
+        "lineCount": 2,
+        "createdBy": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo"
+        },
+        "createdAt": "2026-12-13T01:50:52.719Z"
+      }
+    },
+    {
+      "at": "2026-12-13T01:51:34.326Z",
+      "actor": "finanzas.demo",
+      "label": "listado por número",
+      "method": "GET",
+      "path": "/api/purchase-orders?orderNumber=OC-DEMO-0001",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 1,
+            "notes": null,
+            "supplier": {
+              "id": 1,
+              "isActive": true,
+              "legalName": "Refrigeración Sur Demo SpA",
+              "supplierCode": "PRV-01"
+            },
+            "createdAt": "2026-12-13T01:50:52.719Z",
+            "createdBy": {
+              "id": 3,
+              "displayName": "Analista Finanzas Demo"
+            },
+            "lineCount": 2,
+            "orderDate": "2026-12-12",
+            "orderNumber": "OC-DEMO-0001",
+            "totalAmount": "2079000.00000"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,373 @@
+{
+  "caso": "CP-43-pantalla",
+  "environment": {
+    "fechaHoraChile": "12-12-26, 23:50:33",
+    "instanteUTC": "2026-12-13T02:50:33.168Z",
+    "backendCommit": "998c57c",
+    "frontendCommit": "1f8db47",
+    "grupo": "d6",
+    "baseDatos": "omega_v2_d6",
+    "baseAuditoria": "omega_audit_v2_d6"
+  },
+  "resumen": {
+    "hoja": {
+      "status": 200,
+      "autora": {
+        "id": 7,
+        "displayName": "Técnica de prueba"
+      },
+      "versiones": [
+        1
+      ],
+      "horas": "3.000",
+      "materiales": [
+        {
+          "unit": "UN",
+          "itemId": 2,
+          "quantity": "2.000"
+        }
+      ],
+      "fotos": [
+        1,
+        2,
+        3
+      ],
+      "firma": 4,
+      "enviada": "2026-12-13T02:41:10.700798Z",
+      "aprobada": "2026-12-13T02:41:10.700798Z",
+      "origen": "automatic"
+    },
+    "archivos": [
+      {
+        "id": 1,
+        "sinSesion": 401
+      },
+      {
+        "id": 2,
+        "sinSesion": 401
+      },
+      {
+        "id": 3,
+        "sinSesion": 401
+      },
+      {
+        "id": 4,
+        "sinSesion": 401
+      }
+    ],
+    "archivosObra": [
+      {
+        "id": 8,
+        "tipo": "photo",
+        "mime": "image/jpeg"
+      },
+      {
+        "id": 7,
+        "tipo": "signature",
+        "mime": "image/png"
+      },
+      {
+        "id": 6,
+        "tipo": "photo",
+        "mime": "image/jpeg"
+      },
+      {
+        "id": 5,
+        "tipo": "photo",
+        "mime": "image/jpeg"
+      },
+      {
+        "id": 4,
+        "tipo": "signature",
+        "mime": "image/png"
+      },
+      {
+        "id": 3,
+        "tipo": "photo",
+        "mime": "image/jpeg"
+      },
+      {
+        "id": 2,
+        "tipo": "photo",
+        "mime": "image/jpeg"
+      },
+      {
+        "id": 1,
+        "tipo": "photo",
+        "mime": "image/jpeg"
+      }
+    ],
+    "stock": {
+      "ART-003": "50.000 v1",
+      "ART-002": "4.000 v2",
+      "ART-001": "22.000 v2"
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-13T02:50:33.120Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-13T10:50:33.103Z",
+        "idleExpiresAt": "2026-12-13T03:20:33.103Z"
+      }
+    },
+    {
+      "at": "2026-12-13T02:50:33.141Z",
+      "actor": "gerencia.demo",
+      "label": "hoja 1 (Gerencia)",
+      "method": "GET",
+      "path": "/api/service-sheets/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 4,
+        "currentVersionId": 1,
+        "createdAt": "2026-12-13T02:35:20.574038Z",
+        "updatedAt": "2026-12-13T02:41:10.700798Z",
+        "versionIds": [
+          1
+        ],
+        "currentVersion": {
+          "id": 1,
+          "sheetId": 1,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "approved",
+          "serviceTypeId": "trial-preventive",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "safety",
+              "checked": true
+            },
+            {
+              "itemId": "operation",
+              "checked": true
+            }
+          ],
+          "description": "HS-C: mantención preventiva completa de la cámara de frío (ensayo V2).",
+          "hours": "3.000",
+          "materials": [
+            {
+              "unit": "UN",
+              "itemId": 2,
+              "quantity": "2.000"
+            }
+          ],
+          "photoFileIds": [
+            1,
+            2,
+            3
+          ],
+          "signatureFileId": 4,
+          "createdAt": "2026-12-13T02:35:20.581392Z",
+          "updatedAt": "2026-12-13T02:41:10.700798Z",
+          "submittedAt": "2026-12-13T02:41:10.700798Z",
+          "approvedAt": "2026-12-13T02:41:10.700798Z",
+          "approvalOrigin": "automatic"
+        }
+      }
+    },
+    {
+      "at": "2026-12-13T02:50:33.157Z",
+      "actor": "gerencia.demo",
+      "label": "archivos OBR-001 (Gerencia)",
+      "method": "GET",
+      "path": "/api/files?jobId=1&limit=20&offset=0",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 8,
+            "kind": "photo",
+            "slot": "after",
+            "jobId": 1,
+            "sheetId": 2,
+            "contentType": "image/jpeg",
+            "byteSize": 9550,
+            "checksumSha256": "101ded849ac97a697de95c76bfb4170c248d3a18fe4604bc8447b4393f64c3de",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:48:05.195Z",
+            "immutableAt": "2026-12-13T02:49:22.048Z"
+          },
+          {
+            "id": 7,
+            "kind": "signature",
+            "slot": "signature",
+            "jobId": 1,
+            "sheetId": 2,
+            "contentType": "image/png",
+            "byteSize": 17377,
+            "checksumSha256": "56755b664483f1958c560aa7ae7685b6f3127e1c9be1820ba2407b91fcd01529",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:45:59.858Z",
+            "immutableAt": "2026-12-13T02:49:22.048Z"
+          },
+          {
+            "id": 6,
+            "kind": "photo",
+            "slot": "during",
+            "jobId": 1,
+            "sheetId": 2,
+            "contentType": "image/jpeg",
+            "byteSize": 9092,
+            "checksumSha256": "7c34848c2a46258a23920d265d1351575fac9eb8def08612f1690a6947f5df2a",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:45:30.978Z",
+            "immutableAt": "2026-12-13T02:49:22.048Z"
+          },
+          {
+            "id": 5,
+            "kind": "photo",
+            "slot": "before",
+            "jobId": 1,
+            "sheetId": 2,
+            "contentType": "image/jpeg",
+            "byteSize": 9056,
+            "checksumSha256": "557c1c30754776c7c2716a34073f02c05cce461628ef0335017aeb08d98d9ba8",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:45:26.439Z",
+            "immutableAt": "2026-12-13T02:49:22.048Z"
+          },
+          {
+            "id": 4,
+            "kind": "signature",
+            "slot": "signature",
+            "jobId": 1,
+            "sheetId": 1,
+            "contentType": "image/png",
+            "byteSize": 14992,
+            "checksumSha256": "98576b736fea4b698f89a3cfb49ab0f6c58f3d6449e0d1cacd16195034a8daf0",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:39:46.754Z",
+            "immutableAt": "2026-12-13T02:41:10.700Z"
+          },
+          {
+            "id": 3,
+            "kind": "photo",
+            "slot": "after",
+            "jobId": 1,
+            "sheetId": 1,
+            "contentType": "image/jpeg",
+            "byteSize": 15869,
+            "checksumSha256": "1fb6b7a189c59d9daedac7ac77f2f7bbb3980ee529ff22024f5197e579437ddd",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:38:53.382Z",
+            "immutableAt": "2026-12-13T02:41:10.700Z"
+          },
+          {
+            "id": 2,
+            "kind": "photo",
+            "slot": "during",
+            "jobId": 1,
+            "sheetId": 1,
+            "contentType": "image/jpeg",
+            "byteSize": 14366,
+            "checksumSha256": "608dbeb98f922c705398d6a81a496a6cc4ca37ad36d566f6eb46c8fbb4ac33ed",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:38:48.214Z",
+            "immutableAt": "2026-12-13T02:41:10.700Z"
+          },
+          {
+            "id": 1,
+            "kind": "photo",
+            "slot": "before",
+            "jobId": 1,
+            "sheetId": 1,
+            "contentType": "image/jpeg",
+            "byteSize": 14180,
+            "checksumSha256": "f3cba79473ad1bb7c01d267fe8160df659dae40e9f868c767a72e3ef1891ab9f",
+            "uploadedBy": 7,
+            "createdAt": "2026-12-13T02:38:43.209Z",
+            "immutableAt": "2026-12-13T02:41:10.700Z"
+          }
+        ],
+        "total": 8,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T02:50:33.164Z",
+      "actor": "gerencia.demo",
+      "label": "saldos (Gerencia)",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&limit=50&offset=0",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 3,
+            "itemCode": "ART-003",
+            "name": "Cañería de cobre 1/4 pulgada",
+            "unit": "M",
+            "warehouseId": 1,
+            "quantity": "50.000",
+            "version": "1",
+            "currentListPrice": "1600.00"
+          },
+          {
+            "itemId": 2,
+            "itemCode": "ART-002",
+            "name": "Filtro secador 3/8 pulgada",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "4.000",
+            "version": "2",
+            "currentListPrice": "6500.00"
+          },
+          {
+            "itemId": 1,
+            "itemCode": "ART-001",
+            "name": "Gas refrigerante R-410A, cilindro 11,3 kg",
+            "unit": "UN",
+            "warehouseId": 1,
+            "quantity": "22.000",
+            "version": "2",
+            "currentListPrice": "85000.00"
+          }
+        ],
+        "total": 3,
+        "limit": 50,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T02:50:33.168Z",
+      "actor": "gerencia.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

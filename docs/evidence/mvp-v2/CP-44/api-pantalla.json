@@ -1,0 +1,964 @@
+{
+  "caso": "CP-44-pantalla",
+  "environment": {
+    "fechaHoraChile": "13-12-26, 00:02:01",
+    "instanteUTC": "2026-12-13T03:02:01.610Z",
+    "backendCommit": "998c57c",
+    "frontendCommit": "1f8db47",
+    "grupo": "d6",
+    "baseDatos": "omega_v2_d6",
+    "baseAuditoria": "omega_audit_v2_d6"
+  },
+  "resumen": {
+    "hoja": {
+      "status": 200,
+      "autora": {
+        "id": 7,
+        "displayName": "Técnica de prueba"
+      },
+      "versiones": [
+        3
+      ],
+      "horas": "1.000",
+      "fotos": [
+        9,
+        10,
+        11
+      ],
+      "firma": 15,
+      "enviada": "2026-12-13T02:58:33.683285Z",
+      "aprobada": "2026-12-13T02:58:33.683285Z",
+      "origen": "automatic"
+    },
+    "eventosHoja3": [
+      "service_sheet.submit:Técnica de prueba",
+      "service_sheet.approve:Sistema",
+      "service_sheet.update:Técnica de prueba",
+      "service_sheet.update:Técnica de prueba",
+      "service_sheet.update:Técnica de prueba",
+      "service_sheet.create:Técnica de prueba"
+    ],
+    "horasHoja3": [
+      {
+        "version": "3",
+        "horas": "1.000",
+        "monto": "18000.00000"
+      }
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-13T03:02:01.572Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-13T11:02:01.557Z",
+        "idleExpiresAt": "2026-12-13T03:32:01.557Z"
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:01.585Z",
+      "actor": "gerencia.demo",
+      "label": "hoja 3 (Gerencia)",
+      "method": "GET",
+      "path": "/api/service-sheets/3",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 3,
+        "jobId": 1,
+        "author": {
+          "id": 7,
+          "displayName": "Técnica de prueba"
+        },
+        "version": 5,
+        "currentVersionId": 3,
+        "createdAt": "2026-12-13T02:57:12.623973Z",
+        "updatedAt": "2026-12-13T02:58:33.683285Z",
+        "versionIds": [
+          3
+        ],
+        "currentVersion": {
+          "id": 3,
+          "sheetId": 3,
+          "number": 1,
+          "replacesVersionId": null,
+          "status": "approved",
+          "serviceTypeId": "trial-inspection",
+          "checklistVersion": 1,
+          "answers": [
+            {
+              "itemId": "operation",
+              "checked": true
+            },
+            {
+              "itemId": "cleanup",
+              "checked": true
+            }
+          ],
+          "description": "CP-42/CP-44: hoja con tres fotos, primero sin firma (ensayo V2).",
+          "hours": "1.000",
+          "materials": [],
+          "photoFileIds": [
+            9,
+            10,
+            11
+          ],
+          "signatureFileId": 15,
+          "createdAt": "2026-12-13T02:57:12.624768Z",
+          "updatedAt": "2026-12-13T02:58:33.683285Z",
+          "submittedAt": "2026-12-13T02:58:33.683285Z",
+          "approvedAt": "2026-12-13T02:58:33.683285Z",
+          "approvalOrigin": "automatic"
+        }
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:01.595Z",
+      "actor": "gerencia.demo",
+      "label": "auditoría hojas",
+      "method": "GET",
+      "path": "/api/audit/events?module=service_sheets&limit=50&offset=0",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": "6a45cca5-d430-41b7-8453-47c08c444576",
+            "occurredAt": "2026-12-13T03:01:00.929Z",
+            "actor": {
+              "kind": "system"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.approve",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 4,
+              "submissionEventId": "1b8aa205-43d2-4bd3-b209-3f0636ec0a04"
+            }
+          },
+          {
+            "id": "1b8aa205-43d2-4bd3-b209-3f0636ec0a04",
+            "occurredAt": "2026-12-13T03:01:00.929Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.submit",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 4
+            }
+          },
+          {
+            "id": "7075b914-cacd-48a7-8e2d-310f1918cf31",
+            "occurredAt": "2026-12-13T03:00:54.489Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 4,
+              "versionBefore": 7,
+              "versionAfter": 8
+            }
+          },
+          {
+            "id": "7623bfe0-6849-4f1c-9e16-cb4630e72398",
+            "occurredAt": "2026-12-13T03:00:29.762Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 4,
+              "versionBefore": 6,
+              "versionAfter": 7
+            }
+          },
+          {
+            "id": "a0aecb23-7f2e-4fdd-b4e3-2fea40c2f011",
+            "occurredAt": "2026-12-13T03:00:13.610Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 4,
+              "versionBefore": 5,
+              "versionAfter": 6
+            }
+          },
+          {
+            "id": "0736d85d-d7f5-4c2b-b7d2-80c1f9a1ec59",
+            "occurredAt": "2026-12-13T02:59:58.540Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.correct",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 4,
+              "replacesVersionId": 1
+            }
+          },
+          {
+            "id": "9a8cdac4-8f13-4199-915e-cae52d8f48e7",
+            "occurredAt": "2026-12-13T02:58:33.683Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.submit",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 3,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 3
+            }
+          },
+          {
+            "id": "6fb57f98-bcaa-4a5c-9178-1429ca2e580e",
+            "occurredAt": "2026-12-13T02:58:33.683Z",
+            "actor": {
+              "kind": "system"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.approve",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 3,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 3,
+              "submissionEventId": "9a8cdac4-8f13-4199-915e-cae52d8f48e7"
+            }
+          },
+          {
+            "id": "2da4200d-ffb2-453f-962d-dfe61d1ce37e",
+            "occurredAt": "2026-12-13T02:58:01.243Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 3,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 3,
+              "versionBefore": 3,
+              "versionAfter": 4
+            }
+          },
+          {
+            "id": "fbf8bb38-dd76-472e-b315-bdc98c2803b7",
+            "occurredAt": "2026-12-13T02:57:35.428Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 3,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 3,
+              "versionBefore": 2,
+              "versionAfter": 3
+            }
+          },
+          {
+            "id": "e8a35cd1-2288-4e14-87b6-0fa1c4f79135",
+            "occurredAt": "2026-12-13T02:57:23.709Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 3,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 3,
+              "versionBefore": 1,
+              "versionAfter": 2
+            }
+          },
+          {
+            "id": "f00f8e81-faae-4627-a8a0-d5a9edaba96b",
+            "occurredAt": "2026-12-13T02:57:12.637Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.create",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 3,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 3
+            }
+          },
+          {
+            "id": "d31b7e0e-9351-426b-8409-d76b7111a5b0",
+            "occurredAt": "2026-12-13T02:49:22.048Z",
+            "actor": {
+              "kind": "system"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.approve",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2,
+              "submissionEventId": "c21cff42-652d-4660-8b91-9d039f9f9905"
+            }
+          },
+          {
+            "id": "c21cff42-652d-4660-8b91-9d039f9f9905",
+            "occurredAt": "2026-12-13T02:49:22.048Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.submit",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2
+            }
+          },
+          {
+            "id": "2458baa8-a3f4-453d-9deb-3cbc821825de",
+            "occurredAt": "2026-12-13T02:49:08.134Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2,
+              "versionBefore": 3,
+              "versionAfter": 4
+            }
+          },
+          {
+            "id": "7d04a23f-24fb-47f7-b3c1-2e2c10b8cc56",
+            "occurredAt": "2026-12-13T02:46:02.358Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2,
+              "versionBefore": 2,
+              "versionAfter": 3
+            }
+          },
+          {
+            "id": "b35d73fc-b551-4e63-888b-daeb9369751d",
+            "occurredAt": "2026-12-13T02:45:19.896Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2,
+              "versionBefore": 1,
+              "versionAfter": 2
+            }
+          },
+          {
+            "id": "90f01d92-148a-4f83-8713-5fb0fb4978db",
+            "occurredAt": "2026-12-13T02:45:07.809Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.create",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 2,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 2
+            }
+          },
+          {
+            "id": "d2e44b3c-fd55-4471-9adb-2a7e2305440e",
+            "occurredAt": "2026-12-13T02:41:10.700Z",
+            "actor": {
+              "kind": "system"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.approve",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1,
+              "submissionEventId": "b3047000-8970-4fa2-9a29-33258bdca7d7"
+            }
+          },
+          {
+            "id": "b3047000-8970-4fa2-9a29-33258bdca7d7",
+            "occurredAt": "2026-12-13T02:41:10.700Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.submit",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1
+            }
+          },
+          {
+            "id": "52ca19cb-5847-46c2-a9b1-c447074eacda",
+            "occurredAt": "2026-12-13T02:39:49.431Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1,
+              "versionBefore": 2,
+              "versionAfter": 3
+            }
+          },
+          {
+            "id": "09d5b96c-2c49-455d-a003-f6d439a99147",
+            "occurredAt": "2026-12-13T02:35:51.792Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.update",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1,
+              "versionBefore": 1,
+              "versionAfter": 2
+            }
+          },
+          {
+            "id": "25ad4e3b-ee8e-4e42-8230-6863333cb608",
+            "occurredAt": "2026-12-13T02:35:20.651Z",
+            "actor": {
+              "kind": "user",
+              "id": 7,
+              "displayName": "Técnica de prueba"
+            },
+            "module": "service_sheets",
+            "action": "service_sheet.create",
+            "entity": "service_sheet",
+            "outcome": "success",
+            "record": {
+              "kind": "service_sheet",
+              "id": 1,
+              "label": null
+            },
+            "related": [
+              {
+                "kind": "job",
+                "id": 1,
+                "label": "OBR-001"
+              }
+            ],
+            "details": {
+              "jobId": 1,
+              "versionId": 1
+            }
+          }
+        ],
+        "total": 23,
+        "limit": 50,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:01.605Z",
+      "actor": "gerencia.demo",
+      "label": "costos OBR-001 (Gerencia)",
+      "method": "GET",
+      "path": "/api/jobs/1/costs",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "jobId": 1,
+        "status": "en_proceso",
+        "currency": "CLP",
+        "materials": {
+          "status": "available",
+          "amount": "183000.00000",
+          "movementCount": 2,
+          "items": [
+            {
+              "unit": "UN",
+              "itemId": 1,
+              "returned": {
+                "amount": "0.00000",
+                "quantity": "0.000"
+              },
+              "delivered": {
+                "amount": "170000.00000",
+                "quantity": "2.000"
+              },
+              "netAmount": "170000.00000",
+              "netQuantity": "2.000",
+              "reversedReturns": {
+                "amountDelta": "0.00000",
+                "quantityDelta": "0.000"
+              },
+              "reversedDeliveries": {
+                "amountDelta": "0.00000",
+                "quantityDelta": "0.000"
+              }
+            },
+            {
+              "unit": "UN",
+              "itemId": 2,
+              "returned": {
+                "amount": "0.00000",
+                "quantity": "0.000"
+              },
+              "delivered": {
+                "amount": "13000.00000",
+                "quantity": "2.000"
+              },
+              "netAmount": "13000.00000",
+              "netQuantity": "2.000",
+              "reversedReturns": {
+                "amountDelta": "0.00000",
+                "quantityDelta": "0.000"
+              },
+              "reversedDeliveries": {
+                "amountDelta": "0.00000",
+                "quantityDelta": "0.000"
+              }
+            }
+          ]
+        },
+        "labor": {
+          "status": "available",
+          "hours": "7.000",
+          "amount": "126000.00000",
+          "contributions": [
+            {
+              "hours": "4.000",
+              "amount": "72000.00000",
+              "rateId": 1,
+              "sheetKey": "1",
+              "approvedAt": "2026-12-13T03:01:00.929379Z",
+              "hourlyRate": "18000.00",
+              "versionKey": "4"
+            },
+            {
+              "hours": "2.000",
+              "amount": "36000.00000",
+              "rateId": 1,
+              "sheetKey": "2",
+              "approvedAt": "2026-12-13T02:49:22.048383Z",
+              "hourlyRate": "18000.00",
+              "versionKey": "2"
+            },
+            {
+              "hours": "1.000",
+              "amount": "18000.00000",
+              "rateId": 1,
+              "sheetKey": "3",
+              "approvedAt": "2026-12-13T02:58:33.683285Z",
+              "hourlyRate": "18000.00",
+              "versionKey": "3"
+            }
+          ]
+        },
+        "budget": {
+          "status": "unavailable",
+          "reason": "NOT_INTEGRATED",
+          "amount": null
+        },
+        "realCost": {
+          "amount": "309000.00000",
+          "partial": false,
+          "knownAmount": "309000.00000"
+        },
+        "estimatedMargin": {
+          "status": "unavailable",
+          "amount": null
+        },
+        "collected": {
+          "status": "available",
+          "amount": "0.00"
+        },
+        "closure": null
+      }
+    },
+    {
+      "at": "2026-12-13T03:02:01.610Z",
+      "actor": "gerencia.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "caso": "CP-16",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:02:31",
+    "instanteUTC": "2026-12-11T17:02:31.249Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g2",
+    "baseDatos": "omega_v2_g2",
+    "baseAuditoria": "omega_audit_v2_g2"
+  },
+  "resumen": {
+    "cliente1": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "rut",
+          "code": "INVALID_FORMAT"
+        }
+      ],
+      "rechazadoRut": true
+    },
+    "cliente2": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "rut",
+          "code": "INVALID_FORMAT"
+        }
+      ],
+      "rechazadoRut": true
+    },
+    "proveedor1": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "rut",
+          "code": "INVALID_FORMAT"
+        }
+      ],
+      "rechazadoRut": true
+    },
+    "proveedor2": {
+      "status": 400,
+      "code": "VALIDATION_FAILED",
+      "details": [
+        {
+          "field": "rut",
+          "code": "INVALID_FORMAT"
+        }
+      ],
+      "rechazadoRut": true
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:02:31.231Z",
+      "actor": "finanzas.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "finanzas.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 3,
+          "displayName": "Analista Finanzas Demo",
+          "role": "finance"
+        },
+        "expiresAt": "2026-12-12T01:02:31.224Z",
+        "idleExpiresAt": "2026-12-11T17:32:31.224Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.237Z",
+      "actor": "finanzas.demo",
+      "label": "crear cliente DV invalido (via form)",
+      "method": "POST",
+      "path": "/api/clients",
+      "requestBody": {
+        "rut": "77.777.777-8",
+        "legalName": "Cliente RUT Invalido Demo SpA",
+        "businessLine": "Prueba DV invalido (ficticio)",
+        "address": {
+          "line": "Camino Demo 1",
+          "commune": "Chillán",
+          "region": "Ñuble",
+          "postalCode": null
+        },
+        "contact": {
+          "name": "Contacto Invalido",
+          "email": "inv@demo.example",
+          "phone": null
+        },
+        "representative": null,
+        "paymentTerms": null
+      },
+      "idempotencyKey": null,
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "rut",
+            "code": "INVALID_FORMAT"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.242Z",
+      "actor": "finanzas.demo",
+      "label": "crear cliente DV invalido (API directa)",
+      "method": "POST",
+      "path": "/api/clients",
+      "requestBody": {
+        "rut": "77.777.777-8",
+        "legalName": "Cliente RUT Invalido Demo SpA",
+        "businessLine": "Prueba DV invalido (ficticio)",
+        "address": {
+          "line": "Camino Demo 1",
+          "commune": "Chillán",
+          "region": "Ñuble",
+          "postalCode": null
+        },
+        "contact": {
+          "name": "Contacto Invalido",
+          "email": "inv@demo.example",
+          "phone": null
+        },
+        "representative": null,
+        "paymentTerms": null
+      },
+      "idempotencyKey": null,
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "rut",
+            "code": "INVALID_FORMAT"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.245Z",
+      "actor": "finanzas.demo",
+      "label": "crear proveedor DV invalido (via form)",
+      "method": "POST",
+      "path": "/api/suppliers",
+      "requestBody": {
+        "supplierCode": "PRV-INV-01",
+        "rut": "77.777.777-8",
+        "legalName": "Proveedor RUT Invalido Demo SpA",
+        "businessLine": "Prueba DV invalido (ficticio)",
+        "contact": {
+          "name": "Contacto Invalido",
+          "email": "inv@demo.example",
+          "phone": null
+        },
+        "paymentDays": 30,
+        "paymentTerms": null,
+        "bankAccount": null
+      },
+      "idempotencyKey": null,
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "rut",
+            "code": "INVALID_FORMAT"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-11T17:02:31.249Z",
+      "actor": "finanzas.demo",
+      "label": "crear proveedor DV invalido (API directa)",
+      "method": "POST",
+      "path": "/api/suppliers",
+      "requestBody": {
+        "supplierCode": "PRV-INV-01",
+        "rut": "77.777.777-8",
+        "legalName": "Proveedor RUT Invalido Demo SpA",
+        "businessLine": "Prueba DV invalido (ficticio)",
+        "contact": {
+          "name": "Contacto Invalido",
+          "email": "inv@demo.example",
+          "phone": null
+        },
+        "paymentDays": 30,
+        "paymentTerms": null,
+        "bankAccount": null
+      },
+      "idempotencyKey": null,
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "rut",
+            "code": "INVALID_FORMAT"
+          }
+        ]
+      }
+    }
+  ]
+}

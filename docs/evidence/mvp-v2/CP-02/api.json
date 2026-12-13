@@ -1,0 +1,91 @@
+{
+  "caso": "CP-02",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:42:37",
+    "instanteUTC": "2026-12-11T17:42:37.166Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "intento1": {
+      "caso": "tecnico.demo + clave incorrecta",
+      "status": 401,
+      "body": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    "intento2": {
+      "caso": "noexiste.demo",
+      "status": 401,
+      "body": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    "intento3": {
+      "caso": "tecnico.inactivo.demo + frase correcta",
+      "status": 401,
+      "body": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    "mismoCuerpoLosTres": true,
+    "mismoStatusLosTres": true
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:42:37.130Z",
+      "actor": "tecnico.demo",
+      "label": "clave incorrecta (tecnico.demo)",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T17:42:37.148Z",
+      "actor": "noexiste.demo",
+      "label": "usuario inexistente (noexiste.demo)",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "noexiste.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T17:42:37.166Z",
+      "actor": "tecnico.inactivo.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.inactivo.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    }
+  ]
+}

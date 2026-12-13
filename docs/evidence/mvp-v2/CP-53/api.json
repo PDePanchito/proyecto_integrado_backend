@@ -1,0 +1,195 @@
+{
+  "caso": "CP-53",
+  "environment": {
+    "fechaHoraChile": "12-12-26, 22:11:37",
+    "instanteUTC": "2026-12-13T01:11:37.594Z",
+    "backendCommit": "afbf4c7",
+    "frontendCommit": "af5701c",
+    "grupo": "g6",
+    "baseDatos": "omega_v2_g6",
+    "baseAuditoria": "omega_audit_v2_g6"
+  },
+  "resumen": {
+    "fechaNegocio": "2026-12-12 (America/Santiago)",
+    "documentos": [
+      "FV-DEMO-0003 paid 0.00 vence 2026-11-20",
+      "FV-DEMO-0001 overdue 70000.00 vence 2026-11-25",
+      "FV-DEMO-0002 pending 50000.00 vence 2027-01-15"
+    ],
+    "porEstado": {
+      "overdue": [
+        "FV-DEMO-0001"
+      ],
+      "pending": [
+        "FV-DEMO-0002"
+      ],
+      "paid": [
+        "FV-DEMO-0003"
+      ]
+    }
+  },
+  "capturas": [
+    "pantalla-documentos.png",
+    "pantalla-vencidos.png"
+  ],
+  "interacciones": [
+    {
+      "at": "2026-12-13T01:11:37.579Z",
+      "actor": "finanzas.demo",
+      "label": "todos los documentos",
+      "method": "GET",
+      "path": "/api/receivables",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "total": 3,
+        "items": [
+          {
+            "id": 3,
+            "dueOn": "2026-11-20",
+            "jobId": null,
+            "amount": "40000.00",
+            "status": "paid",
+            "balance": "0.00",
+            "jobName": null,
+            "clientId": 3,
+            "currency": "CLP",
+            "clientName": "Servicios Térmicos Demo SpA",
+            "paidAmount": "40000.00",
+            "paymentCount": 1,
+            "documentNumber": "FV-DEMO-0003"
+          },
+          {
+            "id": 1,
+            "dueOn": "2026-11-25",
+            "jobId": 3,
+            "amount": "100000.00",
+            "status": "overdue",
+            "balance": "70000.00",
+            "jobName": "Revisión de túnel de frío (demo, finalizada)",
+            "clientId": 1,
+            "currency": "CLP",
+            "clientName": "Agrícola Los Aromos Demo SpA",
+            "paidAmount": "30000.00",
+            "paymentCount": 1,
+            "documentNumber": "FV-DEMO-0001"
+          },
+          {
+            "id": 2,
+            "dueOn": "2027-01-15",
+            "jobId": 2,
+            "amount": "50000.00",
+            "status": "pending",
+            "balance": "50000.00",
+            "jobName": "Instalación de equipo de frío (demo)",
+            "clientId": 2,
+            "currency": "CLP",
+            "clientName": "Frutícola Valle Itata Demo Ltda.",
+            "paidAmount": "0.00",
+            "paymentCount": 0,
+            "documentNumber": "FV-DEMO-0002"
+          }
+        ],
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T01:11:37.583Z",
+      "actor": "finanzas.demo",
+      "label": "filtro overdue",
+      "method": "GET",
+      "path": "/api/receivables?status=overdue",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "total": 1,
+        "items": [
+          {
+            "id": 1,
+            "dueOn": "2026-11-25",
+            "jobId": 3,
+            "amount": "100000.00",
+            "status": "overdue",
+            "balance": "70000.00",
+            "jobName": "Revisión de túnel de frío (demo, finalizada)",
+            "clientId": 1,
+            "currency": "CLP",
+            "clientName": "Agrícola Los Aromos Demo SpA",
+            "paidAmount": "30000.00",
+            "paymentCount": 1,
+            "documentNumber": "FV-DEMO-0001"
+          }
+        ],
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T01:11:37.589Z",
+      "actor": "finanzas.demo",
+      "label": "filtro pending",
+      "method": "GET",
+      "path": "/api/receivables?status=pending",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "total": 1,
+        "items": [
+          {
+            "id": 2,
+            "dueOn": "2027-01-15",
+            "jobId": 2,
+            "amount": "50000.00",
+            "status": "pending",
+            "balance": "50000.00",
+            "jobName": "Instalación de equipo de frío (demo)",
+            "clientId": 2,
+            "currency": "CLP",
+            "clientName": "Frutícola Valle Itata Demo Ltda.",
+            "paidAmount": "0.00",
+            "paymentCount": 0,
+            "documentNumber": "FV-DEMO-0002"
+          }
+        ],
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T01:11:37.594Z",
+      "actor": "finanzas.demo",
+      "label": "filtro paid",
+      "method": "GET",
+      "path": "/api/receivables?status=paid",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "total": 1,
+        "items": [
+          {
+            "id": 3,
+            "dueOn": "2026-11-20",
+            "jobId": null,
+            "amount": "40000.00",
+            "status": "paid",
+            "balance": "0.00",
+            "jobName": null,
+            "clientId": 3,
+            "currency": "CLP",
+            "clientName": "Servicios Térmicos Demo SpA",
+            "paidAmount": "40000.00",
+            "paymentCount": 1,
+            "documentNumber": "FV-DEMO-0003"
+          }
+        ],
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

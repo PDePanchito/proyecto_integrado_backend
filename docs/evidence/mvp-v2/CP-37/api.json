@@ -1,0 +1,190 @@
+{
+  "caso": "CP-37",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 14:01:26",
+    "instanteUTC": "2026-12-11T17:01:26.712Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g4",
+    "baseDatos": "omega_v2_g4",
+    "baseAuditoria": "omega_audit_v2_g4"
+  },
+  "resumen": {
+    "auth1": {
+      "status": 200,
+      "rrStatus": "authorized",
+      "reversalMovementId": 9
+    },
+    "stockAfter1": "50.000",
+    "auth2": {
+      "status": 409,
+      "code": "ALREADY_DECIDED"
+    },
+    "stockAfter2": "50.000",
+    "requests": {
+      "items": [
+        {
+          "id": 1,
+          "movementId": 6,
+          "reason": "Merma registrada por error (demo).",
+          "requestedBy": 4,
+          "requestedAt": "2026-12-11T17:01:26.650Z",
+          "status": "authorized",
+          "decisionReason": "Reversa correcta de la merma (demo).",
+          "decidedBy": 1,
+          "decidedAt": "2026-12-11T17:01:26.691Z",
+          "reversalMovementId": 9
+        }
+      ],
+      "total": 1,
+      "limit": 20,
+      "offset": 0
+    }
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T17:01:26.684Z",
+      "actor": "gerencia.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "gerencia.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 1,
+          "displayName": "Gerente Demo",
+          "role": "management"
+        },
+        "expiresAt": "2026-12-12T01:01:26.681Z",
+        "idleExpiresAt": "2026-12-11T17:31:26.681Z"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.695Z",
+      "actor": "gerencia.demo",
+      "label": "CP-37 gerencia autoriza",
+      "method": "POST",
+      "path": "/api/inventory/reversal-requests/1/decision",
+      "requestBody": {
+        "action": "authorize",
+        "reason": "Reversa correcta de la merma (demo)."
+      },
+      "idempotencyKey": "7b4cbb93-ad35-4be6-98e0-15af99af4157",
+      "status": 200,
+      "responseBody": {
+        "id": 1,
+        "movementId": 6,
+        "reason": "Merma registrada por error (demo).",
+        "requestedBy": 4,
+        "requestedAt": "2026-12-11T17:01:26.650Z",
+        "status": "authorized",
+        "decisionReason": "Reversa correcta de la merma (demo).",
+        "decidedBy": 1,
+        "decidedAt": "2026-12-11T17:01:26.691Z",
+        "reversalMovementId": 9
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.700Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-003",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-003",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 3,
+            "itemCode": "ART-003",
+            "name": "Cañería de cobre 1/4 pulgada",
+            "unit": "M",
+            "warehouseId": 1,
+            "quantity": "50.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.704Z",
+      "actor": "gerencia.demo",
+      "label": "CP-37 segunda autorizacion (nueva key)",
+      "method": "POST",
+      "path": "/api/inventory/reversal-requests/1/decision",
+      "requestBody": {
+        "action": "authorize",
+        "reason": "segundo intento (demo)"
+      },
+      "idempotencyKey": "50804504-f112-4dcb-98e4-c9a121723d93",
+      "status": 409,
+      "responseBody": {
+        "code": "ALREADY_DECIDED"
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.708Z",
+      "actor": "bodega.demo",
+      "label": "saldo ART-003",
+      "method": "GET",
+      "path": "/api/inventory/balances?warehouseId=1&itemCode=ART-003",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "itemId": 3,
+            "itemCode": "ART-003",
+            "name": "Cañería de cobre 1/4 pulgada",
+            "unit": "M",
+            "warehouseId": 1,
+            "quantity": "50.000",
+            "version": "3"
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-11T17:01:26.712Z",
+      "actor": "gerencia.demo",
+      "label": "CP-37 lista reversas del movimiento",
+      "method": "GET",
+      "path": "/api/inventory/reversal-requests?movementId=6",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 1,
+            "movementId": 6,
+            "reason": "Merma registrada por error (demo).",
+            "requestedBy": 4,
+            "requestedAt": "2026-12-11T17:01:26.650Z",
+            "status": "authorized",
+            "decisionReason": "Reversa correcta de la merma (demo).",
+            "decidedBy": 1,
+            "decidedAt": "2026-12-11T17:01:26.691Z",
+            "reversalMovementId": 9
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    }
+  ]
+}

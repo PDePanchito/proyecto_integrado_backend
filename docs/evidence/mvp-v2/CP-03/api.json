@@ -1,0 +1,218 @@
+{
+  "caso": "CP-03-R2",
+  "environment": {
+    "fechaHoraChile": "11-12-26, 15:32:10",
+    "instanteUTC": "2026-12-11T18:32:10.680Z",
+    "backendCommit": "cb6b98b",
+    "frontendCommit": "c674a23",
+    "grupo": "g1",
+    "baseDatos": "omega_v2_g1",
+    "baseAuditoria": "omega_audit_v2_g1"
+  },
+  "resumen": {
+    "usuario": "consulta.demo",
+    "sextoIntentoUTC": "2026-12-11T18:16:25.408Z",
+    "paso1Status": [
+      401,
+      401,
+      401,
+      401,
+      401
+    ],
+    "paso2": {
+      "status": 401,
+      "body": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    "paso3MinutosTrasSexto": 5,
+    "paso3": {
+      "status": 401,
+      "body": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    "paso4MinutosTrasSexto": 15.75,
+    "paso4": {
+      "status": 200,
+      "user": {
+        "id": 9,
+        "displayName": "Consulta Demo",
+        "role": "reader"
+      }
+    },
+    "bloqueoSinCambioEnPaso3": true,
+    "estadosBase": [
+      {
+        "label": "inicio",
+        "at": "2026-12-11T18:16:25.226Z",
+        "failedAttempts": 0,
+        "lockedUntil": null
+      },
+      {
+        "label": "tras paso 1",
+        "at": "2026-12-11T18:16:25.408Z",
+        "failedAttempts": 5,
+        "lockedUntil": null
+      },
+      {
+        "label": "tras paso 2 (sexto intento, frase correcta)",
+        "at": "2026-12-11T18:16:25.494Z",
+        "failedAttempts": 5,
+        "lockedUntil": "2026-12-11T18:31:25.423Z"
+      },
+      {
+        "label": "tras paso 3 (5 min después, frase correcta)",
+        "at": "2026-12-11T18:21:25.617Z",
+        "failedAttempts": 5,
+        "lockedUntil": "2026-12-11T18:31:25.423Z"
+      },
+      {
+        "label": "tras paso 4 (15 min 45 s después, frase correcta)",
+        "at": "2026-12-11T18:32:10.679Z",
+        "failedAttempts": 0,
+        "lockedUntil": null
+      }
+    ]
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-11T18:16:25.282Z",
+      "actor": "consulta.demo",
+      "label": "paso 1: intento 1/5 con frase incorrecta",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:16:25.298Z",
+      "actor": "consulta.demo",
+      "label": "paso 1: intento 2/5 con frase incorrecta",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:16:25.314Z",
+      "actor": "consulta.demo",
+      "label": "paso 1: intento 3/5 con frase incorrecta",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:16:25.330Z",
+      "actor": "consulta.demo",
+      "label": "paso 1: intento 4/5 con frase incorrecta",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:16:25.346Z",
+      "actor": "consulta.demo",
+      "label": "paso 1: intento 5/5 con frase incorrecta",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:16:25.427Z",
+      "actor": "consulta.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:21:25.477Z",
+      "actor": "consulta.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 401,
+      "responseBody": {
+        "code": "INVALID_CREDENTIALS",
+        "message": "Invalid username or password."
+      }
+    },
+    {
+      "at": "2026-12-11T18:32:10.504Z",
+      "actor": "consulta.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "consulta.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 9,
+          "displayName": "Consulta Demo",
+          "role": "reader"
+        },
+        "expiresAt": "2026-12-12T02:32:10.488Z",
+        "idleExpiresAt": "2026-12-11T19:02:10.488Z"
+      }
+    }
+  ]
+}
