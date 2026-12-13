@@ -1,4 +1,5 @@
 import { CreatePayables1797279200000 } from '../../dist/database/migrations/1797279200000-create-payables.js';
+import { CreatePurchaseOrders1797192800000 } from '../../dist/database/migrations/1797192800000-create-purchase-orders.js';
 import { CreateReceivables1797106400000 } from '../../dist/database/migrations/1797106400000-create-receivables.js';
 import { CreateJobBudgets1797020000000 } from '../../dist/database/migrations/1797020000000-create-job-budgets.js';
 import { CreateServiceSheetReceipts1796774400000 } from '../../dist/database/migrations/1796774400000-create-service-sheet-receipts.js';
@@ -38,6 +39,7 @@ test('the clients migration enforces persistence invariants and supports down/up
     assert.deepEqual(await db.runMigrations(), []);
     await runner.startTransaction();
     await new CreatePayables1797279200000().down(runner);
+    await new CreatePurchaseOrders1797192800000().down(runner);
     await new CreateReceivables1797106400000().down(runner);
     await new CreateJobBudgets1797020000000().down(runner);
     await new CreateServiceSheetReceipts1796774400000().down(runner);
