@@ -1,0 +1,142 @@
+{
+  "caso": "CP-14",
+  "environment": {
+    "fechaHoraChile": "13-12-26, 06:13:49",
+    "instanteUTC": "2026-12-13T09:13:49.236Z",
+    "backendCommit": "2044f38",
+    "frontendCommit": "c7e9cf7",
+    "grupo": "d11v2",
+    "baseDatos": "omega_v2_d11v2",
+    "baseAuditoria": "omega_audit_v2_d11v2"
+  },
+  "resumen": [
+    "403 FORBIDDEN montos=0",
+    "403 FORBIDDEN montos=0",
+    "403 FORBIDDEN montos=0",
+    "403 FORBIDDEN montos=0"
+  ],
+  "documentos": {
+    "CXC-01": 1,
+    "CXP-01": 2
+  },
+  "interacciones": [
+    {
+      "at": "2026-12-13T09:13:49.157Z",
+      "actor": "tecnico.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "tecnico.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 7,
+          "displayName": "Técnica de prueba",
+          "role": "technician"
+        },
+        "expiresAt": "2026-12-13T17:13:49.112Z",
+        "idleExpiresAt": "2026-12-13T09:43:49.112Z"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.174Z",
+      "actor": "tecnico.demo",
+      "label": "detalle CXC-01",
+      "method": "GET",
+      "path": "/api/receivables/1",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.181Z",
+      "actor": "tecnico.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    },
+    {
+      "at": "2026-12-13T09:13:49.217Z",
+      "actor": "bodega.demo",
+      "label": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requestBody": {
+        "username": "bodega.demo",
+        "password": "[redactado]"
+      },
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "user": {
+          "id": 4,
+          "displayName": "Encargado Bodega Demo",
+          "role": "warehouse"
+        },
+        "expiresAt": "2026-12-13T17:13:49.191Z",
+        "idleExpiresAt": "2026-12-13T09:43:49.191Z"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.223Z",
+      "actor": "bodega.demo",
+      "label": "lista de cuentas por pagar",
+      "method": "GET",
+      "path": "/api/payables",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.227Z",
+      "actor": "bodega.demo",
+      "label": "detalle CXP-01",
+      "method": "GET",
+      "path": "/api/payables/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.231Z",
+      "actor": "bodega.demo",
+      "label": "historial CXP-01",
+      "method": "GET",
+      "path": "/api/payables/2/payments",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 403,
+      "responseBody": {
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.235Z",
+      "actor": "bodega.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

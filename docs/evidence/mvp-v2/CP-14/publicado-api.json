@@ -1,0 +1,78 @@
+{
+  "base": "sitio publicado: frontend c7e9cf7 (Worker fd91a39a), backend 2044f38",
+  "run": "2026-12-13T14:20:12.088Z",
+  "calls": [
+    {
+      "role": "TECNICO",
+      "request": "GET /api/receivables?limit=20&offset=0",
+      "status": 403,
+      "body": {
+        "code": "FORBIDDEN",
+        "keys": [
+          "code"
+        ]
+      },
+      "tieneMontos": false
+    },
+    {
+      "role": "TECNICO",
+      "request": "GET /api/receivables/1",
+      "status": 403,
+      "body": {
+        "code": "FORBIDDEN",
+        "keys": [
+          "code"
+        ]
+      },
+      "tieneMontos": false
+    },
+    {
+      "role": "TECNICO",
+      "request": "GET /api/receivables/1/payments",
+      "status": 403,
+      "body": {
+        "code": "FORBIDDEN",
+        "keys": [
+          "code"
+        ]
+      },
+      "tieneMontos": false
+    },
+    {
+      "role": "BODEGA",
+      "request": "GET /api/payables?limit=20&offset=0",
+      "status": 403,
+      "body": {
+        "code": "FORBIDDEN",
+        "keys": [
+          "code"
+        ]
+      },
+      "tieneMontos": false
+    },
+    {
+      "role": "BODEGA",
+      "request": "GET /api/payables/1",
+      "status": 403,
+      "body": {
+        "code": "FORBIDDEN",
+        "keys": [
+          "code"
+        ]
+      },
+      "tieneMontos": false
+    },
+    {
+      "role": "BODEGA",
+      "request": "GET /api/payables/1/payments",
+      "status": 403,
+      "body": {
+        "code": "FORBIDDEN",
+        "keys": [
+          "code"
+        ]
+      },
+      "tieneMontos": false
+    }
+  ]
+}

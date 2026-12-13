@@ -1,0 +1,188 @@
+{
+  "caso": "CP-56",
+  "environment": {
+    "fechaHoraChile": "13-12-26, 06:13:49",
+    "instanteUTC": "2026-12-13T09:13:49.444Z",
+    "backendCommit": "2044f38",
+    "frontendCommit": "c7e9cf7",
+    "grupo": "d11v2",
+    "baseDatos": "omega_v2_d11v2",
+    "baseAuditoria": "omega_audit_v2_d11v2"
+  },
+  "resumen": {
+    "negativo": "400 VALIDATION_FAILED",
+    "inexistente": "404 NOT_FOUND",
+    "facDemo9999": "404 NOT_FOUND",
+    "saldo": "60000.00",
+    "pagos": 1,
+    "documentos": 2
+  },
+  "pantalla": "El formulario rechaza -20000 sin enviar petición; ver captura",
+  "interacciones": [
+    {
+      "at": "2026-12-13T09:13:49.397Z",
+      "actor": "finanzas.demo",
+      "label": "pago -20.000 a CXP-01",
+      "method": "POST",
+      "path": "/api/payables/2/payments",
+      "requestBody": {
+        "paidOn": "2026-12-13",
+        "amount": "-20000.00",
+        "reference": "TRANSF-DEMO-NEG"
+      },
+      "idempotencyKey": "f6aa4bdb-cd50-4cf2-a85d-8c082aabb399",
+      "status": 400,
+      "responseBody": {
+        "code": "VALIDATION_FAILED",
+        "details": [
+          {
+            "field": "amount",
+            "code": "INVALID_FORMAT"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.409Z",
+      "actor": "finanzas.demo",
+      "label": "pago 20.000 a documento inexistente (id 9999)",
+      "method": "POST",
+      "path": "/api/payables/9999/payments",
+      "requestBody": {
+        "paidOn": "2026-12-13",
+        "amount": "20000.00",
+        "reference": "TRANSF-DEMO-9999"
+      },
+      "idempotencyKey": "5835fc17-06e7-4b81-91f5-fef239014cee",
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.420Z",
+      "actor": "finanzas.demo",
+      "label": "registrar FAC-DEMO-9999 sin recepción",
+      "method": "POST",
+      "path": "/api/payables",
+      "requestBody": {
+        "supplierId": 2,
+        "documentNumber": "FAC-DEMO-9999",
+        "amount": "20000.00",
+        "dueOn": "2026-12-20"
+      },
+      "idempotencyKey": "27153696-ca5f-4ea1-9b52-f513b7f8e815",
+      "status": 404,
+      "responseBody": {
+        "code": "NOT_FOUND"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.426Z",
+      "actor": "finanzas.demo",
+      "label": "detalle CXP-01",
+      "method": "GET",
+      "path": "/api/payables/2",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "id": 2,
+        "documentNumber": "FAC-DEMO-2001",
+        "supplierId": 2,
+        "supplierName": "Cobres y Aislantes Demo Ltda.",
+        "currency": "CLP",
+        "amount": "80000.00",
+        "paidAmount": "20000.00",
+        "balance": "60000.00",
+        "paymentCount": 1,
+        "dueOn": "2026-12-20",
+        "status": "pending"
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.432Z",
+      "actor": "finanzas.demo",
+      "label": "historial CXP-01",
+      "method": "GET",
+      "path": "/api/payables/2/payments",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "items": [
+          {
+            "id": 1,
+            "documentId": 2,
+            "paidOn": "2026-12-13",
+            "amount": "20000.00",
+            "reference": "TRANSF-DEMO-21",
+            "registeredAt": "2026-12-13T08:13:01.830Z",
+            "registeredBy": {
+              "id": 3,
+              "username": "finanzas.demo",
+              "displayName": "Analista Finanzas Demo"
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.439Z",
+      "actor": "finanzas.demo",
+      "label": "lista de cuentas por pagar",
+      "method": "GET",
+      "path": "/api/payables",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 200,
+      "responseBody": {
+        "total": 2,
+        "items": [
+          {
+            "id": 1,
+            "dueOn": "2026-12-20",
+            "amount": "2079000.00",
+            "status": "pending",
+            "balance": "2079000.00",
+            "currency": "CLP",
+            "paidAmount": "0.00",
+            "supplierId": 1,
+            "paymentCount": 0,
+            "supplierName": "Refrigeración Sur Demo SpA",
+            "documentNumber": "FAC-DEMO-1001"
+          },
+          {
+            "id": 2,
+            "dueOn": "2026-12-20",
+            "amount": "80000.00",
+            "status": "pending",
+            "balance": "60000.00",
+            "currency": "CLP",
+            "paidAmount": "20000.00",
+            "supplierId": 2,
+            "paymentCount": 1,
+            "supplierName": "Cobres y Aislantes Demo Ltda.",
+            "documentNumber": "FAC-DEMO-2001"
+          }
+        ],
+        "limit": 20,
+        "offset": 0
+      }
+    },
+    {
+      "at": "2026-12-13T09:13:49.444Z",
+      "actor": "finanzas.demo",
+      "label": "logout",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requestBody": null,
+      "idempotencyKey": null,
+      "status": 204,
+      "responseBody": null
+    }
+  ]
+}

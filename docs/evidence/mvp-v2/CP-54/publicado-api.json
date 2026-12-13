@@ -1,0 +1,92 @@
+{
+  "base": "sitio publicado: frontend c7e9cf7 (Worker fd91a39a), backend 2044f38",
+  "run": "2026-12-13T14:18:43.734Z",
+  "version": "frontend c7e9cf7 (Worker fd91a39a) / backend 2044f38",
+  "nota": "Factura y pago registrados en pantalla con finanzas.demo; peticiones tomadas de la captura de red, sin cookies ni claves.",
+  "peticiones": [
+    {
+      "request": "POST /api/payables",
+      "status": 201,
+      "body": {
+        "supplierId": 1,
+        "documentNumber": "QA-D4-20261212-01",
+        "amount": "80000.00",
+        "dueOn": "2026-12-20"
+      },
+      "response": {
+        "id": 1,
+        "documentNumber": "QA-D4-20261212-01",
+        "supplierId": 1,
+        "supplierName": "Cobres y Aislantes Demo Ltda.",
+        "currency": "CLP",
+        "amount": "80000.00",
+        "paidAmount": "0.00",
+        "balance": "80000.00",
+        "paymentCount": 0,
+        "dueOn": "2026-12-20",
+        "status": "pending"
+      }
+    },
+    {
+      "request": "POST /api/payables/1/payments",
+      "status": 201,
+      "body": {
+        "paidOn": "2026-12-13",
+        "amount": "20000.00",
+        "reference": "TRANSF-QA-D11-21"
+      },
+      "response": {
+        "payment": {
+          "id": 1,
+          "amount": "20000.00",
+          "paidOn": "2026-12-13",
+          "reference": "TRANSF-QA-D11-21",
+          "documentId": 1,
+          "registeredAt": "2026-12-13T14:18:07.271Z",
+          "registeredBy": {
+            "id": 2,
+            "username": "finanzas.demo",
+            "displayName": "Finanzas Demo"
+          }
+        },
+        "balance": "60000.00"
+      }
+    }
+  ],
+  "consultaPosterior": {
+    "detalle": {
+      "id": 1,
+      "documentNumber": "QA-D4-20261212-01",
+      "supplierId": 1,
+      "supplierName": "Cobres y Aislantes Demo Ltda.",
+      "currency": "CLP",
+      "amount": "80000.00",
+      "paidAmount": "20000.00",
+      "balance": "60000.00",
+      "paymentCount": 1,
+      "dueOn": "2026-12-20",
+      "status": "pending"
+    },
+    "pagos": {
+      "items": [
+        {
+          "id": 1,
+          "documentId": 1,
+          "paidOn": "2026-12-13",
+          "amount": "20000.00",
+          "reference": "TRANSF-QA-D11-21",
+          "registeredAt": "2026-12-13T14:18:07.271Z",
+          "registeredBy": {
+            "id": 2,
+            "username": "finanzas.demo",
+            "displayName": "Finanzas Demo"
+          }
+        }
+      ],
+      "total": 1,
+      "limit": 50,
+      "offset": 0
+    },
+    "totalDocumentos": 1
+  }
+}
