@@ -13,12 +13,13 @@ const finance = { role: 'finance' };
 const calendar = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' });
 const supplierIds = [], partyIds = [], itemIds = [];
 let h, supplier, warehouse, item;
+const code = () => randomUUID().toUpperCase();
 
 async function supplierFixture() {
   const party = await h.db.manager.save(Party, { rut: `${randomInt(10000000, 100000000)}-K`,
     legalName: 'Proveedor ficticio D11', businessLine: 'Materiales demo' });
   partyIds.push(party.id);
-  const row = await h.db.manager.save(Supplier, { partyId: party.id, supplierCode: randomUUID(),
+  const row = await h.db.manager.save(Supplier, { partyId: party.id, supplierCode: code(),
     contactName: 'Contacto Demo', contactPhone: '+56900000001', paymentDays: 30 });
   supplierIds.push(row.id);
   return { id: row.id, name: party.legalName };
@@ -28,7 +29,7 @@ before(async () => {
   h = await harness();
   supplier = await supplierFixture();
   warehouse = await h.db.manager.save(Warehouse, { name: 'Bodega D11 ' + randomUUID() });
-  item = await h.db.manager.save(Item, { itemCode: randomUUID(), name: 'Artículo D11', unit: 'UN', currentListPrice: '200.00' });
+  item = await h.db.manager.save(Item, { itemCode: code(), name: 'Artículo D11', unit: 'UN', currentListPrice: '200.00' });
   itemIds.push(item.id);
 });
 
@@ -43,17 +44,20 @@ after(async () => {
       await m.query('DELETE FROM public.payable_documents WHERE supplier_id=ANY($1::int[])', [supplierIds]);
 
       // Remove only fixtures from the append-only inventory ledger.
-      const actorId = h.accounts.warehouse.id;
+      const warehouseActor = h.accounts.warehouse.id, managementActor = h.accounts.management.id;
       const triggers = [['inventory_movements', 'inventory_movements_immutable'],
         ['inventory_movement_lines', 'inventory_movement_lines_immutable'],
         ['inventory_reversal_requests', 'inventory_reversal_requests_decision_only']];
       for (const [table, trigger] of triggers) await m.query(`ALTER TABLE public.${table} DISABLE TRIGGER ${trigger}`);
-      await m.query('DELETE FROM public.inventory_idempotency WHERE actor_id=ANY($1::int[])', [[actorId, h.accounts.management.id]]);
-      await m.query('DELETE FROM public.inventory_reversal_requests WHERE requested_by=$1', [actorId]);
-      await m.query(`DELETE FROM public.inventory_movement_lines WHERE movement_id IN
-        (SELECT id FROM public.inventory_movements WHERE author_id=ANY($1::int[]))`, [[actorId, h.accounts.management.id]]);
-      await m.query("DELETE FROM public.inventory_movements WHERE author_id=$1 AND type='reversa'", [h.accounts.management.id]);
-      await m.query('DELETE FROM public.inventory_movements WHERE author_id=$1', [actorId]);
+      const actors = [warehouseActor, managementActor];
+      await m.query('DELETE FROM public.inventory_idempotency WHERE actor_id=ANY($1::int[])', [actors]);
+      await m.query('DELETE FROM public.inventory_reversal_requests WHERE requested_by=$1', [warehouseActor]);
+      // Both movements and lines have self-references with ON DELETE RESTRICT.
+      for (const isReversal of [true, false]) {
+        await m.query(`DELETE FROM public.inventory_movement_lines WHERE movement_id IN
+          (SELECT id FROM public.inventory_movements WHERE author_id=ANY($1::int[]) AND (type='reversa')=$2)`, [actors, isReversal]);
+        await m.query(`DELETE FROM public.inventory_movements WHERE author_id=ANY($1::int[]) AND (type='reversa')=$2`, [actors, isReversal]);
+      }
       for (const [table, trigger] of triggers) await m.query(`ALTER TABLE public.${table} ENABLE TRIGGER ${trigger}`);
       await m.query('DELETE FROM public.inventory_balances WHERE item_id=ANY($1::int[])', [itemIds]);
       await m.query('DELETE FROM public.items WHERE id=ANY($1::int[])', [itemIds]);
@@ -142,7 +146,7 @@ test('CP-54, CP-55 and CP-56: a partial supplier payment, concurrent replay and 
 test('V1: two D4 purchase receipts for one invoice produce one obligation', async () => {
   const body = documentBody({ documentNumber: 'FAC-DEMO-1001-' + randomUUID(), amount: '2079000.00' });
   const purchaseOrderReference = 'OC-DEMO-0001-' + randomUUID();
-  const cable = await h.db.manager.save(Item, { itemCode: randomUUID(), name: 'Cable ficticio', unit: 'M', currentListPrice: '6500.00' });
+  const cable = await h.db.manager.save(Item, { itemCode: code(), name: 'Cable ficticio', unit: 'M', currentListPrice: '6500.00' });
   itemIds.push(cable.id);
   await purchase(body, { purchaseOrderReference, lines: [{ itemId: item.id, quantity: '24', unitCost: '85000.00' }] });
   await purchase({ ...body, documentNumber: body.documentNumber.toLowerCase() },
