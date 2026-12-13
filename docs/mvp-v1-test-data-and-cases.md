@@ -2,7 +2,7 @@
 
 Responsable: Moisés Castillo. Revisión: Francisco. Tarea: [MVP-V1 (backend #19)](https://github.com/PDePanchito/proyecto_integrado_backend/issues/19).
 
-**Estado: ronda V2 del 11-12-2026 en local, completada con evidencia del 12-12-2026.** De 60 casos, 50 aprobados, 10 bloqueados y ninguno sin ejecutar ni fallido. El [registro de ejecución](#registro-de-ejecución) resume los entornos y lo que falta. Este documento define los datos y los pasos para probar el MVP, y guarda los resultados de [MVP-V2 (backend #20)](https://github.com/PDePanchito/proyecto_integrado_backend/issues/20).
+**Estado: ronda V2 del 11-12-2026 en local, completada con evidencia del 12-12-2026.** De 60 casos, 51 aprobados, 9 bloqueados y ninguno sin ejecutar ni fallido. El [registro de ejecución](#registro-de-ejecución) resume los entornos y lo que falta. Este documento define los datos y los pasos para probar el MVP, y guarda los resultados de [MVP-V2 (backend #20)](https://github.com/PDePanchito/proyecto_integrado_backend/issues/20).
 
 Los datos están en [`test/fixtures/mvp-v1-dataset.json`](../test/fixtures/mvp-v1-dataset.json). Ese archivo es la fuente única: las tablas de este documento lo resumen. `yarn test` comprueba que los datos sean consistentes (referencias, RUT, roles, saldos esperados) y que cada caso tenga todos sus campos.
 
@@ -210,7 +210,7 @@ Disponibilidad indica si la función ya existe en `master` al 12-12-2026. Estado
 | CP-18 | Código de artículo duplicado | D2 | Ejecutable | Aprobado |
 | CP-19 | Umbrales de stock inválidos | D2 | Ejecutable | Aprobado |
 | CP-20 | El artículo no permite editar existencias | D2 | Ejecutable | Aprobado |
-| CP-21 | Orden de compra con total calculado y sin cambio de stock | D9 | Bloqueado | Bloqueado |
+| CP-21 | Orden de compra con total calculado y sin cambio de stock | D9 | Ejecutable | Aprobado |
 | CP-22 | Ingresos con documento de proveedor | D4 | Ejecutable | Aprobado |
 | CP-23 | Salida de 2 a obra deja 22 | D4 | Ejecutable | Aprobado |
 | CP-24 | Doble envío de la salida | D4 | Ejecutable | Aprobado |
@@ -542,16 +542,16 @@ Tareas: B3 [backend #11](https://github.com/PDePanchito/proyecto_integrado_backe
 ### CP-21 · Orden de compra con total calculado y sin cambio de stock
 
 - **Tarea:** D9 · HU-21
-- **Disponibilidad:** Bloqueado: falta integrar D9. El contrato está en [backend #51](https://github.com/PDePanchito/proyecto_integrado_backend/pull/51) y la API en [backend #70](https://github.com/PDePanchito/proyecto_integrado_backend/pull/70), ambos en revisión.
+- **Disponibilidad:** Ejecutable desde el 12-12-2026: D9 se integró en `master` ([backend #51](https://github.com/PDePanchito/proyecto_integrado_backend/pull/51) y [backend #70](https://github.com/PDePanchito/proyecto_integrado_backend/pull/70)) y en `main` ([frontend #93](https://github.com/PDePanchito/proyecto_integrado_frontend/pull/93)) después de la ronda del 11-12.
 - **Precondición:** Datos cargados, sin ejecutar M01. Sesión de `finanzas.demo`.
 - **Pasos:**
   1. Crear OC-DEMO-0001 a PRV-01 con 24 ART-001 a 85.000 y 6 ART-002 a 6.500.
   2. Recargar la orden.
   3. Consultar el stock de ART-001 y ART-002.
 - **Resultado esperado:** La API calcula el total 2.079.000. Después de recargar se conservan proveedor, líneas y total. ART-001 y ART-002 siguen en 0.
-- **Resultado real:** Prueba automatizada, 12-12-2026, rama de backend #70 (`c6bda18`), en local y en CI, con PostgreSQL desechable y los mismos datos de OC-DEMO-0001 (24 unidades a 85.000 y 6 a 6.500) sobre un proveedor y artículos de prueba. `finanzas.demo` creó la orden y la API calculó 2.079.000. La orden recargada conservó proveedor, líneas y total, y el stock, los movimientos y el precio de lista de ambos artículos no cambiaron. Falta la pantalla.
-- **Evidencia:** [Prueba de CP-21](https://github.com/PDePanchito/proyecto_integrado_backend/blob/c6bda18/test/postgres/purchase-orders-http.test.mjs) · [CI de c6bda18](https://github.com/PDePanchito/proyecto_integrado_backend/actions/runs/49044124559/job/150857264902)
-- **Estado:** Bloqueado: D9 no está en `master`. La API espera revisión en [backend #70](https://github.com/PDePanchito/proyecto_integrado_backend/pull/70) y Moisés implementa la pantalla ([frontend #24](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/24)).
+- **Resultado real:** 12-12-2026, local, backend `998c57c` y frontend `9e9d7d1`, sobre su propia copia de la base. Con `finanzas.demo`, OC-DEMO-0001 se registró en Órdenes de compra a PRV-01 con 24 ART-001 a 85.000 y 6 ART-002 a 6.500, y la API calculó 2.079.000. Después de recargar la página, la orden conserva proveedor, líneas y total. ART-001 y ART-002 siguen en 0 (consultado como `bodega.demo`), sin movimientos de inventario y con el mismo precio de lista. Antes, la prueba automatizada de backend #70 (`c6bda18`) había comprobado lo mismo en CI.
+- **Evidencia:** [Respuestas de la API](evidence/mvp-v2/CP-21/api.json) · [captura al registrar](evidence/mvp-v2/CP-21/pantalla-orden-registrada.png) · [captura tras recargar](evidence/mvp-v2/CP-21/pantalla-orden-tras-recargar.png) · [prueba automatizada](https://github.com/PDePanchito/proyecto_integrado_backend/blob/c6bda18/test/postgres/purchase-orders-http.test.mjs)
+- **Estado:** Aprobado
 
 ### CP-22 · Ingresos con documento de proveedor
 
@@ -1099,11 +1099,11 @@ Durante V2, al ejecutar un caso:
 - **Evidencia agregada el 12-12:** corridas publicadas por Francisco en el sitio y la API publicados, y en CI. CP-09 se aprobó con su espera natural de 1.810 s en el sitio ([backend #11](https://github.com/PDePanchito/proyecto_integrado_backend/issues/11#issuecomment-7656989778)). CP-41, CP-42, CP-44 y CP-46 se aprobaron por API con el catálogo de prueba ([backend #40](https://github.com/PDePanchito/proyecto_integrado_backend/issues/40#issuecomment-7655138482)) y CP-48 con un segundo Técnico en el sitio. CP-01, CP-04, CP-10, CP-36 a CP-40 y CP-59 suman variantes con su enlace. En cada caso, lo que falta probar en pantalla o en un dispositivo físico queda anotado como pendiente aparte.
 - **Hojas de servicio:** el 11-12 CP-41 a CP-44, CP-46, CP-48, CP-49 y CP-58 se probaron por API con el tipo de servicio marcador habilitado mediante un ajuste local. Desde el 12-12, `master` trae un catálogo de prueba que se activa con `SERVICE_SHEET_DEMO_CATALOG=true`; sin él, la API no permite crear una hoja ([evidencia del 11-12](evidence/mvp-v2/catalogo-hojas/api.json)). El catálogo real de FYAG sigue pendiente.
 - **Cobros (D10), 12-12:** CP-50 a CP-53 corrieron en local con backend `afbf4c7` y frontend `af5701c`, sobre su propia copia de la base. Antes, Francisco había probado en CI, por API, un abono parcial, el pago del saldo y sus reintentos ([backend #16](https://github.com/PDePanchito/proyecto_integrado_backend/issues/16#issuecomment-7657507598)).
-- **Resultado:** de 60 casos, 50 aprobados, 10 bloqueados y ninguno sin ejecutar ni fallido.
+- **Órdenes de compra (D9), 12-12:** CP-21 corrió en local con backend `998c57c` y frontend `9e9d7d1`, ya con D9 integrado, sobre su propia copia de la base.
+- **Resultado:** de 60 casos, 51 aprobados, 9 bloqueados y ninguno sin ejecutar ni fallido.
 - **Evidencia:** [`evidence/mvp-v2/`](evidence/mvp-v2/), una carpeta por caso de la ronda local, más los enlaces a las corridas publicadas. Las respuestas HTTP se guardaron sin cookies ni frases de prueba y las capturas muestran solo datos ficticios.
 - **Controles de sesión pendientes fuera de los 60 casos:** la desactivación entre dispositivos físicos, el vencimiento absoluto natural de ocho horas y el aviso de bloqueo con una cuenta aislada, sin usar las cuentas de la presentación ([backend #20](https://github.com/PDePanchito/proyecto_integrado_backend/issues/20#issuecomment-7657532718)).
 - **Bloqueados:**
   - Cuentas por pagar (D11): CP-14 y CP-54 a CP-56. Francisco pidió mantenerlos bloqueados hasta poder ejecutarlos ([frontend #26](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/26#issuecomment-7654549196)). El paso 1 de CP-14 ya se puede ejecutar con D10.
-  - Órdenes de compra (D9): CP-21. El contrato espera revisión en [backend #51](https://github.com/PDePanchito/proyecto_integrado_backend/pull/51) y la API en [backend #70](https://github.com/PDePanchito/proyecto_integrado_backend/pull/70), que ya prueba CP-21 en CI; Moisés implementa la pantalla ([frontend #24](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/24)).
   - Hojas de servicio en pantalla: CP-43, CP-47, CP-49 y CP-58. Esperan la pantalla de envío ([frontend #21](https://github.com/PDePanchito/proyecto_integrado_frontend/issues/21), Kesia). CP-49 además requiere cortar la conexión en un teléfono.
   - Teléfono real: el paso 3 de CP-33, con el permiso de cámara denegado, lo completa Moisés.
