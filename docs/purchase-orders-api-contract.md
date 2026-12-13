@@ -166,7 +166,7 @@ line amounts or totals; those keys fail as `UNEXPECTED_PARAMETER`.
 | `lines.N.quantity` | Same rule as the D4 `quantity`: decimal string > 0 accepted by numeric(18,3), no exponent, comma or whitespace; it is validated against the unit captured under lock for that line (see Persistence), and when that unit is `UN` the quantity must be integral. |
 | `lines.N.unitPrice` | Decimal string ≥ 0 accepted by numeric(18,2) (at most 16 integer and 2 fractional digits), no exponent, comma or whitespace. Zero is allowed; negative gives `OUT_OF_RANGE`. |
 | `q`, `supplierId`, `limit`, `offset` (query) | As in the suppliers list. |
-| `query.orderNumber` | Optional single string on the purchase-order list. Use the create field's trim, uppercase, format and control-character checks. Blank or malformed values give `INVALID_FORMAT`; repeated or nested values give `INVALID_TYPE`. |
+| `query.orderNumber` | Optional single string on the purchase-order list. Use the create field's trim, uppercase, format and control-character checks. Blank or malformed values give `INVALID_FORMAT`; a repeated parameter (`orderNumber=A&orderNumber=B`) gives `query.orderNumber` / `INVALID_TYPE`, while a bracketed key such as `orderNumber[a]` is an unknown parameter and gives `query` / `UNEXPECTED_PARAMETER`. |
 | Exact lookup combinations | With `orderNumber`, `query.q` and `query.supplierId` give `UNEXPECTED_PARAMETER`, and a positive `query.offset` gives `OUT_OF_RANGE`. `limit` retains the normal range. |
 
 Structural validation runs before any reference or uniqueness check, and every independently
