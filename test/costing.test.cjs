@@ -352,5 +352,27 @@ test('D14 PDF header preserves tildes/ñ for WinAnsi names and omits unrepresent
   assert.doesNotMatch(mixedText, /Ñandú/);
 });
 
+test('D14 PDF title and footer use business wording without internal milestone codes', async () => {
+  const exporter = new JobCostsExportService();
+  const pdf = await exporter.render({
+    job: { id: 3, jobCode: 'OBR-003', name: 'Cámara frigorífica', status: 'en_proceso' },
+    queriedAt: new Date('2026-12-12T22:30:00Z'),
+    costs: {
+      jobId: 3, status: 'en_proceso', currency: 'CLP',
+      materials: { status: 'available', amount: '13000.00000', movementCount: 1, items: [] },
+      labor: { status: 'available', hours: '4.000', amount: '72000.00000', contributions: [] },
+      budget: { status: 'unavailable', reason: 'NOT_INTEGRATED', amount: null },
+      realCost: { amount: '85000.00000', partial: false, knownAmount: '85000.00000' },
+      estimatedMargin: { status: 'unavailable', amount: null },
+      collected: { status: 'available', amount: '0.00' },
+      closure: null,
+    },
+  }, 'pdf');
+  const text = decodePdfContent(pdf.buffer);
+  assert.match(text, /Omega FYAG — Reporte de costos por obra\n/);
+  assert.match(text, /Fuente: costos actuales de la obra\. "No disponible" indica ausencia de fuente integrada o tarifa aplicable\.\n/);
+  assert.doesNotMatch(text, /\bD\d+\b/);
+});
+
 
 
