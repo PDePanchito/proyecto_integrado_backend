@@ -44,6 +44,7 @@ export async function deactivateAccount(manager: EntityManager, outbox: AuditOut
       if (!survivor) return deny('LAST_ACTIVE_MANAGER');
     }
     await manager.update(Account, target.id, { isActive: false });
+    await manager.query('DELETE FROM public.account_password_recovery WHERE account_id = $1', [target.id]);
     await recordAccountChange(manager, outbox, 'deactivate', user.id, { targetId: target.id });
   }
 }

@@ -35,6 +35,8 @@ function targets(event: AuditEvent): { record: Target | null; related: Target[] 
     case 'auth.session_expired':
     case 'auth.account_deactivate':
     case 'auth.account_reactivate':
+    case 'auth.password_recovery_issued':
+    case 'auth.password_recovery_completed':
     case 'auth.account_change_denied':
       return { record: target('account', event.recordId)[0] ?? null, related: [] };
     case 'payable.create':
@@ -167,6 +169,8 @@ function details(event: AuditEvent) {
     case 'auth.session_expired':
     case 'auth.account_deactivate':
     case 'auth.account_reactivate':
+    case 'auth.password_recovery_issued':
+    case 'auth.password_recovery_completed':
     case 'auth.account_change_denied':
       return event.details;
     default:

@@ -91,7 +91,8 @@ test('only management can list active and inactive accounts with directory field
     assert.equal(offset, 0);
     assert.ok(total >= items.length);
     assert.deepEqual(items.find(item => item.id === target),
-      { id: target, username: targets.technician.username, displayName: 'QA', role: 'technician', isActive: false });
+      { id: target, username: targets.technician.username, displayName: 'QA', role: 'technician',
+        isActive: false, recoveryAvailable: false });
     assert.equal(items.find(item => item.id === actors.management.id)?.isActive, true);
     const next = await directory(cookies.management, '?limit=1&offset=1');
     assert.deepEqual((await next.json()).items, items.slice(1, 2));
@@ -192,6 +193,50 @@ async function waitsFor(pid) {
     await setTimeout(20);
   }
 }
+
+test('management issues a one-time link for a verified phone and recovery revokes old sessions', async () => {
+  const target = await fixture('technician');
+  const phone = '+56955550123';
+  const prior = await open(target);
+  const issue = (actor, id = target.id) => post(`/accounts/${id}/password-recovery`, actor);
+  const complete = (token, newPassword) => post('/password-recovery/complete', null, {
+    headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, newPassword }),
+  });
+  assert.equal((await issue(cookies.finance)).status, 403);
+  assert.equal((await issue(cookies.management, actors.management.id)).status, 403);
+  assert.equal((await issue(cookies.management)).status, 409);
+  await setAccount(target.id, { verifiedWorkPhone: phone });
+  const first = await issue(cookies.management);
+  assert.equal(first.status, 201);
+  const outdated = await first.json();
+  assert.equal(outdated.workPhone, phone);
+  assert.ok(Date.parse(outdated.expiresAt) > Date.now());
+  const second = await issue(cookies.management);
+  assert.equal(second.status, 201);
+  const { token } = await second.json();
+  const nextPassword = randomBytes(24).toString('base64url');
+  assert.equal((await complete(outdated.token, nextPassword)).status, 400);
+  assert.equal(await statusOf(prior), 200);
+
+  const responses = await Promise.all([complete(token, nextPassword), complete(token, nextPassword)]);
+  assert.deepEqual(responses.map(response => response.status).sort(), [204, 400]);
+  assert.equal(await statusOf(prior), 401);
+  await assert.rejects(app.get(AuthService).login(target.username, password, null), { code: 'INVALID_CREDENTIALS' });
+  assert.ok((await app.get(AuthService).login(target.username, nextPassword, null)).token);
+
+  const fresh = await issue(cookies.management);
+  assert.equal(fresh.status, 201);
+  await db.query(`UPDATE public.account_password_recovery SET expires_at=clock_timestamp() - interval '1 minute'
+    WHERE account_id=$1`, [target.id]);
+  assert.equal((await complete((await fresh.json()).token, nextPassword)).status, 400);
+  const audit = await db.query(`SELECT payload FROM public.audit_outbox
+    WHERE payload->>'module' = 'auth' AND payload->>'recordId' = $1
+      AND payload->>'action' IN ('auth.password_recovery_issued', 'auth.password_recovery_completed')`, [String(target.id)]);
+  assert.equal(audit.filter(row => row.payload.action === 'auth.password_recovery_issued').length, 3);
+  assert.equal(audit.filter(row => row.payload.action === 'auth.password_recovery_completed').length, 1);
+  const stored = JSON.stringify(audit);
+  for (const secret of [phone, token, outdated.token, nextPassword]) assert.ok(!stored.includes(secret));
+});
 
 test('the directory reads the live session after a concurrent activity update or logout', async () => {
   const cases = [

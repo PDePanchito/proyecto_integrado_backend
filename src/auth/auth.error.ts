@@ -8,6 +8,9 @@ const failures = {
   SESSION_REQUIRED: [401, 'A valid session is required.'],
   REQUEST_ORIGIN_REJECTED: [403, 'The request origin could not be verified.'],
   RATE_LIMITED: [429, 'Too many login attempts. Try again later.'],
+  RECOVERY_RATE_LIMITED: [429, 'Too many recovery attempts. Try again later.'],
+  RECOVERY_CONTACT_MISSING: [409, 'The account has no verified work phone.'],
+  RECOVERY_LINK_INVALID: [400, 'The recovery link is invalid or expired.'],
 } as const;
 
 export class AuthError extends HttpException {

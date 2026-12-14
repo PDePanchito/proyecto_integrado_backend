@@ -154,3 +154,27 @@ and the default `offset` is 0.
 
 The directory reflects changes made with the existing deactivation and
 reactivation endpoints on the next read.
+
+## Assisted password recovery
+
+The directory exposes `recoveryAvailable` without returning phone numbers.
+After verifying the person's identity, an active Management account with a
+Management session can call `POST /api/auth/accounts/:id/password-recovery`
+for another active account. The response contains its verified work phone, the
+single-use token and its 15-minute expiration. Management sends the link to
+that phone in a private WhatsApp chat. A second Management account handles
+Management recovery. When unavailable, FYAG must use its designated backup
+process to verify identity and restore an authorized operator.
+
+`POST /api/auth/password-recovery/complete` accepts JSON with `token` and
+`newPassword`. It consumes the token, replaces the password and revokes existing
+sessions in one transaction. Audit events record issuance and completion without
+the phone, link or password. Issuing a new link, changing the recovery phone or
+deactivating the account invalidates previous links.
+
+An authorized database operator provisions the phone after checking it against
+the verified FYAG staff roster. After building and applying migrations, use
+`node --env-file-if-exists=.env scripts/set-recovery-phone.mjs USERNAME --verified`
+with the international number on standard input. Use `USERNAME --clear` for a
+lost or retired number. Avoid putting numbers in command arguments or committing
+the roster. Accounts without a verified phone cannot receive a link.

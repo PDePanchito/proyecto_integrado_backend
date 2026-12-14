@@ -12,6 +12,10 @@ export function configureAuthHttp(app: INestApplication) {
     windowMs: 60_000, limit: 30, legacyHeaders: false, standardHeaders: false,
     handler: (_req, _res, next) => next(new AuthError('RATE_LIMITED')),
   });
+  const limitRecovery = rateLimit({
+    windowMs: 60_000, limit: 30, legacyHeaders: false, standardHeaders: false,
+    handler: (_req, _res, next) => next(new AuthError('RECOVERY_RATE_LIMITED')),
+  });
   app.use('/api/auth', (req: Request, res: Response, next: NextFunction) => {
     res.locals.authRoute = true;
     res.set('Cache-Control', 'no-store');
@@ -23,6 +27,7 @@ export function configureAuthHttp(app: INestApplication) {
       return next(new RequestValidationError([{ field: 'query', code: 'UNEXPECTED_PARAMETER' }]));
     }
     if (path === '/login' && req.method === 'POST') return limitLogin(req, res, next);
+    if (path === '/password-recovery/complete' && req.method === 'POST') return limitRecovery(req, res, next);
     if (Number(req.headers['content-length']) > 0 || req.headers['transfer-encoding']) {
       return next(new RequestValidationError([{ field: 'body', code: 'UNEXPECTED_PARAMETER' }]));
     }
@@ -31,4 +36,7 @@ export function configureAuthHttp(app: INestApplication) {
   // Nest detects parsers by middleware name. Keep its default parser for other routes.
   const parseLogin = json({ strict: false });
   app.use('/api/auth/login', (req: Request, res: Response, next: NextFunction) => parseLogin(req, res, next));
+  const parseRecovery = json({ limit: '4kb', strict: false });
+  app.use('/api/auth/password-recovery/complete', (req: Request, res: Response, next: NextFunction) =>
+    parseRecovery(req, res, next));
 }

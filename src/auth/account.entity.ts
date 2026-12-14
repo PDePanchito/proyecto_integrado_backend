@@ -19,6 +19,9 @@ export class Account {
   @Column({ name: 'display_name', type: 'text' })
   displayName!: string;
 
+  @Column({ name: 'verified_work_phone', type: 'text', nullable: true, select: false })
+  verifiedWorkPhone!: string | null;
+
   @Column({ name: 'password_hash', type: 'text', select: false })
   passwordHash!: string;
 

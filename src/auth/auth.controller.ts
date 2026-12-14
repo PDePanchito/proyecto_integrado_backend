@@ -2,13 +2,14 @@ import { Controller, Get, HttpCode, Param, Post, Req, Res, UnsupportedMediaTypeE
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { loginInput } from './login-input';
+import { PasswordRecoveryService } from './password-recovery.service';
 import { readSession, sessionCookie } from './session-token';
 
 const cookieOptions = { secure: true, httpOnly: true, sameSite: 'lax', path: '/' } as const;
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: AuthService, private readonly recovery: PasswordRecoveryService) {}
 
   @Post('login')
   @HttpCode(200)
@@ -37,6 +38,19 @@ export class AuthController {
   @Get('accounts')
   async accounts(@Req() req: Request) {
     return this.auth.listAccounts(await readSession(req.headers.cookie), req.query);
+  }
+
+  @Post('accounts/:id/password-recovery')
+  @HttpCode(201)
+  async issuePasswordRecovery(@Param('id') id: string, @Req() req: Request) {
+    return this.recovery.issue(await readSession(req.headers.cookie), id);
+  }
+
+  @Post('password-recovery/complete')
+  @HttpCode(204)
+  async completePasswordRecovery(@Req() req: Request) {
+    if (!req.is('application/json')) throw new UnsupportedMediaTypeException();
+    await this.recovery.complete(req.body);
   }
 
   @Post('accounts/:id/deactivate')

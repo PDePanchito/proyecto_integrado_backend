@@ -18,6 +18,7 @@ import { AuditOutboxService } from './audit/audit-outbox.service';
 import { AuditService } from './audit/audit.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { PasswordRecoveryService } from './auth/password-recovery.service';
 import { SessionExpiryWorker } from './auth/session-expiry.worker';
 import { HealthModule } from './health/health.module';
 import { DatabaseService } from './database/database.service';
@@ -37,7 +38,7 @@ import { SuppliersService } from './suppliers/suppliers.service';
 @Module({ imports: [JobsModule, HealthModule, AuditModule, DatabaseModule],
   controllers: [ItemsController, AuthController, ClientsController, SuppliersController, InventoryController, AuditController, BudgetsController, ReceivablesController,
     PurchaseOrdersController, PayablesController],
-  providers: [ItemsService, AuthService, SessionExpiryWorker, ClientsService, SuppliersService, InventoryService, AuditHistoryService, BudgetsService, ReceivablesService,
+  providers: [ItemsService, AuthService, PasswordRecoveryService, SessionExpiryWorker, ClientsService, SuppliersService, InventoryService, AuditHistoryService, BudgetsService, ReceivablesService,
     PurchaseOrdersService, PayablesService, {
     // Stop workers before the imported database/storage modules close their resources.
     provide: FilesCleanupWorker, inject: [DatabaseService, FilesStorage, AuditOutboxService, FILES_CLEANUP_OPTIONS],
