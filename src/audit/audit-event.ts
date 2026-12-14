@@ -158,6 +158,8 @@ export const auditEventSchema = z.discriminatedUnion('action', [
   authSuccess.extend({ action: z.literal('auth.logout') }),
   authSuccess.extend({ action: z.literal('auth.account_deactivate') }),
   authSuccess.extend({ action: z.literal('auth.account_reactivate') }),
+  authSuccess.extend({ action: z.literal('auth.password_recovery_issued') }),
+  authSuccess.extend({ action: z.literal('auth.password_recovery_completed'), actor: authSystem }),
   authSuccess.extend({ action: z.literal('auth.account_locked'), actor: authSystem }),
   authSuccess.extend({ action: z.literal('auth.session_expired'), actor: authSystem,
     details: z.strictObject({ reason: z.enum(['idle', 'absolute']) }) }),

@@ -17,6 +17,7 @@ export const auditActions = [
   'file.upload', 'file.attach', 'file.delete', 'service_sheet.create', 'service_sheet.update', 'service_sheet.correct', 'service_sheet.submit', 'service_sheet.approve',
   'auth.login_succeeded', 'auth.login_failed', 'auth.account_locked', 'auth.logout', 'auth.session_expired',
   'auth.account_deactivate', 'auth.account_reactivate', 'auth.account_change_denied',
+  'auth.password_recovery_issued', 'auth.password_recovery_completed',
 ] as const satisfies readonly AuditEvent['action'][];
 type MovementType = Extract<AuditEvent, { action: 'movement.create' }>['details']['type'];
 export const auditMovementTypes = [
