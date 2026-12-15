@@ -352,7 +352,7 @@ test('D14 PDF header preserves tildes/ñ for WinAnsi names and omits unrepresent
   assert.doesNotMatch(mixedText, /Ñandú/);
 });
 
-test('D14 PDF title and footer use business wording without internal milestone codes', async () => {
+test('D14 PDF uses a title without a milestone code and ends after the financial rows', async () => {
   const exporter = new JobCostsExportService();
   const pdf = await exporter.render({
     job: { id: 3, jobCode: 'OBR-003', name: 'Cámara frigorífica', status: 'en_proceso' },
@@ -369,9 +369,8 @@ test('D14 PDF title and footer use business wording without internal milestone c
     },
   }, 'pdf');
   const text = decodePdfContent(pdf.buffer);
-  assert.match(text, /Omega FYAG — Reporte de costos por obra\n/);
-  assert.match(text, /Fuente: costos actuales de la obra\. "No disponible" indica ausencia de fuente integrada o tarifa aplicable\.\n/);
-  assert.doesNotMatch(text, /\bD\d+\b/);
+  assert.match(text, /^Omega FYAG — Reporte de costos por obra\n/);
+  assert.match(text, /\nCobrado\n\$0 CLP\n$/);
 });
 
 

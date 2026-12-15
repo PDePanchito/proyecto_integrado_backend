@@ -278,13 +278,6 @@ export class JobCostsExportService {
         ['Cobrado', formatClp(report.collectedAmount)],
       ]);
 
-      doc.moveDown(1.2);
-      doc.font('Helvetica').fontSize(9).fillColor('#57606A').text(
-        'Moneda: CLP · Fuente: costos actuales de la obra. "No disponible" indica ausencia de fuente integrada o tarifa aplicable.',
-        left,
-        doc.y,
-        { width: contentWidth },
-      );
       doc.end();
     });
   }
