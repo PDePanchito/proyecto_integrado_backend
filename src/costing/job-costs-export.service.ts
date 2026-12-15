@@ -254,7 +254,7 @@ export class JobCostsExportService {
         }
       };
 
-      doc.font('Helvetica-Bold').fontSize(16).fillColor('#001C38').text('Omega FYAG — Reporte de costos por obra (D12)', left);
+      doc.font('Helvetica-Bold').fontSize(16).fillColor('#001C38').text('Omega FYAG — Reporte de costos por obra', left);
       doc.moveDown(0.3);
       const jobHeader = report.jobName && isWinAnsiRepresentable(report.jobName)
         ? `Obra: ${report.jobCode} · ${report.jobName}   |   Estado: ${report.jobStatusLabel}`
@@ -278,13 +278,6 @@ export class JobCostsExportService {
         ['Cobrado', formatClp(report.collectedAmount)],
       ]);
 
-      doc.moveDown(1.2);
-      doc.font('Helvetica').fontSize(9).fillColor('#57606A').text(
-        'Moneda: CLP · Fuente: consulta actual de costos D12. "No disponible" indica ausencia de fuente integrada o tarifa aplicable.',
-        left,
-        doc.y,
-        { width: contentWidth },
-      );
       doc.end();
     });
   }
